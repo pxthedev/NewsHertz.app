@@ -204,6 +204,7 @@ public class SecurityConfig {
         List.of(
             "/v1/admin/metrics",
             "/v1/admin/waitlist",
+            "/v1/admin/sessions",
             "/v1/auth/login",
             "/v1/auth/refresh",
             "/v1/auth/logout",

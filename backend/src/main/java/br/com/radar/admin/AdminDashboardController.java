@@ -57,6 +57,19 @@ public class AdminDashboardController {
 
   public record WaitlistPage(int limit, long taken, long claimed, List<Entry> entries) {}
 
+  /** Uma conta com sessão válida agora; cada aparelho logado é uma sessão. */
+  public record SignedIn(
+      String email,
+      String name,
+      String platform,
+      boolean admin,
+      long sessions,
+      Instant lastSeenAt,
+      Instant signedInAt) {}
+
+  public record SignedInPage(
+      Instant generatedAt, long accounts, long sessions, List<SignedIn> entries) {}
+
   private final JdbcTemplate jdbc;
   private final WaitlistService waitlist;
 
@@ -197,6 +210,57 @@ public class AdminDashboardController {
             filter);
     var status = waitlist.status();
     return new WaitlistPage(status.limit(), status.taken(), claimed(), entries);
+  }
+
+  /**
+   * Contas logadas agora, lidas do banco a cada chamada (sem cache).
+   *
+   * <p>Vale a sessão que não foi revogada, não expirou e foi emitida para as credenciais atuais da
+   * conta (trocar a senha desloga). Cada renovação gira a sessão, então há uma ativa por aparelho;
+   * a hora em que ela nasceu é a última renovação, e startedAt é o login original.
+   */
+  @GetMapping("/sessions")
+  SignedInPage sessions(
+      @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+    requireDashboard(jwt);
+    String filter = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+    var entries =
+        jdbc.query(
+            """
+        select u.data->>'email' as email, u.data->>'name' as name,
+          coalesce(u.data->>'platform', 'other') as platform,
+          coalesce(u.data->>'role', '') = 'ADMIN' as admin,
+          count(*) as sessions,
+          max(s.created_at) as last_seen,
+          min((s.data->>'startedAt')::timestamptz) as signed_in
+        from fionova.sessions s
+        join fionova.users u on u.owner_id = '' and u.id = s.data->>'userId'
+        where s.owner_id = ''
+          and coalesce(s.data->>'revoked', 'false') <> 'true'
+          and (s.data->>'expiresAt')::timestamptz > now()
+          and coalesce((u.data->>'authVersion')::numeric, 0)
+            = coalesce((s.data->>'authVersion')::numeric, 0)
+          and u.data->>'email' is not null
+          and coalesce(u.data->>'deleted', 'false') <> 'true'
+          and (? = '' or position(? in lower(u.data->>'email')) > 0)
+        group by u.id, u.data
+        order by max(s.created_at) desc
+        """,
+            (rs, i) ->
+                new SignedIn(
+                    rs.getString("email"),
+                    rs.getString("name"),
+                    rs.getString("platform"),
+                    rs.getBoolean("admin"),
+                    rs.getLong("sessions"),
+                    rs.getTimestamp("last_seen").toInstant(),
+                    rs.getTimestamp("signed_in") == null
+                        ? null
+                        : rs.getTimestamp("signed_in").toInstant()),
+            filter,
+            filter);
+    long total = entries.stream().mapToLong(SignedIn::sessions).sum();
+    return new SignedInPage(Instant.now(), entries.size(), total, entries);
   }
 
   private long claimed() {

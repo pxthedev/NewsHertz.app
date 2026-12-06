@@ -1497,6 +1497,69 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void adminSeesSignedInEmailsUntilTheyLogOut() throws Exception {
+    String email = "logada-" + UUID.randomUUID().toString().substring(0, 8) + "@radar.test";
+    postJson(
+        "/v1/auth/register",
+        Map.of("email", email, "name", "Bia", "password", "Senha-bem-forte-2026"),
+        201);
+    var phone =
+        postJson("/v1/auth/login", Map.of("email", email, "password", "Senha-bem-forte-2026"), 200);
+    postJson("/v1/auth/login", Map.of("email", email, "password", "Senha-bem-forte-2026"), 200);
+
+    mvc.perform(get("/v1/admin/sessions")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/v1/admin/sessions").header("Authorization", "Bearer " + user))
+        .andExpect(status().isForbidden());
+
+    var page = signedIn(email);
+    assertThat(page.get("entries")).hasSize(1);
+    var entry = page.get("entries").get(0);
+    assertThat(entry.get("email").asText()).isEqualTo(email);
+    assertThat(entry.get("name").asText()).isEqualTo("Bia");
+    // Cadastro e dois logins: três aparelhos com sessão.
+    assertThat(entry.get("sessions").asLong()).isEqualTo(3);
+    assertThat(entry.get("admin").asBoolean()).isFalse();
+    assertThat(entry.get("lastSeenAt").asText()).isNotBlank();
+    assertThat(entry.get("signedInAt").asText()).isNotBlank();
+    assertThat(signedIn("").get("accounts").asLong()).isGreaterThanOrEqualTo(1);
+
+    // Sair de um aparelho tira só aquela sessão.
+    mvc.perform(
+            post("/v1/auth/logout")
+                .header("Authorization", "Bearer " + phone.get("token").asText()))
+        .andExpect(status().isNoContent());
+    assertThat(signedIn(email).at("/entries/0/sessions").asLong()).isEqualTo(2);
+
+    // Trocar a senha invalida as sessões emitidas antes: a conta sai da lista.
+    String id =
+        db.get(db.doc("emails", br.com.radar.common.PostgresStore.hash(email))).getString("userId");
+    br.com.radar.common.PostgresStore.await(db.doc("users", id).update("authVersion", 99));
+    assertThat(signedIn(email).get("entries")).isEmpty();
+
+    // Contas sem email (aparelho antes do login) nunca aparecem.
+    anonymous();
+    for (var e : signedIn("").get("entries")) assertThat(e.get("email").asText()).contains("@");
+
+    mvc.perform(
+            options("/v1/admin/sessions")
+                .header("Origin", "https://painel.example")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Access-Control-Allow-Origin", "https://painel.example"));
+  }
+
+  private JsonNode signedIn(String q) throws Exception {
+    return json.readTree(
+        mvc.perform(
+                get("/v1/admin/sessions").param("q", q).header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  @Test
   void webAppIsServedUnderAppWithoutSignIn() throws Exception {
     var dir = java.nio.file.Path.of("target/test-web");
     java.nio.file.Files.createDirectories(dir);
