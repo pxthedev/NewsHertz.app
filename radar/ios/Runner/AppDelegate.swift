@@ -40,7 +40,8 @@ import workmanager_apple
 }
 
 /// Painel da matéria nos Stories do Instagram (lib/services/story_share.dart):
-/// imagem de fundo no pasteboard e abertura de instagram-stories://share.
+/// imagem de fundo (ou sticker transparente sobre duas cores) no pasteboard e
+/// abertura de instagram-stories://share.
 enum InstagramStories {
   static let channel = "app.radar.radar/instagram_stories"
 
@@ -53,7 +54,8 @@ enum InstagramStories {
         }
         let args = call.arguments as? [String: Any] ?? [:]
         guard
-          let png = (args["backgroundImage"] as? FlutterStandardTypedData)?.data,
+          let png =
+            ((args["stickerImage"] ?? args["backgroundImage"]) as? FlutterStandardTypedData)?.data,
           let appId = args["appId"] as? String, !appId.isEmpty,
           let url = URL(string: "instagram-stories://share?source_application=\(appId)"),
           UIApplication.shared.canOpenURL(url)
@@ -61,7 +63,19 @@ enum InstagramStories {
           result(false)
           return
         }
-        var item: [String: Any] = ["com.instagram.sharedSticker.backgroundImage": png]
+        var item: [String: Any] = [:]
+        if args["stickerImage"] is FlutterStandardTypedData {
+          // Como no Strava: sticker transparente sobre duas cores; o leitor põe a foto dele.
+          item["com.instagram.sharedSticker.stickerImage"] = png
+          if let top = args["topColor"] as? String, !top.isEmpty {
+            item["com.instagram.sharedSticker.backgroundTopColor"] = top
+          }
+          if let bottom = args["bottomColor"] as? String, !bottom.isEmpty {
+            item["com.instagram.sharedSticker.backgroundBottomColor"] = bottom
+          }
+        } else {
+          item["com.instagram.sharedSticker.backgroundImage"] = png
+        }
         if let link = args["contentUrl"] as? String, !link.isEmpty {
           item["com.instagram.sharedSticker.contentURL"] = link
         }

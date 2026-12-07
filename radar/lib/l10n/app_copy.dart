@@ -396,6 +396,18 @@ const _translations = <String, (String, String)>{
   'Voltar 10 segundos': ('Back 10 seconds', 'Retroceder 10 segundos'),
   'Avançar 10 segundos': ('Forward 10 seconds', 'Avanzar 10 segundos'),
   'Compartilhar nos Stories': ('Share to Stories', 'Compartir en Stories'),
+  'Foto': ('Photo', 'Foto'),
+  'Números': ('Numbers', 'Números'),
+  'Sticker': ('Sticker', 'Sticker'),
+  'Modelo {nome}': ('{nome} template', 'Plantilla {nome}'),
+  'Vai como sticker: ponha sua foto por baixo no Instagram.': (
+    'Goes as a sticker: put your own photo under it on Instagram.',
+    'Va como sticker: pon tu foto debajo en Instagram.'
+  ),
+  'Sem conexão para este modelo': (
+    'No connection for this template',
+    'Sin conexión para esta plantilla'
+  ),
   'Compartilhar imagem': ('Share image', 'Compartir imagen'),
   'Gerando imagem…': ('Creating image…', 'Creando imagen…'),
   'Painel enviado pros Stories': ('Sent to Stories', 'Enviado a Stories'),

@@ -19,6 +19,16 @@ void main() {
         'https://appnewsai.discloud.app/m/${article.id}/story.png');
     expect(StoryShare.panelUrl(article, PanelFormat.og).toString(),
         'https://appnewsai.discloud.app/m/${article.id}/og.png');
+    // Modelos no estilo Strava: o de foto é o padrão, sem parâmetro.
+    expect(
+        StoryShare.panelUrl(article, PanelFormat.story,
+                style: StoryStyle.sticker)
+            .toString(),
+        'https://appnewsai.discloud.app/m/${article.id}/story.png?style=sticker');
+    expect(
+        StoryShare.panelUrl(article, PanelFormat.og, style: StoryStyle.stats)
+            .query,
+        isEmpty);
   });
 
   test('downloads the story panel and rejects anything that is not a PNG',
@@ -34,6 +44,8 @@ void main() {
     );
     expect(await share.fetchPanel(article), _png);
     expect(asked!.path, '/m/${article.id}/story.png');
+    await share.fetchPanel(article, style: StoryStyle.stats);
+    expect(asked!.queryParameters['style'], 'stats');
 
     body = Uint8List.fromList('<html>erro</html>'.codeUnits);
     expect(await share.fetchPanel(article), isNull);
@@ -75,6 +87,20 @@ void main() {
       expect(args['appId'], '1234');
       expect(args['backgroundImage'], _png);
       expect(args['contentUrl'], article.shareUrl);
+    });
+
+    test('the sticker style goes as a sticker over two background colors',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final share = StoryShare(channel: channel, facebookAppId: '1234');
+      expect(
+          await share.toInstagramStories(_png, article.shareUrl, sticker: true),
+          isTrue);
+      final args = calls.single.arguments as Map;
+      expect(args['stickerImage'], _png);
+      expect(args.containsKey('backgroundImage'), isFalse);
+      expect(args['topColor'], StoryShare.stickerTop);
+      expect(args['bottomColor'], StoryShare.stickerBottom);
     });
 
     test('without an App ID it does not try Instagram (share sheet instead)',

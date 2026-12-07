@@ -29,18 +29,44 @@ class ShareSheet extends StatefulWidget {
 
 class _ShareSheetState extends State<ShareSheet> {
   final _cardKey = GlobalKey();
+  final _pages = PageController(viewportFraction: 0.5);
+
+  /// Os três modelos já começam a baixar ao abrir: deslizar entre eles é imediato.
+  late final Map<StoryStyle, Future<Uint8List?>> _panels = {
+    for (final style in StoryStyle.values)
+      style: StoryShare.instance.fetchPanel(widget.article, style: style),
+  };
+  StoryStyle _style = StoryStyle.photo;
   bool _busy = false;
 
-  /// Painel da matéria: o do servidor (igual ao og:image dos links) e, se ele
-  /// não responder, o card desenhado aqui mesmo.
-  Future<Uint8List?> _panel() async =>
-      await StoryShare.instance.fetchPanel(widget.article) ??
-      await exportStoryPng(_cardKey);
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
 
-  Future<void> _shareStories() => _withPanel('stories', (png) async {
+  void _select(StoryStyle style) {
+    setState(() => _style = style);
+    if (_pages.hasClients && (_pages.page ?? 0).round() != style.index) {
+      _pages.animateToPage(style.index,
+          duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+    }
+  }
+
+  /// O modelo escolhido; se o servidor não responder, o de foto e, por fim,
+  /// o card desenhado aqui mesmo. O segundo valor diz se vai como sticker.
+  Future<(Uint8List?, bool)> _panel() async {
+    final chosen = await _panels[_style]!;
+    if (chosen != null) return (chosen, _style == StoryStyle.sticker);
+    final photo = await _panels[StoryStyle.photo]!;
+    return (photo ?? await exportStoryPng(_cardKey), false);
+  }
+
+  Future<void> _shareStories() => _withPanel('stories', (png, sticker) async {
         final link = widget.article.shareUrl;
         if (png != null &&
-            await StoryShare.instance.toInstagramStories(png, link)) {
+            await StoryShare.instance
+                .toInstagramStories(png, link, sticker: sticker)) {
           return 'Painel enviado pros Stories';
         }
         // Sem Instagram (ou sem App ID): a planilha do sistema também chega nos Stories.
@@ -48,22 +74,23 @@ class _ShareSheetState extends State<ShareSheet> {
         return 'Imagem pronta pros Stories';
       });
 
-  Future<void> _shareImage() => _withPanel('image', (png) async {
+  Future<void> _shareImage() => _withPanel('image', (png, _) async {
         await PlatformServices.instance
             .shareImage(png, text: widget.article.shareUrl);
         return 'Imagem pronta pros Stories';
       });
 
-  Future<void> _withPanel(
-      String channel, Future<String> Function(Uint8List? png) send) async {
+  Future<void> _withPanel(String channel,
+      Future<String> Function(Uint8List? png, bool sticker) send) async {
     if (_busy) return;
     final state = AppScope.read(context);
     final nav = Navigator.of(context);
     setState(() => _busy = true);
     try {
-      final toast = await send(await _panel());
-      Analytics.log(
-          'article_shared', {'id': widget.article.id, 'channel': channel});
+      final (png, sticker) = await _panel();
+      final toast = await send(png, sticker);
+      Analytics.log('article_shared',
+          {'id': widget.article.id, 'channel': channel, 'style': _style.param});
       if (!mounted) return;
       nav.pop();
       state.showToast(toast);
@@ -92,7 +119,14 @@ class _ShareSheetState extends State<ShareSheet> {
       children: [
         Text(context.tr('Compartilhar furo'), style: RText.headline),
         const SizedBox(height: 16),
-        RepaintBoundary(key: _cardKey, child: ShareCard(article: widget.article)),
+        _StylePicker(
+          pages: _pages,
+          panels: _panels,
+          selected: _style,
+          onSelect: _select,
+          fallback: (context) => RepaintBoundary(
+              key: _cardKey, child: ShareCard(article: widget.article)),
+        ),
         const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -170,7 +204,13 @@ class ShareCard extends StatelessWidget {
             children: [
               const AppIcon(size: 20),
               const SizedBox(width: 6),
-              Text('NewsHertz', style: RText.headline.withColor(dark)),
+              Flexible(
+                flex: 4,
+                child: Text('NewsHertz',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RText.headline.withColor(dark)),
+              ),
               const Spacer(),
               if (article.firstInBrazil) const FirstBadge(),
             ],
@@ -185,6 +225,176 @@ class ShareCard extends StatelessWidget {
             style: RText.footnoteEmph.withColor(dark),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Carrossel dos modelos dos Stories, como o do Strava: desliza e escolhe.
+class _StylePicker extends StatelessWidget {
+  const _StylePicker({
+    required this.pages,
+    required this.panels,
+    required this.selected,
+    required this.onSelect,
+    required this.fallback,
+  });
+
+  final PageController pages;
+  final Map<StoryStyle, Future<Uint8List?>> panels;
+  final StoryStyle selected;
+  final ValueChanged<StoryStyle> onSelect;
+
+  /// Card desenhado no app, mostrado no lugar da foto quando o servidor não responde.
+  final WidgetBuilder fallback;
+
+  static const height = 300.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: height,
+          child: PageView(
+            controller: pages,
+            padEnds: true,
+            onPageChanged: (i) => onSelect(StoryStyle.values[i]),
+            children: [
+              for (final style in StoryStyle.values)
+                Center(
+                  child: Pressable(
+                    onTap: () => onSelect(style),
+                    semanticLabel: context.tr('Modelo {nome}',
+                        {'nome': context.tr(style.label)}),
+                    child: AnimatedScale(
+                      scale: style == selected ? 1 : 0.9,
+                      duration: const Duration(milliseconds: 200),
+                      child: _Preview(
+                        style: style,
+                        panel: panels[style]!,
+                        selected: style == selected,
+                        fallback: style == StoryStyle.photo ? fallback : null,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final style in StoryStyle.values)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Pressable(
+                  onTap: () => onSelect(style),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: style == selected
+                          ? RColors.radar
+                          : RColors.bgElevated,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(context.tr(style.label),
+                        style: RText.footnoteEmph.withColor(style == selected
+                            ? RColors.onRadar
+                            : RColors.textSecondary)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (selected == StoryStyle.sticker) ...[
+          const SizedBox(height: 8),
+          Text(
+            context.tr('Vai como sticker: ponha sua foto por baixo no Instagram.'),
+            textAlign: TextAlign.center,
+            style: RText.caption1.withColor(RColors.textSecondary),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Preview extends StatelessWidget {
+  const _Preview({
+    required this.style,
+    required this.panel,
+    required this.selected,
+    this.fallback,
+  });
+
+  final StoryStyle style;
+  final Future<Uint8List?> panel;
+  final bool selected;
+  final WidgetBuilder? fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    const width = _StylePicker.height * 9 / 16;
+    return Container(
+      width: width,
+      height: _StylePicker.height,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: selected ? RColors.radar : Colors.transparent, width: 2),
+        // O sticker é transparente: aparece sobre um fundo que lembra uma foto.
+        gradient: style == StoryStyle.sticker
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF3A5A78), Color(0xFF8A6A3A)])
+            : null,
+        color: style == StoryStyle.sticker ? null : RColors.bgElevated,
+      ),
+      child: FutureBuilder<Uint8List?>(
+        future: panel,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: RColors.radar),
+              ),
+            );
+          }
+          final png = snapshot.data;
+          if (png != null) {
+            return Image.memory(png,
+                fit: style == StoryStyle.sticker ? BoxFit.contain : BoxFit.cover,
+                gaplessPlayback: true);
+          }
+          final card = fallback;
+          if (card != null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: FittedBox(
+                  child: SizedBox(width: 430, child: card(context)),
+                ),
+              ),
+            );
+          }
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(context.tr('Sem conexão para este modelo'),
+                  textAlign: TextAlign.center,
+                  style: RText.caption1.withColor(RColors.textSecondary)),
+            ),
+          );
+        },
       ),
     );
   }
