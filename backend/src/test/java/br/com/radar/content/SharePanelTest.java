@@ -47,6 +47,43 @@ class SharePanelTest {
   }
 
   @Test
+  void everyStoryStyleRendersAndTheStickerIsTransparent() throws IOException {
+    var content = SharePanel.Content.of(article("Título curto", "ia", null, true));
+    for (var style : SharePanel.Style.values()) {
+      var cover = new BufferedImage(800, 600, BufferedImage.TYPE_INT_RGB);
+      byte[] png = SharePanel.png(content, cover, SharePanel.Format.STORY, style);
+      BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+      assertThat(image.getWidth()).isEqualTo(1080);
+      if (style == SharePanel.Style.STICKER) {
+        // Altura sob medida e cantos transparentes, para colar sobre a foto do leitor.
+        assertThat(image.getHeight()).isBetween(400, 1200);
+        assertThat(image.getColorModel().hasAlpha()).isTrue();
+        assertThat(image.getRGB(0, 0) >>> 24).isZero();
+        assertThat(image.getRGB(1079, image.getHeight() - 1) >>> 24).isZero();
+      } else {
+        assertThat(image.getHeight()).isEqualTo(1920);
+      }
+    }
+    assertThat(SharePanel.Style.of("STICKER")).isEqualTo(SharePanel.Style.STICKER);
+    assertThat(SharePanel.Style.of("qualquer")).isEqualTo(SharePanel.Style.PHOTO);
+    assertThat(SharePanel.Style.of(null)).isEqualTo(SharePanel.Style.PHOTO);
+  }
+
+  @Test
+  void statsComeInStravaOrderWithTheLeadFirst() {
+    assertThat(SharePanel.Content.of(article("T", "ia", null, true)).stats())
+        .containsExactly(
+            new SharePanel.Stat("Publicado", "14h30"),
+            new SharePanel.Stat("Fontes", "2"),
+            new SharePanel.Stat("Leitura", "1 min"));
+    var ahead = withLead(article("T", "ia", null, true), 83);
+    assertThat(SharePanel.Content.of(ahead).stats().get(0))
+        .isEqualTo(new SharePanel.Stat("Na frente", "1h23"));
+    assertThat(SharePanel.duration(42)).isEqualTo("42 min");
+    assertThat(SharePanel.duration(120)).isEqualTo("2h");
+  }
+
+  @Test
   void dropsGlyphsTheFontCannotDrawAndKeepsAccents() {
     assertThat(SharePanel.clean("Olá 🚀 ação\u0007\nnova", SharePanel.Fonts.BOLD))
         .isEqualTo("Olá ação nova");
@@ -86,6 +123,10 @@ class SharePanelTest {
     assertThat(story.getHeaders().getCacheControl()).contains("public", "max-age=3600");
     assertPng(story.getBody(), 1080, 1920);
     assertPng(controller.og("example").getBody(), 1200, 630);
+    assertPng(controller.story("example", "stats").getBody(), 1080, 1920);
+    BufferedImage sticker =
+        ImageIO.read(new ByteArrayInputStream(controller.story("example", "sticker").getBody()));
+    assertThat(sticker.getColorModel().hasAlpha()).isTrue();
 
     assertThat(controller.og("Inválido!").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     when(repository.find("example")).thenReturn(article("Título", "chips", null, false));
@@ -106,6 +147,31 @@ class SharePanelTest {
     BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
     assertThat(image.getWidth()).isEqualTo(width);
     assertThat(image.getHeight()).isEqualTo(height);
+  }
+
+  static ContentModels.Article withLead(ContentModels.Article a, int minutes) {
+    return new ContentModels.Article(
+        a.id(),
+        a.title(),
+        a.summary(),
+        a.body(),
+        a.category(),
+        a.kicker(),
+        a.imageUrl(),
+        a.imageFallbackUrl(),
+        a.detectedAt(),
+        a.publishedAt(),
+        a.sources(),
+        a.sourceCount(),
+        a.firstInBrazil(),
+        minutes,
+        a.urgency(),
+        a.confirmed(),
+        a.readingMinutes(),
+        a.audioUrl(),
+        a.audioMinutes(),
+        a.entities(),
+        a.trendingTag());
   }
 
   static ContentModels.Article article(

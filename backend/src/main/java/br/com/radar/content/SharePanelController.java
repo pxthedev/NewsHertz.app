@@ -29,10 +29,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Imagens públicas do painel da matéria: {@code /m/{id}/story.png} (1080×1920, Stories) e {@code
+ * Imagens públicas do painel da matéria: {@code /m/{id}/story.png} (1080×1920, Stories; {@code
+ * ?style=photo|stats|sticker} escolhe o modelo, o sticker sai transparente) e {@code
  * /m/{id}/og.png} (1200×630, og:image da página compartilhada).
  */
 @RestController
@@ -71,16 +73,22 @@ public class SharePanelController {
   }
 
   @GetMapping(value = "/m/{id}/story.png", produces = MediaType.IMAGE_PNG_VALUE)
-  public ResponseEntity<byte[]> story(@PathVariable String id) {
-    return image(id, SharePanel.Format.STORY);
+  public ResponseEntity<byte[]> story(
+      @PathVariable String id, @RequestParam(required = false) String style) {
+    return image(id, SharePanel.Format.STORY, SharePanel.Style.of(style));
+  }
+
+  public ResponseEntity<byte[]> story(String id) {
+    return story(id, null);
   }
 
   @GetMapping(value = "/m/{id}/og.png", produces = MediaType.IMAGE_PNG_VALUE)
   public ResponseEntity<byte[]> og(@PathVariable String id) {
-    return image(id, SharePanel.Format.OG);
+    return image(id, SharePanel.Format.OG, SharePanel.Style.PHOTO);
   }
 
-  private ResponseEntity<byte[]> image(String id, SharePanel.Format format) {
+  private ResponseEntity<byte[]> image(
+      String id, SharePanel.Format format, SharePanel.Style style) {
     if (!id.matches("[a-z0-9-]{1,100}")) return ResponseEntity.notFound().build();
     ContentModels.Article article;
     try {
@@ -98,6 +106,8 @@ public class SharePanelController {
             + ":"
             + format
             + ":"
+            + style
+            + ":"
             + Objects.hash(content, article.imageUrl(), article.imageFallbackUrl());
     byte[] png = cache.getIfPresent(key);
     if (png == null) {
@@ -110,10 +120,13 @@ public class SharePanelController {
       try {
         png = cache.getIfPresent(key);
         if (png == null) {
-          BufferedImage cover = covers.load(article.imageUrl());
-          if (cover == null && article.imageFallbackUrl() != null)
+          BufferedImage cover =
+              style == SharePanel.Style.STICKER ? null : covers.load(article.imageUrl());
+          if (cover == null
+              && style != SharePanel.Style.STICKER
+              && article.imageFallbackUrl() != null)
             cover = covers.load(article.imageFallbackUrl());
-          png = SharePanel.png(content, cover, format);
+          png = SharePanel.png(content, cover, format, style);
           cache.put(key, png);
         }
       } catch (RuntimeException | LinkageError | java.awt.AWTError error) {
