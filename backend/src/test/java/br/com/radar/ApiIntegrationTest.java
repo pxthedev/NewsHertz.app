@@ -1571,6 +1571,9 @@ class ApiIntegrationTest {
         .andExpect(content().string(org.hamcrest.Matchers.containsString("NewsHertz")))
         .andExpect(header().string("Cache-Control", "no-cache"));
     mvc.perform(get("/v1/me")).andExpect(status().isUnauthorized());
+    // As imagens do painel são públicas: sem token, matéria inexistente dá 404 (não 401).
+    mvc.perform(get("/m/nao-existe/og.png")).andExpect(status().isNotFound());
+    mvc.perform(get("/m/nao-existe/story.png")).andExpect(status().isNotFound());
     mvc.perform(
             post("/v1/auth/anonymous")
                 .header("Origin", br.com.radar.content.SharedArticleController.HOST)

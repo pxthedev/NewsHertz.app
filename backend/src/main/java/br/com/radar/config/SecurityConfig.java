@@ -122,6 +122,8 @@ public class SecurityConfig {
                     .requestMatchers(
                         org.springframework.http.HttpMethod.GET,
                         "/m/*",
+                        "/m/*/story.png",
+                        "/m/*/og.png",
                         "/app",
                         "/app/**",
                         "/.well-known/assetlinks.json",

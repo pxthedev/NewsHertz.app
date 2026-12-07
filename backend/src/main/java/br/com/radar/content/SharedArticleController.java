@@ -84,6 +84,16 @@ public class SharedArticleController {
         <meta property="og:description" content="%3$s">
         <meta property="og:type" content="article">
         <meta property="og:site_name" content="NewsHertz">
+        <meta property="og:image" content="%1$s/og.png">
+        <meta property="og:image:secure_url" content="%1$s/og.png">
+        <meta property="og:image:type" content="image/png">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="%2$s">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="%2$s">
+        <meta name="twitter:description" content="%3$s">
+        <meta name="twitter:image" content="%1$s/og.png">
         """
             .formatted(canonical, title, escape(synopsis));
     String content =

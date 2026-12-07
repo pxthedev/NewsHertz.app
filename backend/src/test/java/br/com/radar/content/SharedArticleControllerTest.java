@@ -29,6 +29,22 @@ class SharedArticleControllerTest {
   }
 
   @Test
+  void pointsLinkPreviewsToThePanelImage() {
+    when(repository.find("example")).thenReturn(article(true, Instant.now().minusSeconds(5)));
+    String html = controller.shared("example").getBody();
+    String image = SharedArticleController.HOST + "/m/example/og.png";
+    assertThat(html)
+        .contains(
+            "<meta property=\"og:image\" content=\"" + image + "\">",
+            "<meta property=\"og:image:width\" content=\"1200\">",
+            "<meta property=\"og:image:height\" content=\"630\">",
+            "<meta property=\"og:image:type\" content=\"image/png\">",
+            "<meta property=\"og:image:alt\" content=\"Título &lt;unsafe&gt;\">",
+            "<meta name=\"twitter:card\" content=\"summary_large_image\">",
+            "<meta name=\"twitter:image\" content=\"" + image + "\">");
+  }
+
+  @Test
   void hidesUnconfirmedOrScheduledArticlesFromPublicLinks() {
     when(repository.find("example")).thenReturn(article(false, Instant.now().minusSeconds(5)));
     assertThat(controller.shared("example").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
