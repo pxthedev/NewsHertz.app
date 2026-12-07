@@ -342,11 +342,17 @@ class HttpRepository extends RadarRepository {
 
   @override
   Future<ArticleAudio> articleAudio(String articleId,
-      {bool request = false}) async {
+      {bool request = false, String? fullText}) async {
     _checkOnline();
     final path = '/v1/articles/${Uri.encodeComponent(articleId)}/audio';
-    final audio = ArticleAudio.fromJson(
-        (request ? await api.post(path) : await api.get(path)) as Json);
+    final audio = ArticleAudio.fromJson((request
+        ? await api.post(path, body: {
+            if (fullText != null && fullText.isNotEmpty)
+              'text': fullText.length > 60000
+                  ? fullText.substring(0, 60000)
+                  : fullText,
+          })
+        : await api.get(path)) as Json);
     final url = audio.url;
     if (url == null || !url.startsWith('/')) return audio;
     // O backend devolve o caminho; no app ele fica no mesmo host da API.

@@ -36,9 +36,16 @@ public class ArticleAudioController {
     return audio.status(published(id));
   }
 
+  /** Texto completo que o app leu no site do veículo (opcional). */
+  record AudioRequest(@jakarta.validation.constraints.Size(max = 60_000) String text) {}
+
   @PostMapping("/v1/articles/{id}/audio")
-  ArticleAudio.Status request(@PathVariable String id) {
-    return audio.request(published(id));
+  ArticleAudio.Status request(
+      @PathVariable String id,
+      @org.springframework.web.bind.annotation.RequestBody(required = false)
+          @jakarta.validation.Valid
+          AudioRequest body) {
+    return audio.request(published(id), body == null ? null : body.text());
   }
 
   @GetMapping("/m/{id}/audio.wav")

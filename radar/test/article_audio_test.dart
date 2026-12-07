@@ -12,11 +12,13 @@ class _AudioRepository extends MockRepository {
   _AudioRepository(this.answers) : super(latency: false);
   final List<ArticleAudio> answers;
   final calls = <bool>[];
+  final texts = <String?>[];
 
   @override
   Future<ArticleAudio> articleAudio(String articleId,
-      {bool request = false}) async {
+      {bool request = false, String? fullText}) async {
     calls.add(request);
+    texts.add(fullText);
     return answers.length > 1 ? answers.removeAt(0) : answers.single;
   }
 }
@@ -84,6 +86,7 @@ void main() {
         home: Scaffold(
           body: ArticleAudioPlayer(
             article: article,
+            fullText: () => const ['Primeiro parágrafo.', 'Segundo parágrafo.'],
             pollEvery: const Duration(seconds: 1),
           ),
         ),
@@ -108,6 +111,9 @@ void main() {
     await tester.pump();
     // Só o primeiro pedido dispara a geração; depois o app só consulta.
     expect(repo.calls, [true, false, false]);
+    // A matéria inteira vai junto no pedido; as consultas não reenviam o texto.
+    expect(
+        repo.texts, ['Primeiro parágrafo.\n\nSegundo parágrafo.', null, null]);
     expect(engine.url, 'https://appnewsai.discloud.app/m/x/audio.wav?v=1');
     expect(engine.played, [true]);
     expect(find.text('2:05'), findsOneWidget);
@@ -135,6 +141,20 @@ void main() {
     expect(engine.url, isNull);
   });
 
+  testWidgets(
+      'without the full text it says so instead of narrating the synopsis',
+      (tester) async {
+    Repo.instance = _AudioRepository([const ArticleAudio(AudioState.noText)]);
+    await pump(tester);
+    await tester.pump();
+    expect(
+        find.text(
+            'Não encontramos o texto completo desta matéria para narrar.'),
+        findsOneWidget);
+    expect(find.text('Tentar de novo'), findsOneWidget);
+    expect(engine.url, isNull);
+  });
+
   testWidgets('a failed generation can be retried', (tester) async {
     final repo = _AudioRepository([
       const ArticleAudio(AudioState.failed),
@@ -159,6 +179,8 @@ void main() {
     expect(audio.state, AudioState.ready);
     expect(audio.url, '/m/x/audio.wav?v=abc');
     expect(audio.durationSeconds, 90);
+    expect(
+        ArticleAudio.fromJson({'status': 'no_text'}).state, AudioState.noText);
     expect(ArticleAudio.fromJson({'status': 'novo'}).state,
         AudioState.unavailable);
   });

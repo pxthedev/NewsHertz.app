@@ -61,12 +61,17 @@ class ArticleAudioPlayer extends StatefulWidget {
     super.key,
     required this.article,
     this.onClose,
+    this.fullText,
     this.pollEvery = const Duration(seconds: 4),
-    this.maxPolls = 60,
+    this.maxPolls = 150,
   });
 
   final Article article;
   final VoidCallback? onClose;
+
+  /// Parágrafos da matéria inteira que o app já tem (corpo ou o texto lido no
+  /// site do veículo). Vão junto no pedido: a narração é da matéria toda.
+  final List<String> Function()? fullText;
   final Duration pollEvery;
   final int maxPolls;
 
@@ -77,7 +82,7 @@ class ArticleAudioPlayer extends StatefulWidget {
   State<ArticleAudioPlayer> createState() => _ArticleAudioPlayerState();
 }
 
-enum _Phase { asking, generating, loading, ready, failed, unavailable }
+enum _Phase { asking, generating, loading, ready, failed, noText, unavailable }
 
 class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
   static const _speeds = [1.0, 1.25, 1.5, 2.0];
@@ -117,8 +122,9 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
   Future<void> _ask({bool request = false}) async {
     ArticleAudio audio;
     try {
-      audio = await Repo.instance
-          .articleAudio(widget.article.id, request: request);
+      audio = await Repo.instance.articleAudio(widget.article.id,
+          request: request,
+          fullText: request ? widget.fullText?.call().join('\n\n') : null);
     } on Object {
       if (request) return _set(_Phase.failed);
       return _schedule(); // falha momentânea no meio da espera: tenta de novo
@@ -135,6 +141,8 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
         await _ask(request: true);
       case AudioState.unavailable:
         _set(_Phase.unavailable);
+      case AudioState.noText:
+        _set(_Phase.noText);
       default:
         _set(_Phase.failed);
     }
@@ -152,8 +160,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
     try {
       final loaded = await engine.load(audio.url!);
       if (_disposed) return;
-      _duration = loaded ??
-          Duration(seconds: audio.durationSeconds ?? 0);
+      _duration = loaded ?? Duration(seconds: audio.durationSeconds ?? 0);
       _subs
         ..add(engine.position.listen((p) {
           if (!_disposed) setState(() => _position = p);
@@ -196,9 +203,8 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
     final engine = _engine;
     if (engine == null) return;
     final to = _position + Duration(seconds: seconds);
-    await engine.seek(to < Duration.zero
-        ? Duration.zero
-        : (to > _duration ? _duration : to));
+    await engine.seek(
+        to < Duration.zero ? Duration.zero : (to > _duration ? _duration : to));
   }
 
   static String _clock(Duration d) {
@@ -241,20 +247,21 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
               ),
             _Phase.generating => _Waiting(
                 text: context.tr(
-                    'A IA está narrando a matéria. Leva até um minuto.'),
+                    'A IA está narrando a matéria inteira. Pode levar alguns minutos.'),
               ),
             _Phase.unavailable => Padding(
                 padding: const EdgeInsets.only(bottom: 4, right: 8),
-                child: Text(
-                    context.tr('Áudio indisponível para esta matéria.'),
+                child: Text(context.tr('Áudio indisponível para esta matéria.'),
                     style: RText.footnote.withColor(RColors.textSecondary)),
               ),
-            _Phase.failed => Row(
+            _Phase.failed || _Phase.noText => Row(
                 children: [
                   Expanded(
-                    child: Text(context.tr('Não deu para gerar o áudio.'),
-                        style:
-                            RText.footnote.withColor(RColors.textSecondary)),
+                    child: Text(
+                        context.tr(_phase == _Phase.noText
+                            ? 'Não encontramos o texto completo desta matéria para narrar.'
+                            : 'Não deu para gerar o áudio.'),
+                        style: RText.footnote.withColor(RColors.textSecondary)),
                   ),
                   TextButton(
                     onPressed: _retry,
@@ -319,8 +326,8 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
           ),
           child: Slider(
             value: at / total,
-            onChanged: (v) => _engine
-                ?.seek(Duration(milliseconds: (v * total).round())),
+            onChanged: (v) =>
+                _engine?.seek(Duration(milliseconds: (v * total).round())),
           ),
         ),
         Padding(

@@ -1583,33 +1583,58 @@ class ApiIntegrationTest {
     org.mockito.Mockito.when(writer.configured()).thenReturn(true);
     org.mockito.Mockito.when(speech.configured()).thenReturn(true);
     org.mockito.Mockito.when(speech.signature()).thenReturn(audioSignature);
+    // O roteiro devolve o texto recebido (narração integral, sem resumir).
     org.mockito.Mockito.when(
             writer.generate(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyMap(),
                 org.mockito.ArgumentMatchers.any()))
-        .thenReturn(
-            json.readTree(
-                "{\"script\":\"A Nvidia vai abrir uma fábrica no Brasil.\\n\\nO investimento"
-                    + " é de dois bilhões. Você ouviu esta notícia no NewsHertz.\"}"));
+        .thenAnswer(
+            call ->
+                json.valueToTree(
+                    Map.of(
+                        "script",
+                        ((Map<?, ?>) call.getArgument(1)).get("text")
+                            + "\n\nVocê ouviu esta notícia no NewsHertz.")));
     org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(new br.com.radar.content.GeminiSpeech.Pcm(new byte[24_000 * 2], 24_000));
     var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
     var audio =
-        br.com.radar.content.ArticleAudioTestAccess.create(jdbc, writer, speech, Runnable::run);
+        br.com.radar.content.ArticleAudioTestAccess.create(
+            jdbc, writer, speech, rssFetcher, Runnable::run);
     var stored = contentRepository.find(id);
+
+    // Só a sinopse/trecho curto e a página do veículo fora do ar: não narra a sinopse.
     assertThat(audio.request(stored).status()).isEqualTo("generating");
+    assertThat(audio.status(stored).status()).isEqualTo("no_text");
+    // Texto de outra página (não fala do título): recusado.
+    assertThat(audio.request(stored, "Receita de bolo de cenoura com cobertura. ".repeat(20)))
+        .extracting(br.com.radar.content.ArticleAudio.Status::status)
+        .isEqualTo("generating");
+    assertThat(audio.status(stored).status()).isEqualTo("no_text");
+    org.mockito.Mockito.verify(speech, org.mockito.Mockito.never())
+        .speak(org.mockito.ArgumentMatchers.anyString());
+
+    // O texto completo que o app leu no site do veículo vira a narração inteira.
+    String fullText =
+        ("A Nvidia confirmou a nova fábrica da matéria de teste no Brasil, com fontes"
+                + " verificadas e investimento bilionário. ")
+            .repeat(6);
+    assertThat(audio.request(stored, fullText).status()).isEqualTo("generating");
     var ready = audio.status(stored);
     assertThat(ready.status()).isEqualTo("ready");
     assertThat(ready.durationSeconds()).isEqualTo(1); // 1 bloco de 1 s + pausa
-    assertThat(audio.request(stored).status()).isEqualTo("ready"); // não gera de novo
-    org.mockito.Mockito.verify(writer, org.mockito.Mockito.times(1))
+    var input = org.mockito.ArgumentCaptor.forClass(Object.class);
+    org.mockito.Mockito.verify(writer)
         .generate(
             org.mockito.ArgumentMatchers.anyString(),
-            org.mockito.ArgumentMatchers.any(),
+            input.capture(),
             org.mockito.ArgumentMatchers.anyMap(),
             org.mockito.ArgumentMatchers.any());
+    assertThat((Map<Object, Object>) input.getValue()).containsEntry("text", fullText.strip());
+    assertThat((Map<Object, Object>) input.getValue()).doesNotContainKey("summary");
+    assertThat(audio.request(stored).status()).isEqualTo("ready"); // não gera de novo
 
     mvc.perform(get("/v1/articles/" + id + "/audio").header("Authorization", "Bearer " + user))
         .andExpect(jsonPath("$.status").value("ready"))

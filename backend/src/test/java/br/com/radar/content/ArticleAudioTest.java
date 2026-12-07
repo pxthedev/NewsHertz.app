@@ -66,4 +66,19 @@ class ArticleAudioTest {
     assertThatThrownBy(() -> GeminiSpeech.parse(new ObjectMapper().readTree("{}")))
         .isInstanceOf(GeminiClient.Failure.class);
   }
+
+  @Test
+  void acceptsOnlyTextAboutTheSameStory() {
+    String title = "Nvidia anuncia fábrica de chips no Brasil";
+    assertThat(
+            ArticleAudio.related(
+                title, "A NVIDIA confirmou a fabrica de chips que vai construir no Brasil."))
+        .isTrue();
+    assertThat(ArticleAudio.related(title, "Receita de bolo de cenoura com cobertura.")).isFalse();
+  }
+
+  @Test
+  void theScriptRulesAskForTheWholeStoryNotASummary() {
+    assertThat(ArticleAudio.RULES).contains("NARRAÇÃO INTEGRAL", "Não resuma");
+  }
 }

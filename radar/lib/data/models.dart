@@ -918,7 +918,7 @@ class UserPrefs {
 }
 
 /// Situação da áudio-notícia (narração da matéria gerada por IA).
-enum AudioState { none, generating, ready, failed, unavailable }
+enum AudioState { none, generating, ready, failed, noText, unavailable }
 
 class ArticleAudio {
   const ArticleAudio(this.state, {this.url, this.durationSeconds});
@@ -929,8 +929,11 @@ class ArticleAudio {
   final int? durationSeconds;
 
   factory ArticleAudio.fromJson(Json j) => ArticleAudio(
-        AudioState.values.firstWhere((s) => s.name == j.strOrNull('status'),
-            orElse: () => AudioState.unavailable),
+        switch (j.strOrNull('status')) {
+          'no_text' => AudioState.noText,
+          final status => AudioState.values.firstWhere((s) => s.name == status,
+              orElse: () => AudioState.unavailable),
+        },
         url: j.strOrNull('url'),
         durationSeconds: j.intOrNull('durationSeconds'),
       );

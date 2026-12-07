@@ -304,6 +304,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   ArticleAudioPlayer(
                     key: ValueKey('audio-${article.id}'),
                     article: article,
+                    // A narração é da matéria inteira: o corpo, ou o texto
+                    // que o app leu no site do veículo.
+                    fullText: () => paragraphs.join(' ').length >= 400
+                        ? paragraphs
+                        : (_publisherText ?? const <String>[]),
                     onClose: () => setState(() => _listening = false),
                   ),
                   const SizedBox(height: 12),
