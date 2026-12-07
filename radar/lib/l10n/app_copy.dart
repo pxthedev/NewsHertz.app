@@ -384,6 +384,11 @@ const _translations = <String, (String, String)>{
     'Las primicias confirmadas de tus temas aparecerán aquí.'
   ),
   'Compartilhar furo': ('Share article', 'Compartir artículo'),
+  'Compartilhar nos Stories': ('Share to Stories', 'Compartir en Stories'),
+  'Compartilhar imagem': ('Share image', 'Compartir imagen'),
+  'Gerando imagem…': ('Creating image…', 'Creando imagen…'),
+  'Painel enviado pros Stories': ('Sent to Stories', 'Enviado a Stories'),
+  'Imagem pronta pros Stories': ('Image ready for Stories', 'Imagen lista para Stories'),
   'Link copiado': ('Link copied', 'Enlace copiado'),
   'Agora não': ('Not now', 'Ahora no'),
   'Curtindo o NewsHertz?': ('Enjoying NewsHertz?', '¿Te gusta NewsHertz?'),

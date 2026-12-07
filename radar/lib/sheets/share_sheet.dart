@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../data/models.dart';
 import '../services/analytics.dart';
 import '../services/platform_services.dart';
+import '../services/story_share.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/primitives.dart';
@@ -30,16 +31,45 @@ class _ShareSheetState extends State<ShareSheet> {
   final _cardKey = GlobalKey();
   bool _busy = false;
 
-  Future<void> _shareImage() async {
+  /// Painel da matéria: o do servidor (igual ao og:image dos links) e, se ele
+  /// não responder, o card desenhado aqui mesmo.
+  Future<Uint8List?> _panel() async =>
+      await StoryShare.instance.fetchPanel(widget.article) ??
+      await exportStoryPng(_cardKey);
+
+  Future<void> _shareStories() => _withPanel('stories', (png) async {
+        final link = widget.article.shareUrl;
+        if (png != null &&
+            await StoryShare.instance.toInstagramStories(png, link)) {
+          return 'Painel enviado pros Stories';
+        }
+        // Sem Instagram (ou sem App ID): a planilha do sistema também chega nos Stories.
+        await PlatformServices.instance.shareImage(png, text: link);
+        return 'Imagem pronta pros Stories';
+      });
+
+  Future<void> _shareImage() => _withPanel('image', (png) async {
+        await PlatformServices.instance
+            .shareImage(png, text: widget.article.shareUrl);
+        return 'Imagem pronta pros Stories';
+      });
+
+  Future<void> _withPanel(
+      String channel, Future<String> Function(Uint8List? png) send) async {
+    if (_busy) return;
     final state = AppScope.read(context);
     final nav = Navigator.of(context);
     setState(() => _busy = true);
-    final png = await exportStoryPng(_cardKey);
-    await PlatformServices.instance.shareImage(png, text: widget.article.shareUrl);
-    Analytics.log('article_shared', {'id': widget.article.id, 'channel': 'image'});
-    if (!mounted) return;
-    nav.pop();
-    state.showToast('Imagem pronta pros Stories');
+    try {
+      final toast = await send(await _panel());
+      Analytics.log(
+          'article_shared', {'id': widget.article.id, 'channel': channel});
+      if (!mounted) return;
+      nav.pop();
+      state.showToast(toast);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _shareTo(String channel) async {
@@ -77,7 +107,7 @@ class _ShareSheetState extends State<ShareSheet> {
               label: 'Stories',
               color: const Color(0xFFE1306C),
               icon: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 24),
-              onTap: () => _shareTo('stories'),
+              onTap: _busy ? null : _shareStories,
             ),
             _Shortcut(
               label: 'X',
@@ -100,7 +130,14 @@ class _ShareSheetState extends State<ShareSheet> {
           ],
         ),
         const SizedBox(height: 22),
-        RButton(_busy ? 'Gerando imagem…' : 'Compartilhar imagem', onPressed: _busy ? null : _shareImage),
+        RButton(_busy ? 'Gerando imagem…' : 'Compartilhar nos Stories',
+            icon: Icons.camera_alt_outlined,
+            onPressed: _busy ? null : _shareStories),
+        const SizedBox(height: 10),
+        RButton('Compartilhar imagem',
+            kind: RButtonKind.secondary,
+            icon: Icons.ios_share,
+            onPressed: _busy ? null : _shareImage),
       ],
     );
   }
@@ -158,7 +195,7 @@ class _Shortcut extends StatelessWidget {
   final String label;
   final Color color;
   final Widget icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

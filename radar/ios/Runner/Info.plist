@@ -42,6 +42,8 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>whatsapp</string>
+		<string>instagram-stories</string>
+		<string>instagram</string>
 	</array>
 	<!-- Libera http pra API rodando na rede local durante o desenvolvimento (https continua obrigatório fora dela) -->
 	<key>NSAppTransportSecurity</key>

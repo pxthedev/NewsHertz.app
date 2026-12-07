@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Painel da matéria entregue ao Instagram Stories (MainActivity.shareToStory). -->
+<paths>
+    <cache-path name="share_panel" path="share_panel/" />
+</paths>

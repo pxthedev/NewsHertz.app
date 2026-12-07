@@ -57,6 +57,16 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget_medium_info" />
         </receiver>
+        <!-- Painel da matéria para os Stories do Instagram (MainActivity.shareToStory) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share_panel"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_panel_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -79,5 +89,11 @@
             <data android:scheme="https"/>
         </intent>
         <package android:name="com.whatsapp"/>
+        <!-- Compartilhar o painel da matéria nos Stories -->
+        <package android:name="com.instagram.android"/>
+        <intent>
+            <action android:name="com.instagram.share.ADD_TO_STORY"/>
+            <data android:mimeType="image/*"/>
+        </intent>
     </queries>
 </manifest>

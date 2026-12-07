@@ -33,5 +33,41 @@ import workmanager_apple
       GeneratedPluginRegistrant.register(with: registry)
     }
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "InstagramStories") {
+      InstagramStories.register(messenger: registrar.messenger())
+    }
+  }
+}
+
+/// Painel da matéria nos Stories do Instagram (lib/services/story_share.dart):
+/// imagem de fundo no pasteboard e abertura de instagram-stories://share.
+enum InstagramStories {
+  static let channel = "app.radar.radar/instagram_stories"
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: channel, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "shareToStory" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let args = call.arguments as? [String: Any] ?? [:]
+        guard
+          let png = (args["backgroundImage"] as? FlutterStandardTypedData)?.data,
+          let appId = args["appId"] as? String, !appId.isEmpty,
+          let url = URL(string: "instagram-stories://share?source_application=\(appId)"),
+          UIApplication.shared.canOpenURL(url)
+        else {
+          result(false)
+          return
+        }
+        var item: [String: Any] = ["com.instagram.sharedSticker.backgroundImage": png]
+        if let link = args["contentUrl"] as? String, !link.isEmpty {
+          item["com.instagram.sharedSticker.contentURL"] = link
+        }
+        UIPasteboard.general.setItems(
+          [item], options: [.expirationDate: Date().addingTimeInterval(5 * 60)])
+        UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+      }
   }
 }
