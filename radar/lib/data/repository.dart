@@ -54,6 +54,12 @@ abstract class RadarRepository {
   /// Se a leitura dessa matéria já foi confirmada (em qualquer dia).
   Future<bool> readConfirmed(String articleId) async => false;
 
+  /// Áudio-notícia. Com [request], pede ao backend para gerar se ainda não
+  /// existir. Sem backend, não há narração.
+  Future<ArticleAudio> articleAudio(String articleId,
+          {bool request = false}) async =>
+      const ArticleAudio(AudioState.unavailable);
+
   @protected
   T remember<T>(T value) {
     switch (value) {

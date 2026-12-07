@@ -88,6 +88,11 @@ radar:
   translation:
     gemini-key: ${GEMINI_API_KEY:}
     gemini-model: ${GEMINI_TRANSLATION_MODEL:gemini-3.5-flash-lite}
+  # Áudio-notícia: o Gemini reescreve a matéria como roteiro e o modelo de voz narra.
+  audio:
+    tts-model: ${GEMINI_TTS_MODEL:gemini-2.5-flash-preview-tts}
+    voice: ${AUDIO_VOICE:Charon}
+    max-concurrent: ${AUDIO_MAX_CONCURRENT:2}
   supabase:
     url: ${SUPABASE_URL:}
     publishable-key: ${SUPABASE_PUBLISHABLE_KEY:}

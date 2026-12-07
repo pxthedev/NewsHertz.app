@@ -916,3 +916,22 @@ class UserPrefs {
         'followedEntities': followedEntities,
       };
 }
+
+/// Situação da áudio-notícia (narração da matéria gerada por IA).
+enum AudioState { none, generating, ready, failed, unavailable }
+
+class ArticleAudio {
+  const ArticleAudio(this.state, {this.url, this.durationSeconds});
+  final AudioState state;
+
+  /// Endereço do WAV; pode ser relativo ao backend (/m/{id}/audio.wav).
+  final String? url;
+  final int? durationSeconds;
+
+  factory ArticleAudio.fromJson(Json j) => ArticleAudio(
+        AudioState.values.firstWhere((s) => s.name == j.strOrNull('status'),
+            orElse: () => AudioState.unavailable),
+        url: j.strOrNull('url'),
+        durationSeconds: j.intOrNull('durationSeconds'),
+      );
+}

@@ -21,7 +21,7 @@ public class GeminiClient {
 
   /** Falha ao gerar conteúdo; quem chama decide se propaga ou usa um fallback. */
   public static class Failure extends RuntimeException {
-    Failure(String message) {
+    public Failure(String message) {
       super(message, null, false, false);
     }
   }
@@ -53,6 +53,11 @@ public class GeminiClient {
   }
 
   public JsonNode generate(String instructions, Object input, Map<String, Object> schema) {
+    return generate(instructions, input, schema, Duration.ofSeconds(20));
+  }
+
+  public JsonNode generate(
+      String instructions, Object input, Map<String, Object> schema, Duration timeout) {
     if (!configured()) throw new Failure("not_configured");
     try {
       var requestBody =
@@ -69,7 +74,7 @@ public class GeminiClient {
                       Map.of("thinkingLevel", "MINIMAL")));
       var request =
           HttpRequest.newBuilder(endpoint)
-              .timeout(Duration.ofSeconds(20))
+              .timeout(timeout)
               .header("Content-Type", "application/json")
               .header("x-goog-api-key", apiKey)
               .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(requestBody)))

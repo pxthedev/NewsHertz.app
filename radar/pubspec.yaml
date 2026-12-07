@@ -32,6 +32,7 @@ dependencies:
   flutter_local_notifications: ^23.0.4
   workmanager: ^0.10.10
   home_widget: ^0.10.0
+  just_audio: ^0.10.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

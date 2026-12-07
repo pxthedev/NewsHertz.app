@@ -124,6 +124,7 @@ public class SecurityConfig {
                         "/m/*",
                         "/m/*/story.png",
                         "/m/*/og.png",
+                        "/m/*/audio.wav",
                         "/app",
                         "/app/**",
                         "/.well-known/assetlinks.json",

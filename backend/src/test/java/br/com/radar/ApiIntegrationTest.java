@@ -27,7 +27,9 @@ import org.springframework.test.web.servlet.*;
       "spring.datasource.username=${TEST_DATABASE_USER:postgres}",
       "spring.datasource.password=${TEST_DATABASE_PASSWORD:}",
       "springdoc.api-docs.enabled=true",
-      "radar.web.dir=target/test-web"
+      "radar.web.dir=target/test-web",
+      // Nunca chama o Gemini de verdade nos testes, mesmo com GEMINI_API_KEY na máquina.
+      "radar.translation.gemini-key="
     })
 @AutoConfigureMockMvc
 @org.springframework.test.context.ContextConfiguration(
@@ -57,6 +59,11 @@ class ApiIntegrationTest {
   @Autowired br.com.radar.common.JsonStore jsonStore;
   @Autowired br.com.radar.content.ContentRepository contentRepository;
   @Autowired MockMvc mvc;
+
+  @org.springframework.beans.factory.annotation.Value(
+      "${radar.audio.tts-model}/${radar.audio.voice}")
+  String audioSignature;
+
   @Autowired ObjectMapper json;
   @Autowired PostgresStore db;
   String admin, user, other;
@@ -1557,6 +1564,65 @@ class ApiIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString());
+  }
+
+  @Test
+  void audioNewsIsGeneratedOnceAndServedPubliclyWithRanges() throws Exception {
+    var a = article("audio-" + UUID.randomUUID().toString().substring(0, 8), true, "normal", 5);
+    a.put("body", "A Nvidia anunciou uma fábrica no Brasil.\n\nO investimento é de 2 bilhões.");
+    publish(a);
+    String id = (String) a.get("id");
+    // Sem chave do Gemini nos testes: o app recebe "unavailable" e esconde o player.
+    mvc.perform(post("/v1/articles/" + id + "/audio").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("unavailable"));
+    mvc.perform(get("/m/" + id + "/audio.wav")).andExpect(status().isNotFound());
+
+    var writer = org.mockito.Mockito.mock(br.com.radar.content.GeminiClient.class);
+    var speech = org.mockito.Mockito.mock(br.com.radar.content.GeminiSpeech.class);
+    org.mockito.Mockito.when(writer.configured()).thenReturn(true);
+    org.mockito.Mockito.when(speech.configured()).thenReturn(true);
+    org.mockito.Mockito.when(speech.signature()).thenReturn(audioSignature);
+    org.mockito.Mockito.when(
+            writer.generate(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.any()))
+        .thenReturn(
+            json.readTree(
+                "{\"script\":\"A Nvidia vai abrir uma fábrica no Brasil.\\n\\nO investimento"
+                    + " é de dois bilhões. Você ouviu esta notícia no NewsHertz.\"}"));
+    org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(new br.com.radar.content.GeminiSpeech.Pcm(new byte[24_000 * 2], 24_000));
+    var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
+    var audio =
+        br.com.radar.content.ArticleAudioTestAccess.create(jdbc, writer, speech, Runnable::run);
+    var stored = contentRepository.find(id);
+    assertThat(audio.request(stored).status()).isEqualTo("generating");
+    var ready = audio.status(stored);
+    assertThat(ready.status()).isEqualTo("ready");
+    assertThat(ready.durationSeconds()).isEqualTo(1); // 1 bloco de 1 s + pausa
+    assertThat(audio.request(stored).status()).isEqualTo("ready"); // não gera de novo
+    org.mockito.Mockito.verify(writer, org.mockito.Mockito.times(1))
+        .generate(
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyMap(),
+            org.mockito.ArgumentMatchers.any());
+
+    mvc.perform(get("/v1/articles/" + id + "/audio").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.status").value("ready"))
+        .andExpect(jsonPath("$.url").value(ready.url()))
+        .andExpect(jsonPath("$.durationSeconds").value(1));
+    mvc.perform(get(ready.url()))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", "audio/wav"))
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")))
+        .andExpect(header().longValue("Content-Length", 44 + 24_000 * 2 + 12_000));
+    mvc.perform(get("/m/" + id + "/audio.wav").header("Range", "bytes=0-3"))
+        .andExpect(status().isPartialContent())
+        .andExpect(content().string("RIFF"));
   }
 
   @Test

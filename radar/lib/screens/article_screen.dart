@@ -20,6 +20,7 @@ import 'full_article_screen.dart';
 import '../services/article_text.dart';
 import '../widgets/hidden_article_reader.dart';
 import '../widgets/confirm_read_button.dart';
+import '../widgets/article_audio_player.dart';
 
 /// 06 · Matéria
 class ArticleScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Future<ArticleTranslation>? _translation;
   Article? _article;
   bool _fetching = false;
+  bool _listening = false;
   String? _error;
 
   @override
@@ -278,6 +280,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     ),
                     const Spacer(),
                     CircleButton(
+                      icon: Icons.headphones,
+                      iconColor:
+                          _listening ? RColors.radar : RColors.textPrimary,
+                      label: _listening ? 'Fechar áudio' : 'Ouvir',
+                      onTap: () => setState(() => _listening = !_listening),
+                    ),
+                    CircleButton(
                       icon: saved ? Icons.bookmark : Icons.bookmark_border,
                       iconColor: saved ? RColors.radar : RColors.textPrimary,
                       label: saved ? 'Remover dos salvos' : 'Salvar',
@@ -291,6 +300,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (_listening) ...[
+                  ArticleAudioPlayer(
+                    key: ValueKey('audio-${article.id}'),
+                    article: article,
+                    onClose: () => setState(() => _listening = false),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _HeroImage(article: article),
                 const SizedBox(height: 16),
                 Wrap(
