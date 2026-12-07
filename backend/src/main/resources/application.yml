@@ -93,6 +93,8 @@ radar:
     tts-model: ${GEMINI_TTS_MODEL:gemini-2.5-flash-preview-tts}
     voice: ${AUDIO_VOICE:Charon}
     max-concurrent: ${AUDIO_MAX_CONCURRENT:2}
+    # Blocos da matéria adaptados e narrados ao mesmo tempo (mais = mais rápido, mais chamadas por minuto).
+    parallel: ${AUDIO_PARALLEL:4}
   supabase:
     url: ${SUPABASE_URL:}
     publishable-key: ${SUPABASE_PUBLISHABLE_KEY:}

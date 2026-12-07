@@ -81,4 +81,106 @@ class ArticleAudioTest {
   void theScriptRulesAskForTheWholeStoryNotASummary() {
     assertThat(ArticleAudio.RULES).contains("NARRAÇÃO INTEGRAL", "Não resuma");
   }
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  private static ContentModels.Article article() {
+    return SharePanelTest.article("A Nvidia anuncia fábrica no Brasil", "chips", null, true);
+  }
+
+  @Test
+  void narratesTheBlocksInParallelAndKeepsTheirOrder() {
+    var writer = org.mockito.Mockito.mock(GeminiClient.class);
+    var speech = org.mockito.Mockito.mock(GeminiSpeech.class);
+    var active = new java.util.concurrent.atomic.AtomicInteger();
+    var peak = new java.util.concurrent.atomic.AtomicInteger();
+    org.mockito.Mockito.when(
+            writer.generate(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.any()))
+        .thenAnswer(
+            call ->
+                JSON.valueToTree(
+                    java.util.Map.of(
+                        "script", ((java.util.Map<?, ?>) call.getArgument(1)).get("text"))));
+    org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
+        .thenAnswer(
+            call -> {
+              peak.accumulateAndGet(active.incrementAndGet(), Math::max);
+              Thread.sleep(300);
+              active.decrementAndGet();
+              // O "áudio" de cada bloco é o número dele, para conferir a ordem.
+              String text = call.getArgument(0);
+              byte mark = (byte) text.charAt(text.indexOf('#') + 1);
+              return new GeminiSpeech.Pcm(new byte[] {mark, mark}, 8_000);
+            });
+    var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 4);
+    var blocks = java.util.List.of("#1 a", "#2 b", "#3 c", "#4 d");
+
+    long started = System.nanoTime();
+    var parts = audio.narrate(article(), blocks);
+    long millis = (System.nanoTime() - started) / 1_000_000;
+
+    // Quatro blocos de 300 ms ao mesmo tempo: bem menos que os 1,2 s em fila.
+    assertThat(peak.get()).isEqualTo(4);
+    assertThat(millis).isLessThan(1_000);
+    assertThat(parts).extracting(part -> (char) part.pcm()[0]).containsExactly('1', '2', '3', '4');
+    // Cada pedido diz qual parte é, para só a primeira apresentar e só a última encerrar.
+    var input = org.mockito.ArgumentCaptor.forClass(Object.class);
+    org.mockito.Mockito.verify(writer, org.mockito.Mockito.times(4))
+        .generate(
+            org.mockito.ArgumentMatchers.anyString(),
+            input.capture(),
+            org.mockito.ArgumentMatchers.anyMap(),
+            org.mockito.ArgumentMatchers.any());
+    assertThat(input.getAllValues())
+        .extracting(value -> (Object) ((java.util.Map<?, ?>) value).get("part"))
+        .containsExactlyInAnyOrder("1 de 4", "2 de 4", "3 de 4", "4 de 4");
+  }
+
+  @Test
+  void aBlockTheAiSummarizesOrFailsGoesWithTheOriginalText() {
+    var writer = org.mockito.Mockito.mock(GeminiClient.class);
+    var speech = org.mockito.Mockito.mock(GeminiSpeech.class);
+    var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 2);
+    String block = "A Nvidia confirmou a fábrica no Brasil com investimento bilionário. ".repeat(5);
+    org.mockito.Mockito.when(
+            writer.generate(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.any()))
+        .thenReturn(JSON.valueToTree(java.util.Map.of("script", "Resumo curto da matéria.")))
+        .thenThrow(new GeminiClient.Failure("http_503"));
+    assertThat(audio.script(article(), block, 0, 2)).isEqualTo(block.strip());
+    assertThat(audio.script(article(), block, 1, 2)).isEqualTo(block.strip());
+  }
+
+  @Test
+  void theVoiceRetriesWhenGeminiLimitsTheRate() {
+    var writer = org.mockito.Mockito.mock(GeminiClient.class);
+    var speech = org.mockito.Mockito.mock(GeminiSpeech.class);
+    org.mockito.Mockito.when(
+            writer.generate(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.any()))
+        .thenThrow(new GeminiClient.Failure("not_configured"));
+    org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
+        .thenThrow(new GeminiClient.Failure("tts_http_429"))
+        .thenReturn(new GeminiSpeech.Pcm(new byte[4], 24_000));
+    var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 2);
+    var parts = audio.narrate(article(), java.util.List.of("Um bloco só."));
+    assertThat(parts).hasSize(1);
+    org.mockito.Mockito.verify(speech, org.mockito.Mockito.times(2))
+        .speak(org.mockito.ArgumentMatchers.anyString());
+
+    org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
+        .thenThrow(new GeminiClient.Failure("tts_http_400"));
+    assertThatThrownBy(() -> audio.narrate(article(), java.util.List.of("a", "b")))
+        .hasMessage("tts_http_400");
+  }
 }
