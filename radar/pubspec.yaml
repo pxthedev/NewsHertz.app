@@ -33,6 +33,8 @@ dependencies:
   workmanager: ^0.10.10
   home_widget: ^0.10.0
   just_audio: ^0.10.6
+  sign_in_with_apple: ^8.2.0
+  crypto: ^3.0.8
 dev_dependencies:
   flutter_test:
     sdk: flutter

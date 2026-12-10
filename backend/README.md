@@ -85,3 +85,27 @@ configurados manualmente pelo SQL Editor, reaplique `supabase/schema.sql`.
 
 A tradução de matérias usa a API do Gemini. Configure `GEMINI_API_KEY` no
 ambiente da API. Para trocar o modelo, defina `GEMINI_TRANSLATION_MODEL`. O app guarda a preferência localmente em Perfil.
+
+## App Store: conta, moderação e páginas legais
+
+| Rota | Quem | Resposta |
+| --- | --- | --- |
+| `DELETE /v1/me` | conta ou sessão anônima | 204. Apaga a conta e todos os dados dela numa transação (sessões, salvos, leituras, alertas, push, comentários, curtidas, denúncias, bloqueios, lista de espera) e invalida o token na hora. |
+| `POST /v1/articles/{articleId}/comments/{commentId}/report` | conta | 204. Corpo `{"reason":"spam\|ofensivo\|assedio\|outro","details":"opcional, até 500"}`. Idempotente; denunciar o próprio comentário dá 400. Com 3 denúncias distintas o comentário fica oculto até a revisão. |
+| `POST /v1/articles/{articleId}/comments/{commentId}/block-author` | conta | 204. Idempotente; bloquear a si mesmo dá 400. |
+| `GET /v1/me/blocks` | autenticado | `[{"id":"...","name":"..."}]` |
+| `DELETE /v1/me/blocks/{userId}` | autenticado | 204 (idempotente). |
+| `GET /v1/admin/comment-reports` | ADMIN | Denúncias abertas agrupadas por comentário. |
+| `POST /v1/admin/comments/{commentId}/hide` · `/restore` · `DELETE /v1/admin/comments/{commentId}` | ADMIN | 204 (404 se o comentário não existe). Restaurar encerra as denúncias. |
+| `GET /privacidade` · `/termos` · `/suporte` | público | HTML (pt-BR) servido de `src/main/resources/legal`. |
+
+A listagem de comentários esconde os ocultos pela moderação, os de quem o leitor bloqueou ou
+de quem bloqueou o leitor e os que o leitor denunciou. Comentários com termos proibidos
+(`content/CommentFilter.java`) são recusados com 422 `comment_not_allowed`. Exclusão de conta,
+denúncia e bloqueio entram no mesmo limite por IP das rotas de autenticação (`AUTH_RATE_LIMIT`).
+
+`SUPABASE_SERVICE_ROLE_KEY` (opcional, secreta, só no servidor): com ela, excluir uma conta com
+login Google/Apple também apaga o usuário no Supabase Auth
+(`DELETE {SUPABASE_URL}/auth/v1/admin/users/{id}`). Falhas ali são só registradas em log. Vínculos
+sociais criados antes desta versão guardavam apenas o hash do id; o id passa a ser gravado no
+próximo login social. Até lá, a exclusão desses vínculos no Supabase é manual (o log avisa).

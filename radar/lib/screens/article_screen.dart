@@ -20,6 +20,7 @@ import 'full_article_screen.dart';
 import '../services/article_text.dart';
 import '../widgets/hidden_article_reader.dart';
 import '../widgets/confirm_read_button.dart';
+import '../sheets/ai_consent_sheet.dart';
 import '../widgets/article_audio_player.dart';
 
 /// 06 · Matéria
@@ -193,8 +194,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
 
     final language = state.language;
-    final shouldTranslate =
-        language != AppLanguage.portuguese || article.isInternationalRss;
+    // Tradução para o idioma escolhido pelo leitor só com a permissão de IA;
+    // sem ela, a matéria aparece no idioma original.
+    final shouldTranslate = language != AppLanguage.portuguese
+        ? state.aiConsent
+        : article.isInternationalRss;
     if (shouldTranslate && _translationLanguage != language) {
       _translationLanguage = language;
       _translation = state.repo.translateArticle(article.id, language.code);
@@ -284,7 +288,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       iconColor:
                           _listening ? RColors.radar : RColors.textPrimary,
                       label: _listening ? 'Fechar áudio' : 'Ouvir',
-                      onTap: () => setState(() => _listening = !_listening),
+                      onTap: () async {
+                        if (_listening) {
+                          setState(() => _listening = false);
+                        } else if (await ensureAiConsent(context) && mounted) {
+                          setState(() => _listening = true);
+                        }
+                      },
                     ),
                     CircleButton(
                       icon: saved ? Icons.bookmark : Icons.bookmark_border,

@@ -81,6 +81,19 @@ No MVP, todo usuário começa anônimo (um token por instalação). Login com Ap
 | DELETE | `/v1/me/following/{entityId}` | | 204 |
 | POST | `/v1/me/push-tokens` | `{ "token": "...", "platform": "ios" }` | 204 |
 | POST | `/v1/waitlist/community` | | 204 |
+| DELETE | `/v1/me` | | 204. Exclui a conta e todos os dados (App Store 5.1.1(v)); o token deixa de valer na hora |
+| GET | `/v1/me/blocks` | | `[{ "id": "...", "name": "..." }]` |
+| DELETE | `/v1/me/blocks/{userId}` | | 204 |
+
+### Moderação de comentários (App Store 1.2)
+| Método | Rota | Corpo | Resposta |
+|---|---|---|---|
+| POST | `/v1/articles/{id}/comments/{commentId}/report` | `{ "reason": "spam\|ofensivo\|assedio\|outro", "details"?: "..." }` | 204. Com 3 denúncias o comentário é ocultado |
+| POST | `/v1/articles/{id}/comments/{commentId}/block-author` | | 204 |
+
+`POST /v1/articles/{id}/comments` responde 422 (`comment_not_allowed`) quando o texto tem termos bloqueados. A lista de comentários omite ocultados, bloqueados (nos dois sentidos) e os que o leitor denunciou. Rotas de admin: `GET /v1/admin/comment-reports`, `POST /v1/admin/comments/{id}/hide|restore`, `DELETE /v1/admin/comments/{id}`.
+
+Páginas públicas: `/privacidade`, `/termos`, `/suporte` (HTML).
 
 **Quem manda nos dados:** o app guarda tudo localmente e envia cada mudança na hora (salvar, seguir, preferências). Se o envio falhar, o estado local vale. O `GET /me/saved` só é usado na primeira abertura, ou num aparelho novo, pra restaurar os salvos.
 

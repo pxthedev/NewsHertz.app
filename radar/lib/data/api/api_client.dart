@@ -236,6 +236,14 @@ class ApiClient {
     await store.clearUserData();
   }
 
+  /// Exclui a conta e todos os dados dela no servidor (exigência da App Store,
+  /// regra 5.1.1(v)). Só limpa a sessão local depois que o servidor confirma.
+  Future<void> deleteAccount() async {
+    await delete('/v1/me');
+    await store.setToken(null);
+    await store.clearUserData();
+  }
+
   Future<dynamic> _raw(String method, String path,
       {Map<String, Object?> query = const {},
       Object? body,

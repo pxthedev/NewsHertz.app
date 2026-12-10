@@ -118,6 +118,11 @@ class AppState extends ChangeNotifier {
   bool ratingAsked = false;
   bool demoBannerShown = false;
 
+  /// Permissão para os recursos de IA pedidos pelo leitor (narração em áudio e
+  /// tradução para outro idioma). null = ainda não perguntamos.
+  bool? aiConsentChoice;
+  bool get aiConsent => aiConsentChoice == true;
+
   // Overlays globais (toast e banner urgente)
   final toast = ValueNotifier<ToastData?>(null);
   final banner = ValueNotifier<Article?>(null);
@@ -287,6 +292,7 @@ class AppState extends ChangeNotifier {
     communityTeaserShownAt = null;
     articlesOpened = 0;
     ratingAsked = false;
+    aiConsentChoice = null;
     repo.resetCache();
     await store?.clearUserData();
     if (!refresh) {
@@ -383,6 +389,7 @@ class AppState extends ChangeNotifier {
             communityTeaserShownAt?.toUtc().toIso8601String(),
         'articlesOpened': articlesOpened,
         'ratingAsked': ratingAsked,
+        if (aiConsentChoice != null) 'aiConsent': aiConsentChoice,
       };
 
   void _fromJson(Json j) {
@@ -442,6 +449,8 @@ class AppState extends ChangeNotifier {
         : j.date('communityTeaserShownAt');
     articlesOpened = j.integer('articlesOpened', fallback: 0);
     ratingAsked = j.boolean('ratingAsked');
+    final ai = j['aiConsent'];
+    aiConsentChoice = ai is bool ? ai : null;
   }
 
   // ---- Onboarding
@@ -667,6 +676,12 @@ class AppState extends ChangeNotifier {
 
   /// Pede avaliação depois de um momento positivo: terminar de ler a 3ª matéria.
   bool get shouldAskRating => !ratingAsked && articlesOpened >= 3;
+
+  void setAiConsent(bool value) {
+    aiConsentChoice = value;
+    notifyListeners();
+    _schedulePersist();
+  }
 
   void markRatingAsked() {
     ratingAsked = true;

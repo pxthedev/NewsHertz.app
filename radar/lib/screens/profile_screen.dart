@@ -1,15 +1,20 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../routes.dart';
+import '../services/legal_links.dart';
 import '../services/platform_services.dart';
 import '../l10n/app_copy.dart';
+import '../sheets/ai_consent_sheet.dart';
+import '../sheets/blocked_users_sheet.dart';
 import '../sheets/community_sheet.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/charts.dart';
 import '../widgets/primitives.dart';
 import '../widgets/system.dart';
+import '../widgets/delete_account_button.dart';
 import '../widgets/sign_out_button.dart';
 import 'onboarding/welcome_screen.dart';
 import 'edit_profile_screen.dart';
@@ -152,6 +157,9 @@ class ProfileScreen extends StatelessWidget {
                 );
                 if (language != null && context.mounted) {
                   state.setLanguage(language);
+                  if (language != AppLanguage.portuguese && !state.aiConsent) {
+                    await ensureAiConsent(context);
+                  }
                 }
               },
               trailing: Text(state.language.label,
@@ -196,23 +204,72 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 24),
-        if (state.isAccount) ...[
-          const SignOutButton(),
-          const SizedBox(height: 24),
-        ],
-        const GroupLabel('PRÉVIAS (DEV)'),
+        const GroupLabel('PRIVACIDADE E SUPORTE'),
         _SettingsGroup(
           children: [
             _SettingRow(
-              icon: Icons.dashboard_outlined,
-              color: RColors.link,
-              label: 'Telas fora do app e pop-ups',
-              onTap: () => Routes.push(Routes.previews),
-              trailing:
-                  const Icon(Icons.chevron_right, color: RColors.textTertiary),
+              icon: Icons.auto_awesome_outlined,
+              color: RColors.radar,
+              label: 'Recursos de IA',
+              onTap: () => state.setAiConsent(!state.aiConsent),
+              trailing: RToggle(
+                  value: state.aiConsent,
+                  label: 'Recursos de IA',
+                  onChanged: state.setAiConsent),
             ),
+            if (state.isAccount)
+              _SettingRow(
+                icon: Icons.block,
+                color: RColors.textSecondary,
+                label: 'Usuários bloqueados',
+                onTap: () => showBlockedUsersSheet(context),
+                trailing: const Icon(Icons.chevron_right,
+                    color: RColors.textTertiary),
+              ),
+            const _LinkRow(
+                icon: Icons.privacy_tip_outlined,
+                label: 'Política de Privacidade',
+                url: LegalLinks.privacy),
+            const _LinkRow(
+                icon: Icons.description_outlined,
+                label: 'Termos de Uso',
+                url: LegalLinks.terms),
+            const _LinkRow(
+                icon: Icons.help_outline,
+                label: 'Ajuda e contato',
+                url: LegalLinks.support),
           ],
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: Text(
+            context.tr(
+                'Narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias é enviado, nunca seus dados.'),
+            style: RText.caption1.withColor(RColors.textTertiary),
+          ),
+        ),
+        const SizedBox(height: 24),
+        if (state.isAccount) ...[
+          const SignOutButton(),
+          const SizedBox(height: 12),
+          const DeleteAccountButton(),
+          const SizedBox(height: 24),
+        ],
+        if (kDebugMode) ...[
+          const GroupLabel('PRÉVIAS (DEV)'),
+          _SettingsGroup(
+            children: [
+              _SettingRow(
+                icon: Icons.dashboard_outlined,
+                color: RColors.link,
+                label: 'Telas fora do app e pop-ups',
+                onTap: () => Routes.push(Routes.previews),
+                trailing: const Icon(Icons.chevron_right,
+                    color: RColors.textTertiary),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -434,6 +491,23 @@ class _SettingsGroup extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({required this.icon, required this.label, required this.url});
+  final IconData icon;
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => _SettingRow(
+        icon: icon,
+        color: RColors.textSecondary,
+        label: label,
+        onTap: () => PlatformServices.instance.openUrl(url),
+        trailing: const Icon(Icons.open_in_new,
+            size: 18, color: RColors.textTertiary),
+      );
 }
 
 class _SettingRow extends StatelessWidget {

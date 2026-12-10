@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api/api_client.dart';
 import '../data/api/http_repository.dart';
 import '../data/repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../services/supabase_bridge.dart';
 import '../state/app_state.dart';
@@ -12,6 +14,9 @@ import '../theme/tokens.dart';
 import '../widgets/primitives.dart';
 import 'onboarding/topics_screen.dart';
 import 'root_shell.dart';
+import '../services/legal_links.dart';
+import '../services/platform_services.dart';
+import '../widgets/delete_account_button.dart';
 import '../widgets/sign_out_button.dart';
 
 enum _Mode { login, register, forgot, reset }
@@ -83,10 +88,15 @@ class _AccountScreenState extends State<AccountScreen> {
         setState(() =>
             _error = 'Não foi possível entrar com Google. Tente novamente.');
       }
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (mounted && e.code != AuthorizationErrorCode.canceled) {
+        setState(() =>
+            _error = 'Não foi possível entrar com a Apple. Tente novamente.');
+      }
     } on AuthException catch (e) {
       if (mounted && e.code != 'flow_state_not_found') {
         setState(() => _error =
-            'Não foi possível autenticar sua conta Google. Tente novamente.');
+            'Não foi possível autenticar sua conta. Tente novamente.');
       }
     } on RepoException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -150,11 +160,18 @@ class _AccountScreenState extends State<AccountScreen> {
     });
   }
 
+  /// "Continuar com Apple" aparece ao lado do Google (App Store, regra 4.8).
+  /// No iPhone usa a folha nativa; na web e no Android, o fluxo do Supabase.
+  bool get _offersApple =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.android;
+
   Future<void> _social(bool apple) => _run(() async {
         _requireApi();
         if (!SupabaseBridge.ready) {
           throw const RepoException(
-              'O login com Google ainda não está disponível nesta versão. Use email e senha.');
+              'O login social ainda não está disponível nesta versão. Use email e senha.');
         }
         final token = await SupabaseBridge.socialToken(apple: apple);
         await _api!.socialSignIn(token);
@@ -164,7 +181,7 @@ class _AccountScreenState extends State<AccountScreen> {
         _requireApi();
         if (!SupabaseBridge.ready) {
           throw const RepoException(
-              'O login com Google ainda não está disponível nesta versão. Use email e senha.');
+              'O login social ainda não está disponível nesta versão. Use email e senha.');
         }
         final token = await SupabaseBridge.socialToken(apple: apple);
         await _api!.linkSocial(token);
@@ -211,6 +228,8 @@ class _AccountScreenState extends State<AccountScreen> {
                           const SizedBox(height: 16),
                         ],
                         const SignOutButton(),
+                        const SizedBox(height: 12),
+                        const DeleteAccountButton(),
                       ] else ...[
                         const Center(child: BrandLockup(size: 56)),
                         const SizedBox(height: 24),
@@ -341,9 +360,16 @@ class _AccountScreenState extends State<AccountScreen> {
                             const Expanded(child: Divider())
                           ]),
                           const SizedBox(height: 20),
+                          if (_offersApple) ...[
+                            _AppleButton(
+                                onPressed: _busy ? null : () => _social(true)),
+                            const SizedBox(height: 8),
+                          ],
                           RButton('Continuar com Google',
                               kind: RButtonKind.secondary,
                               onPressed: _busy ? null : () => _social(false)),
+                          const SizedBox(height: 16),
+                          const _LegalNotice(),
                         ],
                       ],
                       if (_error != null) ...[
@@ -363,5 +389,55 @@ class _AccountScreenState extends State<AccountScreen> {
                     ],
                   )))),
     );
+  }
+}
+
+/// Botão no padrão da Apple (fundo branco no tema escuro, logo da Apple).
+class _AppleButton extends StatelessWidget {
+  const _AppleButton({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: onPressed == null ? 0.5 : 1,
+        child: SizedBox(
+          height: RSize.button,
+          child: SignInWithAppleButton(
+            onPressed: onPressed ?? () {},
+            text: context.tr('Continuar com Apple'),
+            height: RSize.button,
+            style: SignInWithAppleButtonStyle.white,
+            borderRadius: const BorderRadius.all(Radius.circular(RRadius.pill)),
+          ),
+        ),
+      );
+}
+
+/// Aviso de aceite com links para os termos e a política (regra 5.1.1(i)).
+class _LegalNotice extends StatelessWidget {
+  const _LegalNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = RText.caption1.withColor(RColors.textTertiary);
+    final link = RText.caption1Emph.withColor(RColors.textSecondary);
+    return Column(children: [
+      Text(context.tr('Ao continuar, você concorda com os'),
+          textAlign: TextAlign.center, style: style),
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton(
+              onPressed: () => PlatformServices.instance.openUrl(LegalLinks.terms),
+              child: Text(context.tr('Termos de Uso'), style: link)),
+          Text(context.tr('e a'), style: style),
+          TextButton(
+              onPressed: () =>
+                  PlatformServices.instance.openUrl(LegalLinks.privacy),
+              child: Text(context.tr('Política de Privacidade'), style: link)),
+        ],
+      ),
+    ]);
   }
 }

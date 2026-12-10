@@ -14,14 +14,23 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/v1")
 public class UserController {
   private final UserRepository users;
+  private final AccountDeletion deletion;
 
-  public UserController(UserRepository users) {
+  public UserController(UserRepository users, AccountDeletion deletion) {
     this.users = users;
+    this.deletion = deletion;
   }
 
   @GetMapping("/me")
   Map<String, Object> me(@AuthenticationPrincipal Jwt jwt) {
     return users.profile(jwt.getSubject());
+  }
+
+  /** Exclui a conta e todos os dados dela (conta com email ou sessão anônima). */
+  @DeleteMapping("/me")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void deleteAccount(@AuthenticationPrincipal Jwt jwt) {
+    deletion.delete(jwt.getSubject());
   }
 
   @PutMapping("/me")

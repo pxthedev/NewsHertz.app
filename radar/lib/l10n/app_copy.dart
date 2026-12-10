@@ -631,4 +631,137 @@ const _translations = <String, (String, String)>{
   'A mudança vale quando você salvar.': ('The change applies when you save.', 'El cambio se aplica al guardar.'),
   'Escolher outra foto': ('Choose another photo', 'Elegir otra foto'),
   'Salvando…': ('Saving…', 'Guardando…'),
+  // App Store: conta, privacidade, IA e moderação
+  'Permitir': (
+    'Allow',
+    'Permitir',
+  ),
+  'Desbloquear': (
+    'Unblock',
+    'Desbloquear',
+  ),
+  'Termos de Uso': (
+    'Terms of Use',
+    'Términos de uso',
+  ),
+  'Política de Privacidade': (
+    'Privacy Policy',
+    'Política de privacidad',
+  ),
+  'Ajuda e contato': (
+    'Help and contact',
+    'Ayuda y contacto',
+  ),
+  'PRIVACIDADE E SUPORTE': (
+    'PRIVACY AND SUPPORT',
+    'PRIVACIDAD Y SOPORTE',
+  ),
+  'Recursos de IA': (
+    'AI features',
+    'Funciones de IA',
+  ),
+  'Usuários bloqueados': (
+    'Blocked users',
+    'Usuarios bloqueados',
+  ),
+  'Você não bloqueou ninguém.': (
+    'You haven’t blocked anyone.',
+    'No has bloqueado a nadie.',
+  ),
+  'Narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias é enviado, nunca seus dados.': (
+    'Audio narration and translation use Google Gemini. Only the public article text is sent, never your data.',
+    'La narración en audio y la traducción usan Google Gemini. Solo se envía el texto público de las noticias, nunca tus datos.',
+  ),
+  'Excluir conta': (
+    'Delete account',
+    'Eliminar cuenta',
+  ),
+  'Excluindo…': (
+    'Deleting…',
+    'Eliminando…',
+  ),
+  'Excluir sua conta?': (
+    'Delete your account?',
+    '¿Eliminar tu cuenta?',
+  ),
+  'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas e comentários. Não dá para desfazer.': (
+    'This permanently deletes your profile, topics, saved articles, reading history, alerts and comments. It can’t be undone.',
+    'Esto borra para siempre tu perfil, temas, noticias guardadas, historial de lectura, alertas y comentarios. No se puede deshacer.',
+  ),
+  'Excluir conta permanentemente': (
+    'Delete account permanently',
+    'Eliminar cuenta definitivamente',
+  ),
+  'Usar recursos de IA?': (
+    'Use AI features?',
+    '¿Usar funciones de IA?',
+  ),
+  'A narração em áudio e a tradução das matérias são feitas pelo Google Gemini, um serviço de inteligência artificial.': (
+    'Audio narration and article translation are done by Google Gemini, an artificial intelligence service.',
+    'La narración en audio y la traducción de las noticias las hace Google Gemini, un servicio de inteligencia artificial.',
+  ),
+  'Enviamos só o texto público da matéria. Seu nome, email e histórico nunca são enviados.': (
+    'We only send the public article text. Your name, email and history are never sent.',
+    'Solo enviamos el texto público de la noticia. Tu nombre, email e historial nunca se envían.',
+  ),
+  'Você pode desligar quando quiser em Perfil > Recursos de IA.': (
+    'You can turn this off anytime in Profile > AI features.',
+    'Puedes desactivarlo cuando quieras en Perfil > Funciones de IA.',
+  ),
+  'Ver Política de Privacidade': (
+    'View Privacy Policy',
+    'Ver política de privacidad',
+  ),
+  'Ao continuar, você concorda com os': (
+    'By continuing, you agree to the',
+    'Al continuar, aceptas los',
+  ),
+  'e a': (
+    'and the',
+    'y la',
+  ),
+  'Denunciar ou bloquear': (
+    'Report or block',
+    'Denunciar o bloquear',
+  ),
+  'Denunciar comentário': (
+    'Report comment',
+    'Denunciar comentario',
+  ),
+  'Bloquear {name}': (
+    'Block {name}',
+    'Bloquear a {name}',
+  ),
+  'Ao bloquear, você deixa de ver os comentários dessa pessoa. Dá para desbloquear em Perfil > Usuários bloqueados.': (
+    'When you block someone, you stop seeing their comments. You can unblock in Profile > Blocked users.',
+    'Al bloquear, dejas de ver los comentarios de esa persona. Puedes desbloquear en Perfil > Usuarios bloqueados.',
+  ),
+  'Por que você está denunciando?': (
+    'Why are you reporting this?',
+    '¿Por qué lo denuncias?',
+  ),
+  'Spam ou propaganda': (
+    'Spam or advertising',
+    'Spam o publicidad',
+  ),
+  'Conteúdo ofensivo ou discurso de ódio': (
+    'Offensive content or hate speech',
+    'Contenido ofensivo o discurso de odio',
+  ),
+  'Assédio ou ameaça': (
+    'Harassment or threat',
+    'Acoso o amenaza',
+  ),
+  'Outro motivo': (
+    'Other reason',
+    'Otro motivo',
+  ),
+  'Você não verá mais comentários de {name}.': (
+    'You won’t see comments from {name} anymore.',
+    'Ya no verás comentarios de {name}.',
+  ),
+  'Obrigado. O comentário foi ocultado e será analisado pela nossa equipe em até 24 horas.': (
+    'Thanks. The comment was hidden and will be reviewed by our team within 24 hours.',
+    'Gracias. El comentario se ocultó y nuestro equipo lo revisará en menos de 24 horas.',
+  ),
 };

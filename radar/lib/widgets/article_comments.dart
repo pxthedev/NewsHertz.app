@@ -54,8 +54,9 @@ class _ArticleCommentsState extends State<ArticleComments> {
     });
     try {
       await action();
-    } on RepoException {
-      if (mounted) setState(() => _error = error);
+    } on RepoException catch (e) {
+      // 422 = o servidor recusou o texto (filtro de conteúdo): mostra o motivo.
+      if (mounted) setState(() => _error = e.statusCode == 422 ? e.message : error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -152,6 +153,51 @@ class _ArticleCommentsState extends State<ArticleComments> {
         _replace(_comments, parent.copyWith(replyCount: parent.replyCount - 1));
       }
     }, 'Não foi possível excluir o comentário.');
+  }
+
+  /// Denunciar ou bloquear quem escreveu (App Store, regra 1.2).
+  Future<void> _moderate(ArticleComment comment, String name,
+      {ArticleComment? parent}) async {
+    final action = await showRSheet<_Moderation>(
+      context,
+      builder: (sheet) => _ModerationSheet(name: name),
+    );
+    if (!mounted || action == null) return;
+    final state = AppScope.read(context);
+    if (action == _Moderation.block) {
+      await _run(() async {
+        await state.repo.blockCommentAuthor(widget.articleId, comment.id);
+        if (!mounted) return;
+        state.showToast(context.tr(
+            'Você não verá mais comentários de {name}.', {'name': name}));
+        _comments.clear();
+        _replies.clear();
+        _replyCursors.clear();
+        _expanded.clear();
+        _replyTo = null;
+        _cursor = null;
+        _loaded = false;
+      }, 'Não foi possível bloquear. Tente novamente.');
+      if (mounted && !_loaded) await _load();
+      return;
+    }
+    final reason = await showRSheet<String>(
+      context,
+      builder: (sheet) => const _ReportSheet(),
+    );
+    if (!mounted || reason == null) return;
+    await _run(() async {
+      await state.repo
+          .reportArticleComment(widget.articleId, comment.id, reason);
+      if (!mounted) return;
+      if (parent == null) {
+        _comments.remove(comment);
+      } else {
+        _replies[parent.id]?.remove(comment);
+      }
+      state.showToast(context.tr(
+          'Obrigado. O comentário foi ocultado e será analisado pela nossa equipe em até 24 horas.'));
+    }, 'Não foi possível enviar a denúncia. Tente novamente.');
   }
 
   void _toggleReplies(ArticleComment comment) {
@@ -326,7 +372,12 @@ class _ArticleCommentsState extends State<ArticleComments> {
       onReply: parent == null && account && !_busy
           ? () => _loadReplies(comment, compose: true)
           : null,
-      onDelete: mine && !_busy ? () => _delete(comment, parent: parent) : null,
+      mine: mine,
+      onMore: !account || _busy
+          ? null
+          : mine
+              ? () => _delete(comment, parent: parent)
+              : () => _moderate(comment, name, parent: parent),
     );
   }
 }
@@ -395,7 +446,8 @@ class _CommentTile extends StatelessWidget {
     required this.avatar,
     required this.onLike,
     required this.onReply,
-    required this.onDelete,
+    required this.onMore,
+    this.mine = false,
   });
 
   final ArticleComment comment;
@@ -403,7 +455,8 @@ class _CommentTile extends StatelessWidget {
   final Widget avatar;
   final VoidCallback? onLike;
   final VoidCallback? onReply;
-  final VoidCallback? onDelete;
+  final VoidCallback? onMore;
+  final bool mine;
 
   @override
   Widget build(BuildContext context) {
@@ -448,11 +501,13 @@ class _CommentTile extends StatelessWidget {
                       onTap: onReply,
                     ),
                   const Spacer(),
-                  if (onDelete != null)
+                  if (onMore != null)
                     Pressable(
-                      onTap: onDelete,
+                      onTap: onMore,
                       pressedScale: 0.9,
-                      semanticLabel: context.tr('Excluir comentário'),
+                      semanticLabel: context.tr(mine
+                          ? 'Excluir comentário'
+                          : 'Denunciar ou bloquear'),
                       child: const SizedBox(
                         width: RSize.minTap,
                         height: RSize.minTap,
@@ -757,3 +812,89 @@ class _DeleteSheet extends StatelessWidget {
   }
 }
 
+enum _Moderation { report, block }
+
+/// Opções para o comentário de outra pessoa.
+class _ModerationSheet extends StatelessWidget {
+  const _ModerationSheet({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(_Moderation value, IconData icon, String label, Color color) =>
+        Pressable(
+          onTap: () => Navigator.of(context).pop(value),
+          child: SizedBox(
+            height: RSize.button,
+            child: Row(children: [
+              Icon(icon, color: color),
+              const SizedBox(width: RSpace.m),
+              Expanded(
+                  child: Text(label, style: RText.headline.withColor(color))),
+            ]),
+          ),
+        );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        option(_Moderation.report, Icons.flag_outlined,
+            context.tr('Denunciar comentário'), RColors.urgent),
+        const HairlineDivider(),
+        option(_Moderation.block, Icons.block,
+            context.tr('Bloquear {name}', {'name': name}), RColors.textPrimary),
+        const SizedBox(height: RSpace.s),
+        Text(
+            context.tr(
+                'Ao bloquear, você deixa de ver os comentários dessa pessoa. Dá para desbloquear em Perfil > Usuários bloqueados.'),
+            style: RText.footnote.withColor(RColors.textTertiary)),
+        const SizedBox(height: RSpace.s),
+        RButton('Cancelar',
+            kind: RButtonKind.text,
+            onPressed: () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
+
+/// Motivo da denúncia; o valor vai para o servidor.
+class _ReportSheet extends StatelessWidget {
+  const _ReportSheet();
+
+  static const _reasons = [
+    ('spam', 'Spam ou propaganda'),
+    ('ofensivo', 'Conteúdo ofensivo ou discurso de ódio'),
+    ('assedio', 'Assédio ou ameaça'),
+    ('outro', 'Outro motivo'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(context.tr('Por que você está denunciando?'),
+              style: RText.title3),
+        ),
+        const SizedBox(height: RSpace.s),
+        for (final (value, label) in _reasons)
+          Pressable(
+            onTap: () => Navigator.of(context).pop(value),
+            child: SizedBox(
+              height: RSize.button,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(context.tr(label), style: RText.body),
+              ),
+            ),
+          ),
+        RButton('Cancelar',
+            kind: RButtonKind.text,
+            onPressed: () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
