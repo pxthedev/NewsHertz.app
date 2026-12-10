@@ -56,7 +56,6 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
-		<string>remote-notification</string>
 	</array>
 	<!-- Checagem de notícias novas (workmanager / BGTaskScheduler) -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>

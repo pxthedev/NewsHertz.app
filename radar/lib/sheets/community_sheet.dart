@@ -36,7 +36,7 @@ class CommunitySheet extends StatelessWidget {
           showPlus: true,
         ),
         const SizedBox(height: 16),
-        const TintPill('Em breve', icon: Icons.auto_awesome),
+        const TintPill('Lista de espera', icon: Icons.auto_awesome),
         const SizedBox(height: 12),
         Semantics(header: true, child: Text(context.tr('Comunidade NewsHertz'), style: RText.title2, textAlign: TextAlign.center)),
         const SizedBox(height: 8),

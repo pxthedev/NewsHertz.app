@@ -26,10 +26,10 @@ O código já cobre os itens marcados como **feito**. Os itens **com vocês** s�
 
 ## 1. Login com a Apple (com vocês)
 
-1. **Apple Developer > Certificates, IDs & Profiles > Identifiers > `app.radar.radar`**: marque **Sign In with Apple** e salve. Gere de novo o perfil de provisionamento.
-2. **Xcode** (no Mac): abra `radar/ios/Runner.xcworkspace` > target Runner > Signing & Capabilities. A capability "Sign in with Apple" já deve aparecer (veio no `Runner.entitlements`). Se não aparecer, adicione-a.
+1. **Apple Developer > Certificates, IDs & Profiles > Identifiers > `app.radar.radar`**: marque **Sign In with Apple** e salve. Dá pra fazer pelo navegador, no Windows.
+2. **Xcode: não precisa.** O `Runner.entitlements` já tem `com.apple.developer.applesignin`, e o `project.pbxproj` já aponta para ele (`CODE_SIGN_ENTITLEMENTS`) em Debug, Release e Profile. No build de loja (seção 4.1), a assinatura automática também liga a capability no App ID se ela faltar.
 3. **Supabase > Authentication > Providers > Apple**: ative o provedor e, em **Client IDs**, coloque `app.radar.radar` (o bundle id). Para o login nativo do iPhone não é preciso o "Secret Key". Ele só é necessário para o login Apple na web e no Android.
-4. Teste num iPhone de verdade. No simulador, a folha da Apple às vezes falha sem motivo.
+4. Teste num iPhone de verdade, pelo TestFlight. No simulador, a folha da Apple às vezes falha sem motivo.
 
 A Apple só envia o nome da pessoa no **primeiro** login. O app grava esse nome no Supabase, e é dele que o backend tira o nome da conta.
 
@@ -60,7 +60,27 @@ A Apple só envia o nome da pessoa no **primeiro** login. O app grava esse nome 
   Finalidade: App Functionality. Não há rastreamento entre apps (sem ATT).
 - **Prints:** iPhone 6,9" e **iPad 13"** (obrigatório porque o app roda no iPad). Use o app de verdade, não a tela de login (regra 2.3.3), e uma conta com dados fictícios.
 - **Não anuncie** widgets nem Live Activities na descrição ou nos prints: o target `NewsWidget` ainda não faz parte do projeto Xcode, e anunciar algo que não existe é motivo de rejeição (2.3.1).
-- **Build:** gere o IPA com os `--dart-define` de produção (`RADAR_API_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e os IDs do Google). Sem `RADAR_API_URL` o app abre com dados de demonstração.
+- **Build:** use o workflow da seção 4.1. Ele já passa os `--dart-define` de produção (`RADAR_API_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e os IDs do Google). Sem `RADAR_API_URL` o app abre com dados de demonstração.
+
+### 4.1 Mandar para o TestFlight sem Mac
+
+O workflow **Build iPhone IPA** (`.github/workflows/ios-ipa.yml`) tem o modo `app-store`. Ele compila num Mac do GitHub, assina com a assinatura automática da Apple e envia o build para o App Store Connect. Não precisa de `.p12` nem de perfil de provisionamento: com a chave da API, o Xcode do runner cria o certificado de distribuição e o perfil sozinho.
+
+Configuração, uma vez só e toda pelo navegador:
+
+1. **App Store Connect > Apps > "+" > Novo app**, se o app ainda não existir: plataforma iOS, bundle id `app.radar.radar`, SKU livre (ex.: `newshertz`).
+2. **App Store Connect > Users and Access > Integrations > App Store Connect API > Team Keys > "+"**: crie a chave com acesso **Admin**. A assinatura automática na nuvem exige Admin. Baixe o `.p8`, porque a Apple só deixa baixar uma vez. Anote o **Key ID** e o **Issuer ID** que aparecem na página.
+3. **Apple Developer > Membership details**: copie o **Team ID** (10 caracteres).
+4. **GitHub > Settings > Secrets and variables > Actions**:
+   - Secrets: `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` e `APP_STORE_CONNECT_KEY_P8` (o texto inteiro do `.p8`, de `-----BEGIN PRIVATE KEY-----` até `-----END PRIVATE KEY-----`).
+   - Variável: `APPLE_TEAM_ID`.
+   - As variáveis `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_IOS_CLIENT_ID` e `GOOGLE_WEB_CLIENT_ID` já são usadas pelos outros builds. O modo `app-store` para com erro se faltar o Supabase.
+
+Para enviar: **Actions > Build iPhone IPA > Run workflow**, com `export_method = app-store` e `api_url` vazio (usa a Discloud). O número do build é o número do run, então cada envio já sobe a numeração. Depois do processamento da Apple (5 a 30 min), o build aparece no TestFlight. Instale pelo app TestFlight no iPhone e no iPad para fazer os testes da seção "Sem crashes".
+
+O workflow só aparece em "Run workflow" quando estiver na `main`. Até o merge, rode pelo terminal: `gh workflow run ios-ipa.yml --ref appstore/conformidade-review -f export_method=app-store -f runner=macos-26`.
+
+Nesse modo o widget da tela inicial **não entra** no app, de propósito (veja "Não anuncie widgets" acima).
 
 ### Texto sugerido para "Notes" (App Review)
 
@@ -81,5 +101,5 @@ A Apple só envia o nome da pessoa no **primeiro** login. O app grava esse nome 
 ## 6. Recomendações que não bloqueiam
 
 - **Revogar o token da Apple ao excluir a conta.** A Apple recomenda chamar a API REST do Sign in with Apple (`/auth/revoke`) quando uma conta criada com a Apple é apagada. Hoje apagamos a conta no nosso banco e o usuário no Supabase, mas não revogamos o token na Apple. Para isso o backend precisa da chave `.p8` do Sign in with Apple.
-- **"Comunidade — Em breve"**: a lista de espera funciona, mas o selo "Em breve" pode parecer recurso inacabado (2.1). Se possível, troque o texto por "Lista de espera".
-- **`remote-notification` em `UIBackgroundModes`**: só mantenham se houver push remoto (APNs). Hoje as notificações são locais.
+- **"Comunidade"**: o selo "Em breve" virou "Lista de espera" no Perfil e na folha da Comunidade, para não parecer recurso inacabado (2.1).
+- **`remote-notification`** foi retirado de `UIBackgroundModes`. O app não usa push remoto (APNs), só notificações locais. Se um dia houver push, volte com ele e adicione `aps-environment` no `Runner.entitlements`.

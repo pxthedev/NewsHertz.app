@@ -199,7 +199,7 @@ class ProfileScreen extends StatelessWidget {
               color: RColors.purple,
               label: 'Comunidade',
               onTap: () => showCommunitySheet(context),
-              trailing: const TintPill('Em breve'),
+              trailing: const TintPill('Lista de espera'),
             ),
           ],
         ),

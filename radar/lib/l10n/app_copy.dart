@@ -207,6 +207,7 @@ const _translations = <String, (String, String)>{
   'Tópicos seguidos': ('Followed topics', 'Temas seguidos'),
   'Comunidade': ('Community', 'Comunidad'),
   'Em breve': ('Coming soon', 'Próximamente'),
+  'Lista de espera': ('Waitlist', 'Lista de espera'),
   'Fundador nº {n}': ('Founder #{n}', 'Fundador n.º {n}'),
   'Configurações': ('Settings', 'Configuración'),
   'Mais opções': ('More options', 'Más opciones'),
