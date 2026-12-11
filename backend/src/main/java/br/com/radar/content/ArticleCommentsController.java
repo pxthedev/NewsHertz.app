@@ -51,19 +51,35 @@ public class ArticleCommentsController {
       @RequestParam(required = false) @Positive Long parentId,
       @AuthenticationPrincipal Jwt jwt) {
     requirePublished(articleId);
+    // Fora da lista (e da contagem de respostas): comentários ocultos pela moderação, de quem o
+    // leitor bloqueou ou de quem bloqueou o leitor, e os que o próprio leitor denunciou.
     var rows =
         jdbc.query(
             """
+        with viewer as (select cast(? as text) as id),
+        muted as (
+          select b.blocked_id as author from fionova.user_blocks b, viewer v
+          where b.blocker_id = v.id
+          union
+          select b.blocker_id from fionova.user_blocks b, viewer v where b.blocked_id = v.id)
         select c.id, c.body, c.created_at, c.author_id, u.data->>'name' as author,
           coalesce((u.data->>'verified')::boolean, false) as author_verified,
           (select count(*) from fionova.article_comment_likes l where l.comment_id = c.id) as likes,
-          exists(select 1 from fionova.article_comment_likes l
-            where l.comment_id = c.id and l.user_id = ?) as liked,
-          (select count(*) from fionova.article_comments r where r.parent_id = c.id) as replies
+          exists(select 1 from fionova.article_comment_likes l, viewer v
+            where l.comment_id = c.id and l.user_id = v.id) as liked,
+          (select count(*) from fionova.article_comments r
+            where r.parent_id = c.id and r.hidden_at is null
+              and r.author_id not in (select author from muted)
+              and not exists (select 1 from fionova.comment_reports x, viewer v
+                where x.comment_id = r.id and x.reporter_id = v.id)) as replies
         from fionova.article_comments c
         join fionova.users u on u.owner_id = '' and u.id = c.author_id
         where c.article_id = ? and c.id < ?
           and c.parent_id is not distinct from cast(? as bigint)
+          and c.hidden_at is null
+          and c.author_id not in (select author from muted)
+          and not exists (select 1 from fionova.comment_reports x, viewer v
+            where x.comment_id = c.id and x.reporter_id = v.id)
         order by c.id desc limit ?
         """,
             (rs, index) ->
@@ -108,6 +124,11 @@ public class ArticleCommentsController {
             .anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t')) {
       throw ApiException.invalid("Escreva um comentário válido.");
     }
+    if (!CommentFilter.allows(body))
+      throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          "comment_not_allowed",
+          "Seu comentário tem termos que não são permitidos. Edite e tente de novo.");
     return jdbc.queryForObject(
         """
         insert into fionova.article_comments (article_id, author_id, body, parent_id)
@@ -174,6 +195,85 @@ public class ArticleCommentsController {
             Integer.class,
             commentId),
         liked);
+  }
+
+  /** Denúncias distintas que ocultam o comentário até a moderação revisar. */
+  static final int AUTO_HIDE_REPORTS = 3;
+
+  public record ReportInput(
+      @NotNull @Pattern(regexp = "spam|ofensivo|assedio|outro") String reason,
+      @Size(max = 500) String details) {}
+
+  /** Denuncia o comentário. Repetir a denúncia não conta de novo. */
+  @PostMapping("/{commentId}/report")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Transactional
+  void report(
+      @PathVariable String articleId,
+      @PathVariable @Positive long commentId,
+      @Valid @RequestBody ReportInput input,
+      @AuthenticationPrincipal Jwt jwt) {
+    requirePublished(articleId);
+    requireAccount(jwt);
+    String author = authorOf(articleId, commentId, true);
+    if (author.equals(jwt.getSubject()))
+      throw ApiException.invalid("Você não pode denunciar o próprio comentário.");
+    String details = input.details() == null ? null : input.details().strip();
+    if (details != null
+        && details
+            .codePoints()
+            .anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t'))
+      throw ApiException.invalid("Remova caracteres inválidos da denúncia.");
+    jdbc.update(
+        """
+        insert into fionova.comment_reports (comment_id, reporter_id, reason, details)
+        values (?, ?, ?, ?) on conflict (comment_id, reporter_id) do nothing
+        """,
+        commentId,
+        jwt.getSubject(),
+        input.reason(),
+        details == null || details.isEmpty() ? null : details);
+    jdbc.update(
+        """
+        update fionova.article_comments set hidden_at = now()
+        where id = ? and hidden_at is null and (
+          select count(distinct reporter_id) from fionova.comment_reports
+          where comment_id = ? and resolved_at is null) >= ?
+        """,
+        commentId,
+        commentId,
+        AUTO_HIDE_REPORTS);
+  }
+
+  /** Bloqueia o autor do comentário: um deixa de ver os comentários do outro. */
+  @PostMapping("/{commentId}/block-author")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Transactional
+  void blockAuthor(
+      @PathVariable String articleId,
+      @PathVariable @Positive long commentId,
+      @AuthenticationPrincipal Jwt jwt) {
+    requireAccount(jwt);
+    String author = authorOf(articleId, commentId, false);
+    if (author.equals(jwt.getSubject()))
+      throw ApiException.invalid("Você não pode bloquear a si mesmo.");
+    jdbc.update(
+        "insert into fionova.user_blocks (blocker_id, blocked_id) values (?, ?)"
+            + " on conflict do nothing",
+        jwt.getSubject(),
+        author);
+  }
+
+  private String authorOf(String articleId, long commentId, boolean lock) {
+    var authors =
+        jdbc.queryForList(
+            "select author_id from fionova.article_comments where id = ? and article_id = ?"
+                + (lock ? " for update" : ""),
+            String.class,
+            commentId,
+            articleId);
+    if (authors.isEmpty()) throw ApiException.missing();
+    return authors.getFirst();
   }
 
   private boolean verified(String user) {

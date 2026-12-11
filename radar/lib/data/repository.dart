@@ -113,6 +113,14 @@ abstract class RadarRepository {
   Future<int> setArticleCommentLike(String id, String commentId, bool liked);
   Future<void> deleteArticleComment(String id, String commentId);
 
+  /// Moderação (App Store, regra 1.2): denunciar, bloquear e desbloquear.
+  /// [reason]: spam, ofensivo, assedio ou outro.
+  Future<void> reportArticleComment(
+      String id, String commentId, String reason) async {}
+  Future<void> blockCommentAuthor(String id, String commentId) async {}
+  Future<List<BlockedUser>> blockedUsers() async => const [];
+  Future<void> unblockUser(String userId) async {}
+
   Future<ArticleTranslation> translateArticle(
           String id, String language) async =>
       throw const RepoException('Tradução indisponível.');

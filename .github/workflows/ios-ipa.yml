@@ -3,15 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: 'URL HTTPS do backend; vazio usa a Discloud no modo Sideloadly'
+        description: 'URL HTTPS do backend; vazio usa a Discloud nos modos Sideloadly e App Store'
         required: false
         default: ''
       export_method:
-        description: 'Assinar via Sideloadly ou exportar com um perfil da Apple'
+        description: 'Sideloadly, perfil da Apple (development/ad-hoc) ou App Store (envia para o TestFlight)'
         required: true
         type: choice
         default: sideloadly
-        options: [sideloadly, development, ad-hoc]
+        options: [sideloadly, development, ad-hoc, app-store]
       runner:
         description: 'Máquina macOS do GitHub (Intel costuma ter fila menor que ARM)'
         required: true
@@ -43,7 +43,7 @@ jobs:
           channel: stable
           cache: false
       - name: Validar assinatura e importar certificado
-        if: inputs.export_method != 'sideloadly'
+        if: inputs.export_method == 'development' || inputs.export_method == 'ad-hoc'
         shell: bash
         env:
           CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
@@ -95,7 +95,10 @@ jobs:
           if [[ -z "$X" ]]; then echo 'Xcode 26 não encontrado na imagem:'; ls /Applications | grep -i xcode; exit 1; fi
           sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
+      # Na loja o widget ainda não entra: ele não foi testado num aparelho de verdade e
+      # anunciar um recurso que falha é motivo de rejeição (2.1 / 2.3.1).
       - name: Adicionar widget da tela inicial ao projeto
+        if: inputs.export_method != 'app-store'
         working-directory: radar
         run: |
           gem install xcodeproj --no-document --user-install
@@ -112,17 +115,33 @@ jobs:
           FACEBOOK_APP_ID: ${{ vars.FACEBOOK_APP_ID }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           EXPORT_METHOD: ${{ inputs.export_method }}
+          # Só no modo app-store: chave da API do App Store Connect (papel Admin) e o Team ID.
+          # Com ela o Xcode do runner cria sozinho o certificado de distribuição e o perfil.
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          if [[ "$EXPORT_METHOD" == sideloadly ]]; then
+          if [[ "$EXPORT_METHOD" == sideloadly || "$EXPORT_METHOD" == app-store ]]; then
             API_URL="${API_URL:-https://appnewsai.discloud.app}"
+          fi
+          if [[ "$EXPORT_METHOD" == app-store ]]; then
+            if [[ -z "$ASC_KEY_ID" || -z "$ASC_ISSUER_ID" || -z "$ASC_KEY_P8" || -z "$TEAM_ID" ]]; then
+              echo 'Configure os secrets APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID e APP_STORE_CONNECT_KEY_P8 e a variável APPLE_TEAM_ID (veja radar/docs/APP_STORE.md).'
+              exit 1
+            fi
+            if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+              echo 'Build de loja sem SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY: o login não funcionaria.'
+              exit 1
+            fi
           fi
           if [[ -n "$API_URL" && "$API_URL" != https://* ]]; then echo 'Informe uma URL HTTPS para o backend.'; exit 1; fi
           flutter pub get
           python3 - <<'PY'
           import os, plistlib
           from pathlib import Path
-          if os.environ['EXPORT_METHOD'] != 'sideloadly':
+          if os.environ['EXPORT_METHOD'] in ('development', 'ad-hoc'):
               options={'method':os.environ['EXPORT_METHOD'],'teamID':os.environ['APPLE_TEAM_ID'],
                   'signingStyle':'manual','signingCertificate':os.environ['IOS_SIGNING_IDENTITY'],
                   'provisioningProfiles':{os.environ['IOS_BUNDLE_ID']:os.environ['IOS_PROFILE_UUID']}}
@@ -161,6 +180,27 @@ jobs:
             ditto build/ios/iphoneos/Runner.app "$RUNNER_TEMP/unsigned/Payload/Runner.app"
             ditto -c -k --keepParent "$RUNNER_TEMP/unsigned/Payload" build/ios/ipa/NewsHertz-Sideloadly.ipa
             unzip -tq build/ios/ipa/NewsHertz-Sideloadly.ipa
+          elif [[ "$EXPORT_METHOD" == app-store ]]; then
+            # Assinatura automática na nuvem da Apple: sem .p12 e sem perfil, nada que exija um Mac.
+            KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+            printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+            auth=(-allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH"
+                  -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+            flutter build ios --config-only "${build_args[@]}"
+            (cd ios && pod install)
+            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive \
+              "${auth[@]}" DEVELOPMENT_TEAM="$TEAM_ID" archive
+            python3 - <<'PY'
+          import os, plistlib
+          from pathlib import Path
+          options={'method':'app-store-connect','destination':'upload','teamID':os.environ['TEAM_ID'],
+              'signingStyle':'automatic','uploadSymbols':True,'manageAppVersionAndBuildNumber':False}
+          Path(os.environ['RUNNER_TEMP'],'ExportOptions.plist').write_bytes(plistlib.dumps(options))
+          PY
+            xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath build/ios/ipa "${auth[@]}"
+            echo "Build $GITHUB_RUN_NUMBER enviado ao App Store Connect. Ele aparece no TestFlight depois do processamento da Apple (5 a 30 min)." >> "$GITHUB_STEP_SUMMARY"
           else
             export FLUTTER_XCODE_CODE_SIGN_STYLE=Manual
             export FLUTTER_XCODE_DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
@@ -170,6 +210,7 @@ jobs:
             flutter build ipa "${build_args[@]}" --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
           fi
       - uses: actions/upload-artifact@v4
+        if: inputs.export_method != 'app-store'
         with:
           name: radar-iphone-ipa
           path: radar/build/ios/ipa/*.ipa
@@ -179,6 +220,7 @@ jobs:
         if: always() && inputs.export_method != 'sideloadly'
         shell: bash
         run: |
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
           security delete-keychain "$RUNNER_TEMP/radar-signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
           if [[ -n "${IOS_PROFILE_UUID:-}" ]]; then rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$IOS_PROFILE_UUID.mobileprovision"; fi

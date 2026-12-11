@@ -56,13 +56,15 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
-		<string>remote-notification</string>
 	</array>
 	<!-- Checagem de notícias novas (workmanager / BGTaskScheduler) -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>app.radar.radar.newsCheck</string>
 	</array>
+	<!-- Só HTTPS/criptografia do sistema: dispensa a pergunta de exportação a cada envio -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

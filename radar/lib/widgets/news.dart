@@ -33,7 +33,9 @@ class NewsHeadline extends StatelessWidget {
         Text(title, style: style, maxLines: maxLines, overflow: overflow);
     if (repository is! HttpRepository ||
         language == null ||
-        (language == AppLanguage.portuguese && !article.isInternationalRss)) {
+        (language == AppLanguage.portuguese
+            ? !article.isInternationalRss
+            : !state!.aiConsent)) {
       return label(article.title);
     }
     return FutureBuilder<String?>(

@@ -195,6 +195,38 @@ class HttpRepository extends RadarRepository {
   }
 
   @override
+  Future<void> reportArticleComment(
+      String id, String commentId, String reason) async {
+    _checkOnline();
+    await api.post(
+        '/v1/articles/${Uri.encodeComponent(id)}/comments/${Uri.encodeComponent(commentId)}/report',
+        body: {'reason': reason});
+  }
+
+  @override
+  Future<void> blockCommentAuthor(String id, String commentId) async {
+    _checkOnline();
+    await api.post(
+        '/v1/articles/${Uri.encodeComponent(id)}/comments/${Uri.encodeComponent(commentId)}/block-author');
+  }
+
+  @override
+  Future<List<BlockedUser>> blockedUsers() async {
+    _checkOnline();
+    final result = await api.get('/v1/me/blocks') as List<dynamic>;
+    return [
+      for (final item in result.whereType<Map<String, dynamic>>())
+        BlockedUser.fromJson(item)
+    ];
+  }
+
+  @override
+  Future<void> unblockUser(String userId) async {
+    _checkOnline();
+    await api.delete('/v1/me/blocks/${Uri.encodeComponent(userId)}');
+  }
+
+  @override
   Future<ArticleTranslation> translateArticle(
           String id, String language) async =>
       ArticleTranslation.fromJson(await _get(

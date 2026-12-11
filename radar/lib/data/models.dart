@@ -250,6 +250,16 @@ class Entity {
   Json toJson() => {'type': type, 'id': id, 'name': name};
 }
 
+/// Pessoa bloqueada pelo leitor: os comentários dela somem para ele.
+class BlockedUser {
+  const BlockedUser(this.id, this.name);
+  final String id;
+  final String name;
+
+  factory BlockedUser.fromJson(Json j) =>
+      BlockedUser(j['id'].toString(), j.strOrNull('name') ?? '');
+}
+
 class ArticleComment {
   const ArticleComment(
       this.id, this.author, this.body, this.createdAt, this.mine,

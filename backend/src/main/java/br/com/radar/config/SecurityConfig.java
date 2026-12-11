@@ -128,7 +128,11 @@ public class SecurityConfig {
                         "/app",
                         "/app/**",
                         "/.well-known/assetlinks.json",
-                        "/v1/waitlist")
+                        "/v1/waitlist",
+                        // Páginas exigidas pela App Store: abertas, sem login.
+                        "/privacidade",
+                        "/termos",
+                        "/suporte")
                     .permitAll()
                     .requestMatchers(
                         org.springframework.http.HttpMethod.POST,
@@ -208,6 +212,8 @@ public class SecurityConfig {
             "/v1/admin/metrics",
             "/v1/admin/waitlist",
             "/v1/admin/sessions",
+            "/v1/admin/comment-reports",
+            "/v1/admin/comments/**",
             "/v1/auth/login",
             "/v1/auth/refresh",
             "/v1/auth/logout",

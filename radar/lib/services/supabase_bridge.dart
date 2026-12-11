@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/repository.dart';
 
@@ -47,6 +51,9 @@ class SupabaseBridge {
           'Login Google indisponível nesta versão. Use email e senha.');
     }
     final auth = Supabase.instance.client.auth;
+    if (apple && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return _nativeApple(auth);
+    }
     if (!apple &&
         !kIsWeb &&
         _configured('web') != null &&
@@ -131,6 +138,48 @@ class SupabaseBridge {
       lifecycle?.dispose();
       await subscription.cancel();
     }
+  }
+
+  /// Sign in with Apple nativo (folha do sistema, sem sair do app), exigido
+  /// pela App Store. O nonce cru vai para o Supabase; o Apple recebe o hash.
+  static Future<String> _nativeApple(GoTrueClient auth) async {
+    final random = Random.secure();
+    final rawNonce = base64Url
+        .encode(List<int>.generate(32, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+    final credential = await SignInWithApple.getAppleIDCredential(
+      scopes: [
+        AppleIDAuthorizationScopes.email,
+        AppleIDAuthorizationScopes.fullName,
+      ],
+      nonce: sha256.convert(utf8.encode(rawNonce)).toString(),
+    );
+    final idToken = credential.identityToken;
+    if (idToken == null) {
+      throw const RepoException('Não foi possível obter o acesso da Apple.');
+    }
+    final result = await auth.signInWithIdToken(
+        provider: OAuthProvider.apple, idToken: idToken, nonce: rawNonce);
+    var session = result.session;
+    // A Apple só manda o nome no primeiro login: guarda no perfil do Supabase,
+    // de onde o backend lê o nome da conta.
+    final name = [credential.givenName, credential.familyName]
+        .whereType<String>()
+        .where((part) => part.trim().isNotEmpty)
+        .join(' ');
+    if (name.isNotEmpty) {
+      try {
+        await auth.updateUser(UserAttributes(data: {'full_name': name}));
+        session = auth.currentSession ?? session;
+      } on Object {
+        // Sem o nome, a conta nasce como "Leitor" e pode ser editada no perfil.
+      }
+    }
+    final token = session?.accessToken;
+    if (token == null) {
+      throw const RepoException('Não foi possível concluir o login.');
+    }
+    return token;
   }
 
   static Future<String> redirectedToken() async {

@@ -98,6 +98,9 @@ radar:
   supabase:
     url: ${SUPABASE_URL:}
     publishable-key: ${SUPABASE_PUBLISHABLE_KEY:}
+    # Opcional e secreta (nunca vai para o app): com ela, excluir a conta também apaga o usuário
+    # do Supabase Auth (login Google/Apple). Sem ela, a remoção no Supabase é manual.
+    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
   push:
     webhook-url: ${PUSH_WEBHOOK_URL:}
     webhook-secret: ${PUSH_WEBHOOK_SECRET:}

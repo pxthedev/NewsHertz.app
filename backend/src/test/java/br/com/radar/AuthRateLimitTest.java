@@ -26,4 +26,29 @@ class AuthRateLimitTest {
     filter.doFilter(req, res, new MockFilterChain());
     assertThat(res.getStatus()).isEqualTo(200);
   }
+
+  @Test
+  void alsoLimitsAccountDeletionAndCommentModeration() throws Exception {
+    var filter = new AuthRateLimit(new ObjectMapper(), 2);
+    var limited =
+        new String[][] {
+          {"DELETE", "/v1/me"},
+          {"POST", "/v1/articles/a/comments/1/report"},
+          {"POST", "/v1/articles/a/comments/1/block-author"}
+        };
+    for (int i = 0; i < limited.length; i++) {
+      var req = new MockHttpServletRequest(limited[i][0], limited[i][1]);
+      req.setRemoteAddr("127.0.0.101");
+      var res = new MockHttpServletResponse();
+      filter.doFilter(req, res, new MockFilterChain());
+      assertThat(res.getStatus()).isEqualTo(i == 2 ? 429 : 200);
+    }
+    for (String[] free : new String[][] {{"GET", "/v1/me"}, {"DELETE", "/v1/me/blocks/x"}}) {
+      var req = new MockHttpServletRequest(free[0], free[1]);
+      req.setRemoteAddr("127.0.0.101");
+      var res = new MockHttpServletResponse();
+      filter.doFilter(req, res, new MockFilterChain());
+      assertThat(res.getStatus()).isEqualTo(200);
+    }
+  }
 }

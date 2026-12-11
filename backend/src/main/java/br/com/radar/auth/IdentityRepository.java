@@ -307,6 +307,9 @@ public class IdentityRepository {
           if (linked.exists()) {
             var u = await(tx.get(userRef(linked.getString("userId"))));
             require(u);
+            // Vínculos antigos só guardavam o hash: grava o id do provedor para a exclusão da
+            // conta conseguir apagar o usuário no Supabase Auth.
+            if (linked.getString("uid") == null) tx.set(provider, identity(u.getId(), uid));
             return u.getId();
           }
           var emailRef = store.doc("emails", hash(email));
@@ -316,7 +319,7 @@ public class IdentityRepository {
             // dono do email é o mesmo da conta existente: vincula o acesso a ela.
             var u = await(tx.get(userRef(existing.getString("userId"))));
             require(u);
-            tx.set(provider, Map.of("userId", u.getId()));
+            tx.set(provider, identity(u.getId(), uid));
             return u.getId();
           }
           var anon = anonymous == null ? null : await(tx.get(userRef(anonymous)));
@@ -346,10 +349,15 @@ public class IdentityRepository {
                   0);
           if (id.equals(anonymous)) tx.update(userRef(id), map("email", email, "name", name));
           else tx.create(userRef(id), data);
-          tx.create(provider, Map.of("userId", id));
+          tx.create(provider, identity(id, uid));
           tx.create(emailRef, Map.of("userId", id));
           return id;
         });
+  }
+
+  /** Vínculo de login social: dono e id do provedor (ex.: {@code supabase:<uuid>}). */
+  private static Map<String, Object> identity(String user, String uid) {
+    return Map.of("userId", user, "uid", uid);
   }
 
   public void linkSocial(String user, String uid, String email) {
@@ -365,7 +373,7 @@ public class IdentityRepository {
                 org.springframework.http.HttpStatus.CONFLICT,
                 "provider_in_use",
                 "Esse acesso já está vinculado a outra conta.");
-          tx.set(ref, Map.of("userId", user));
+          tx.set(ref, identity(user, uid));
           return null;
         });
   }

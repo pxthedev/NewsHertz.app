@@ -77,7 +77,11 @@ void main() {
     expect(find.text('Fontes'), findsOneWidget);
     state.setLanguage(AppLanguage.english);
     await tester.pumpAndSettle();
+    // Sem a permissão de IA a matéria fica no idioma original.
     expect(find.text('Synopsis'), findsOneWidget);
+    expect(find.text('Translated synopsis.'), findsNothing);
+    state.setAiConsent(true);
+    await tester.pumpAndSettle();
     expect(find.text('Translated synopsis.'), findsOneWidget);
     expect(find.text('Sources'), findsOneWidget);
     final readTranslated = find.text('Read full article');

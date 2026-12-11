@@ -9,9 +9,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Limite local por IP. Em múltiplas réplicas, aplicar também no gateway/Redis. */
+/**
+ * Limite local por IP nas rotas sensíveis: POST /v1/auth/* e /v1/waitlist, exclusão de conta
+ * (DELETE /v1/me) e denúncia/bloqueio de comentários. Em múltiplas réplicas, aplicar também no
+ * gateway/Redis.
+ */
 @Component
 public class AuthRateLimit extends OncePerRequestFilter {
+  private static final java.util.regex.Pattern MODERATION =
+      java.util.regex.Pattern.compile("/v1/articles/[^/]+/comments/[^/]+/(report|block-author)");
+
   private record Window(long minute, int count) {}
 
   private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
@@ -29,8 +36,12 @@ public class AuthRateLimit extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest r) {
+    String uri = r.getRequestURI();
+    if (r.getMethod().equals("DELETE")) return !uri.equals("/v1/me");
     return !r.getMethod().equals("POST")
-        || !(r.getRequestURI().startsWith("/v1/auth/") || r.getRequestURI().equals("/v1/waitlist"));
+        || !(uri.startsWith("/v1/auth/")
+            || uri.equals("/v1/waitlist")
+            || MODERATION.matcher(uri).matches());
   }
 
   @Override
