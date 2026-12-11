@@ -57,6 +57,19 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget_medium_info" />
         </receiver>
+        <!-- Widgets da sequência de leitura (ver StreakWidgetProvider.kt) -->
+        <receiver android:name=".StreakWidgetSmall" android:exported="true" android:label="Sequência">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/streak_widget_small_info" />
+        </receiver>
+        <receiver android:name=".StreakWidgetMedium" android:exported="true" android:label="Sequência da semana">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/streak_widget_medium_info" />
+        </receiver>
         <!-- Painel da matéria para os Stories do Instagram (MainActivity.shareToStory) -->
         <provider
             android:name="androidx.core.content.FileProvider"

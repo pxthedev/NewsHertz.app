@@ -15,6 +15,7 @@ import '../services/analytics.dart';
 import '../l10n/app_copy.dart';
 import '../theme/tokens.dart';
 import '../utils/format.dart';
+import '../services/streak_widgets.dart';
 
 class ToastData {
   const ToastData(this.id, this.message, {this.actionLabel, this.onAction});
@@ -79,11 +80,18 @@ class AppState extends ChangeNotifier {
   }
 
   String get readerSince => monthYear(memberSince ?? DateTime.now());
-  WeeklyStats week = const WeeklyStats(
+  WeeklyStats _week = const WeeklyStats(
       scoops: 0,
       streakDays: 0,
       avgLeadMinutes: 0,
       perDay: [0, 0, 0, 0, 0, 0, 0]);
+  WeeklyStats get week => _week;
+
+  /// Toda mudança na semana também vai para os widgets da sequência.
+  set week(WeeklyStats value) {
+    _week = value;
+    StreakWidgets.update(value);
+  }
 
   // Preferências (UserPrefs)
   final Set<NewsCategory> topics = {

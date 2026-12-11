@@ -2,4 +2,6 @@
 <resources>
     <string name="news_widget_small_description">A notícia mais recente dos seus tópicos</string>
     <string name="news_widget_medium_description">As 3 notícias mais recentes dos seus tópicos</string>
+    <string name="streak_widget_small_description">Sua sequência de dias lendo e se já leu hoje</string>
+    <string name="streak_widget_medium_description">Sua sequência e os dias de leitura da semana</string>
 </resources>
