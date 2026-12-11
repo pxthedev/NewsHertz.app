@@ -7,11 +7,13 @@ on:
         required: false
         default: ''
       export_method:
-        description: 'Sideloadly, perfil da Apple (development/ad-hoc) ou App Store (envia para o TestFlight)'
+        description: 'Sideloadly ou perfil da Apple (development/ad-hoc)'
         required: true
         type: choice
         default: sideloadly
-        options: [sideloadly, development, ad-hoc, app-store]
+        # Envio ao TestFlight (app-store) desligado até a conta da Apple e os secrets
+        # APP_STORE_CONNECT_* estarem prontos. Para religar, volte "app-store" à lista.
+        options: [sideloadly, development, ad-hoc]
       runner:
         description: 'Máquina macOS do GitHub (Intel costuma ter fila menor que ARM)'
         required: true

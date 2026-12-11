@@ -162,10 +162,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
   /// "Continuar com Apple" aparece ao lado do Google (App Store, regra 4.8).
   /// No iPhone usa a folha nativa; na web e no Android, o fluxo do Supabase.
+  /// Desligado até o Sign In with Apple estar configurado na Apple e no
+  /// Supabase: ligue com --dart-define=ENABLE_APPLE_SIGN_IN=true.
   bool get _offersApple =>
-      kIsWeb ||
-      defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.android;
+      SupabaseBridge.appleEnabled &&
+      (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
 
   Future<void> _social(bool apple) => _run(() async {
         _requireApi();
@@ -221,10 +224,12 @@ class _AccountScreenState extends State<AccountScreen> {
                           RButton('Vincular Google',
                               kind: RButtonKind.secondary,
                               onPressed: _busy ? null : () => _link(false)),
-                          const SizedBox(height: 8),
-                          RButton('Vincular Apple',
-                              kind: RButtonKind.secondary,
-                              onPressed: _busy ? null : () => _link(true)),
+                          if (_offersApple) ...[
+                            const SizedBox(height: 8),
+                            RButton('Vincular Apple',
+                                kind: RButtonKind.secondary,
+                                onPressed: _busy ? null : () => _link(true)),
+                          ],
                           const SizedBox(height: 16),
                         ],
                         const SignOutButton(),

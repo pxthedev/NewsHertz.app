@@ -12,6 +12,11 @@ import '../data/repository.dart';
 
 /// Supabase handles social identity only. API sessions stay in CredentialVault.
 class SupabaseBridge {
+  /// Sign in with Apple só aparece com --dart-define=ENABLE_APPLE_SIGN_IN=true.
+  /// Fica desligado enquanto o App ID e o provedor Apple do Supabase não estão
+  /// configurados (e o entitlement saiu do Runner.entitlements).
+  static const appleEnabled = bool.fromEnvironment('ENABLE_APPLE_SIGN_IN');
+
   SupabaseBridge._();
   static bool ready = false;
   static Future<void>? _googleReady;

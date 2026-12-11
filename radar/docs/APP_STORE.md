@@ -3,6 +3,12 @@
 Revisão feita em 9 de dezembro de 2026 contra as [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) (versão de 16 de outubro de 2026).
 O código já cobre os itens marcados como **feito**. Os itens **com vocês** são configurações que só a conta Apple Developer, o Supabase ou o App Store Connect permitem fazer.
 
+> **Pausado em 11/12/2026.** Enquanto a conta da Apple não está pronta, duas partes ficam desligadas:
+> - **Login com a Apple:** o botão some do app e o entitlement `com.apple.developer.applesignin` saiu do `Runner.entitlements`. Para religar, volte o entitlement e builde com `--dart-define=ENABLE_APPLE_SIGN_IN=true`.
+> - **Envio ao TestFlight:** a opção `app-store` saiu do workflow "Build iPhone IPA". Para religar, volte `app-store` à lista `options` em `.github/workflows/ios-ipa.yml`.
+>
+> Sem o login com a Apple o app não passa na regra 4.8. Religue as duas antes de enviar para revisão.
+
 ## Situação por exigência
 
 | Exigência | Regra | Situação |
