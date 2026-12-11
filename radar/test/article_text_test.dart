@@ -46,4 +46,29 @@ void main() {
     expect(script, contains('fique por dentro'));
     expect(script, contains(r'replace(/\s+/g'));
   });
+
+  test('mantém intertítulos entre parágrafos e tira espaço antes da pontuação',
+      () {
+    final html = '''
+<html><body><article>
+  <h2>Título duplicado antes do texto</h2>
+  ${_p('Primeiro parágrafo , com espaço errado antes da vírgula.')}
+  <h2>Intertítulo que some</h2>
+  <h3>O que muda para o usuário</h3>
+  ${_p('Segundo parágrafo.')}
+  ${_p('Terceiro parágrafo.')}
+  ${_p('Quarto parágrafo.')}
+  ${_p('Quinto parágrafo.')}
+  ${_p('Sexto parágrafo.')}
+  ${_p('Sétimo parágrafo.')}
+  <h2>Comentários</h2>
+</article></body></html>''';
+    final blocks = ArticleText.extract(html);
+    expect(blocks.first, startsWith('Primeiro parágrafo, com espaço'));
+    expect(blocks[1], '${ArticleText.headingMark}O que muda para o usuário');
+    expect(ArticleText.isHeading(blocks[1]), isTrue);
+    expect(ArticleText.plain(blocks[1]), 'O que muda para o usuário');
+    expect(blocks.where(ArticleText.isHeading), hasLength(1));
+    expect(ArticleText.isHeading(blocks.last), isFalse);
+  });
 }

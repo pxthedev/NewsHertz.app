@@ -64,13 +64,22 @@ class ArticleText {
   doc.querySelectorAll('article').forEach(function (a) { var n = size(a); if (n > best) { best = n; root = a; } });
   if (best < 600) root = doc.body;
   var re = new RegExp(${jsonEncode(_boilerplate.pattern)}, 'i');
-  var out = [], seen = {}, total = 0;
-  if (root) root.querySelectorAll('p').forEach(function (p) {
-    var t = p.textContent.replace(/\\s+/g, ' ').trim();
-    if (t.length < 60 || re.test(t) || seen[t] || total > 60000) return;
-    seen[t] = true; out.push(t); total += t.length;
+  var out = [], seen = {}, total = 0, count = 0;
+  if (root) root.querySelectorAll('p, h2, h3').forEach(function (el) {
+    var t = el.textContent.replace(/\\s+/g, ' ').trim().replace(/\\s+([,.;:!?])/g, '\$1');
+    if (total > 60000 || seen[t] || re.test(t)) return;
+    if (el.tagName !== 'P') {
+      // Intertítulo: só entre parágrafos, nunca dois seguidos.
+      if (t.length < 4 || t.length > 120 || !count) return;
+      if (out.length && out[out.length - 1].h) out.pop();
+      seen[t] = true; out.push({t: t, h: true}); return;
+    }
+    if (t.length < 60) return;
+    seen[t] = true; out.push({t: t, h: false}); total += t.length; count++;
   });
-  return JSON.stringify(out.length >= 3 && total >= 600 ? out : []);
+  while (out.length && out[out.length - 1].h) out.pop();
+  var text = out.map(function (o) { return o.h ? ${jsonEncode(headingMark)} + o.t : o.t; });
+  return JSON.stringify(count >= 3 && total >= 600 ? text : []);
 })();
 ''';
 
@@ -97,21 +106,52 @@ class ArticleText {
     }
     final dom.Element? root = _bestArticle(document) ?? document.body;
     if (root == null) return const [];
-    final paragraphs = <String>[];
+    final blocks = <(String, bool)>[];
     final seen = <String>{};
     var length = 0;
-    for (final p in root.querySelectorAll('p')) {
-      // O \s do Dart também cobre o espaço não separável (&nbsp;).
-      final text = p.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (text.length < 60 || _boilerplate.hasMatch(text)) continue;
-      if (!seen.add(text)) continue;
-      paragraphs.add(text);
-      length += text.length;
+    var count = 0;
+    for (final el in root.querySelectorAll('p, h2, h3')) {
       if (length > 60000) break;
+      final text = tidy(el.text);
+      if (!seen.add(text) || _boilerplate.hasMatch(text)) continue;
+      if (el.localName != 'p') {
+        // Intertítulo: só entre parágrafos, nunca dois seguidos.
+        if (text.length < 4 || text.length > 120 || count == 0) continue;
+        if (blocks.isNotEmpty && blocks.last.$2) blocks.removeLast();
+        blocks.add((text, true));
+        continue;
+      }
+      if (text.length < 60) continue;
+      blocks.add((text, false));
+      length += text.length;
+      count++;
+    }
+    while (blocks.isNotEmpty && blocks.last.$2) {
+      blocks.removeLast();
     }
     // Menos que isso costuma ser só a chamada da matéria, não o texto.
-    return paragraphs.length >= 3 && length >= 600 ? paragraphs : const [];
+    if (count < 3 || length < 600) return const [];
+    return [
+      for (final (text, heading) in blocks) heading ? '$headingMark$text' : text
+    ];
   }
+
+  /// Marca no início de um item que é intertítulo, não parágrafo. O leitor
+  /// mostra como título; o texto para a IA e o áudio usa [plain].
+  static const headingMark = '## ';
+
+  static bool isHeading(String block) => block.startsWith(headingMark);
+
+  /// O bloco sem a marca de intertítulo.
+  static String plain(String block) =>
+      isHeading(block) ? block.substring(headingMark.length) : block;
+
+  /// Espaços normalizados (o \s do Dart cobre o &nbsp;) e sem espaço antes
+  /// da pontuação, defeito comum no HTML dos veículos.
+  static String tidy(String text) => text
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceAllMapped(RegExp(r'\s+([,.;:!?])'), (m) => m[1]!);
 
   /// O `<article>` com mais texto em parágrafos (páginas trazem vários, como
   /// os cards de "leia também").

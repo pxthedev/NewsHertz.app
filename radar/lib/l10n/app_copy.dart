@@ -765,4 +765,56 @@ const _translations = <String, (String, String)>{
     'Thanks. The comment was hidden and will be reviewed by our team within 24 hours.',
     'Gracias. El comentario se ocultó y nuestro equipo lo revisará en menos de 24 horas.',
   ),
+  'Bom te ver de novo. Suas notícias continuam de onde você parou.': (
+    'Good to see you again. Your news picks up where you left off.',
+    'Qué bueno verte de nuevo. Tus noticias siguen donde las dejaste.',
+  ),
+  'Informe o email da sua conta. Enviamos um link para você criar uma nova senha.': (
+    'Enter your account email. We\'ll send you a link to create a new password.',
+    'Ingresa el correo de tu cuenta. Te enviamos un enlace para crear una nueva contraseña.',
+  ),
+  'Escolha uma nova senha com pelo menos 8 caracteres.': (
+    'Choose a new password with at least 8 characters.',
+    'Elige una nueva contraseña de al menos 8 caracteres.',
+  ),
+  'ou com seu email': (
+    'or with your email',
+    'o con tu correo',
+  ),
+  'Como quer ser chamado': (
+    'What should we call you',
+    'Cómo quieres que te llamemos',
+  ),
+  'Pelo menos 8 caracteres': (
+    'At least 8 characters',
+    'Al menos 8 caracteres',
+  ),
+  'Sua senha': (
+    'Your password',
+    'Tu contraseña',
+  ),
+  'Repita a senha': (
+    'Repeat the password',
+    'Repite la contraseña',
+  ),
+  'As senhas precisam ser iguais.': (
+    'Passwords must match.',
+    'Las contraseñas deben coincidir.',
+  ),
+  'Ainda não tem conta?': (
+    'Don\'t have an account?',
+    '¿Aún no tienes cuenta?',
+  ),
+  'Já tem conta?': (
+    'Already have an account?',
+    '¿Ya tienes cuenta?',
+  ),
+  'Traduzido': (
+    'Translated',
+    'Traducido',
+  ),
+  'Extraído da página do veículo para leitura no app.': (
+    'Taken from the publisher\'s page for reading in the app.',
+    'Extraído de la página del medio para leer en la app.',
+  ),
 };

@@ -5,6 +5,7 @@ import '../data/api/api_client.dart';
 import '../data/api/http_repository.dart';
 import '../data/repository.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
@@ -95,8 +96,8 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     } on AuthException catch (e) {
       if (mounted && e.code != 'flow_state_not_found') {
-        setState(() => _error =
-            'Não foi possível autenticar sua conta. Tente novamente.');
+        setState(() =>
+            _error = 'Não foi possível autenticar sua conta. Tente novamente.');
       }
     } on RepoException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -196,203 +197,438 @@ class _AccountScreenState extends State<AccountScreen> {
     final account = state.isAccount &&
         !(_api?.sessionExpired ?? false) &&
         widget.resetToken == null;
-    final title = account
-        ? 'Sua conta'
-        : switch (_mode) {
-            _Mode.login => 'Entrar no NewsHertz',
-            _Mode.register => 'Criar sua conta',
-            _Mode.forgot => 'Recuperar senha',
-            _Mode.reset => 'Criar nova senha'
-          };
+    if (account) return _accountView(context, state);
+    final title = switch (_mode) {
+      _Mode.login => 'Entrar no NewsHertz',
+      _Mode.register => 'Criar sua conta',
+      _Mode.forgot => 'Recuperar senha',
+      _Mode.reset => 'Criar nova senha'
+    };
+    final subtitle = switch (_mode) {
+      _Mode.login =>
+        'Bom te ver de novo. Suas notícias continuam de onde você parou.',
+      _Mode.register =>
+        'Crie sua conta para escolher seus interesses e montar seu feed.',
+      _Mode.forgot =>
+        'Informe o email da sua conta. Enviamos um link para você criar uma nova senha.',
+      _Mode.reset => 'Escolha uma nova senha com pelo menos 8 caracteres.',
+    };
+    final social = _mode == _Mode.login || _mode == _Mode.register;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(title))),
-      body: SafeArea(
-          child: Center(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0),
+      body: Stack(
+        children: [
+          const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 420,
+              child: RadialGlow(
+                  alignment: Alignment(-0.7, -1), opacity: 0.16, radius: 1.1)),
+          SafeArea(
+            child: Center(
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      if (account) ...[
-                        Text(state.userName, style: RText.title2),
-                        if (state.userEmail != null) ...[
-                          const SizedBox(height: 8),
-                          Text(state.userEmail!, style: RText.body)
-                        ],
-                        const SizedBox(height: 24),
-                        if (SupabaseBridge.ready) ...[
-                          RButton('Vincular Google',
-                              kind: RButtonKind.secondary,
-                              onPressed: _busy ? null : () => _link(false)),
-                          if (_offersApple) ...[
-                            const SizedBox(height: 8),
-                            RButton('Vincular Apple',
-                                kind: RButtonKind.secondary,
-                                onPressed: _busy ? null : () => _link(true)),
-                          ],
-                          const SizedBox(height: 16),
-                        ],
-                        const SignOutButton(),
-                        const SizedBox(height: 12),
-                        const DeleteAccountButton(),
-                      ] else ...[
-                        const Center(child: BrandLockup(size: 56)),
-                        const SizedBox(height: 24),
-                        Text(
-                            context.tr(_mode == _Mode.register
-                                ? 'Crie sua conta para escolher seus interesses e montar seu feed.'
-                                : 'Entre para continuar e personalizar suas notícias.'),
-                            style: RText.body.withColor(RColors.textSecondary)),
-                        const SizedBox(height: 24),
-                        Form(
-                            key: _form,
-                            child: AutofillGroup(
-                                child: Column(children: [
-                              if (_mode == _Mode.register) ...[
-                                TextFormField(
-                                    controller: _name,
-                                    decoration: InputDecoration(
-                                        labelText: context.tr('Nome')),
-                                    autofillHints: const [AutofillHints.name],
-                                    maxLength: 80,
-                                    enabled: !_busy,
-                                    validator: (value) =>
-                                        (value?.trim().isEmpty ?? true)
-                                            ? context.tr('Informe seu nome.')
-                                            : null),
-                                const SizedBox(height: 12),
-                              ],
-                              if (_mode != _Mode.reset) ...[
-                                TextFormField(
-                                    controller: _email,
-                                    decoration: InputDecoration(
-                                        labelText: context.tr('Email')),
-                                    keyboardType: TextInputType.emailAddress,
-                                    autofillHints: const [AutofillHints.email],
-                                    autocorrect: false,
-                                    maxLength: 254,
-                                    enabled: !_busy,
-                                    validator: (value) => value != null &&
-                                            RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                                .hasMatch(value.trim())
-                                        ? null
-                                        : context
-                                            .tr('Informe um email válido.')),
-                                const SizedBox(height: 12),
-                              ],
-                              if (_mode != _Mode.forgot) ...[
-                                TextFormField(
-                                    controller: _password,
-                                    decoration: InputDecoration(
-                                        labelText: context.tr('Senha'),
-                                        suffixIcon: IconButton(
-                                            onPressed: () => setState(
-                                                () => _visible = !_visible),
-                                            icon: Icon(_visible
-                                                ? Icons.visibility_off
-                                                : Icons.visibility))),
-                                    obscureText: !_visible,
-                                    enableSuggestions: false,
-                                    autocorrect: false,
-                                    autofillHints: [
-                                      _mode == _Mode.login
-                                          ? AutofillHints.password
-                                          : AutofillHints.newPassword
-                                    ],
-                                    enabled: !_busy,
-                                    validator: (value) => value == null ||
-                                            value.isEmpty
-                                        ? context.tr('Informe sua senha.')
-                                        : _mode != _Mode.login &&
-                                                value.length < 8
-                                            ? context.tr(
-                                                'Use pelo menos 8 caracteres.')
-                                            : null,
-                                    onFieldSubmitted: (_) => _submit()),
-                                const SizedBox(height: 24),
-                              ],
-                              if (_mode == _Mode.register ||
-                                  _mode == _Mode.reset) ...[
-                                TextFormField(
-                                  controller: _confirmPassword,
-                                  decoration: InputDecoration(
-                                      labelText: context.tr('Confirmar senha')),
-                                  obscureText: !_visible,
-                                  enableSuggestions: false,
-                                  autocorrect: false,
-                                  enabled: !_busy,
-                                  validator: (value) => value == _password.text
-                                      ? null
-                                      : 'As senhas precisam ser iguais.',
-                                  onFieldSubmitted: (_) => _submit(),
-                                ),
-                                const SizedBox(height: 24),
-                              ],
-                              RButton(
-                                  _busy
-                                      ? 'Aguarde…'
-                                      : switch (_mode) {
-                                          _Mode.login => 'Entrar',
-                                          _Mode.register => 'Criar conta',
-                                          _Mode.forgot => 'Enviar link',
-                                          _Mode.reset => 'Salvar nova senha'
-                                        },
-                                  onPressed: _busy ? null : _submit),
-                            ]))),
-                        if (_mode == _Mode.login) ...[
-                          RButton('Esqueci minha senha',
-                              kind: RButtonKind.text,
-                              onPressed:
-                                  _busy ? null : () => _change(_Mode.forgot)),
-                          RButton('Criar conta',
-                              kind: RButtonKind.secondary,
-                              onPressed:
-                                  _busy ? null : () => _change(_Mode.register)),
-                        ] else if (_mode != _Mode.reset)
-                          RButton('Voltar para entrar',
-                              kind: RButtonKind.text,
-                              onPressed:
-                                  _busy ? null : () => _change(_Mode.login)),
-                        if (_mode == _Mode.login ||
-                            _mode == _Mode.register) ...[
-                          const SizedBox(height: 20),
-                          Row(children: [
-                            const Expanded(child: Divider()),
-                            Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                                child: Text(context.tr('ou'))),
-                            const Expanded(child: Divider())
-                          ]),
-                          const SizedBox(height: 20),
-                          if (_offersApple) ...[
-                            _AppleButton(
-                                onPressed: _busy ? null : () => _social(true)),
-                            const SizedBox(height: 8),
-                          ],
-                          RButton('Continuar com Google',
-                              kind: RButtonKind.secondary,
-                              onPressed: _busy ? null : () => _social(false)),
-                          const SizedBox(height: 16),
-                          const _LegalNotice(),
-                        ],
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                  children: [
+                    const Align(
+                        alignment: Alignment.centerLeft,
+                        child: ExcludeSemantics(child: AppIcon(size: 52))),
+                    const SizedBox(height: 24),
+                    Semantics(
+                        header: true,
+                        child:
+                            Text(context.tr(title), style: RText.largeTitle)),
+                    const SizedBox(height: 8),
+                    Text(context.tr(subtitle),
+                        style: RText.callout.withColor(RColors.textSecondary)),
+                    const SizedBox(height: 28),
+                    if (social) ...[
+                      if (_offersApple) ...[
+                        _AppleButton(
+                            onPressed: _busy ? null : () => _social(true)),
+                        const SizedBox(height: 10),
                       ],
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        Semantics(
-                            liveRegion: true,
-                            child: Text(context.tr(_error!),
-                                style: RText.body.withColor(RColors.urgent)))
-                      ],
-                      if (_message != null) ...[
-                        const SizedBox(height: 16),
-                        Semantics(
-                            liveRegion: true,
-                            child:
-                                Text(context.tr(_message!), style: RText.body))
-                      ],
+                      _SocialButton(
+                          label: 'Continuar com Google',
+                          icon: TablerIcons.brand_google,
+                          onPressed: _busy ? null : () => _social(false)),
+                      const SizedBox(height: 24),
+                      _OrDivider(label: context.tr('ou com seu email')),
+                      const SizedBox(height: 24),
                     ],
-                  )))),
+                    _formFields(context),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      _Notice(text: _error!, error: true),
+                    ],
+                    if (_message != null) ...[
+                      const SizedBox(height: 16),
+                      _Notice(text: _message!),
+                    ],
+                    const SizedBox(height: 20),
+                    RButton(
+                        _busy
+                            ? 'Aguarde…'
+                            : switch (_mode) {
+                                _Mode.login => 'Entrar',
+                                _Mode.register => 'Criar conta',
+                                _Mode.forgot => 'Enviar link',
+                                _Mode.reset => 'Salvar nova senha'
+                              },
+                        onPressed: _busy ? null : _submit),
+                    const SizedBox(height: 20),
+                    _switchRow(context),
+                    if (social) ...[
+                      const SizedBox(height: 28),
+                      const _LegalNotice(),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Conta já conectada: nome, email, vincular acessos, sair e excluir.
+  Widget _accountView(BuildContext context, AppState state) => Scaffold(
+        appBar: AppBar(title: Text(context.tr('Sua conta'))),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Text(state.userName, style: RText.title2),
+                  if (state.userEmail != null) ...[
+                    const SizedBox(height: 8),
+                    Text(state.userEmail!,
+                        style: RText.body.withColor(RColors.textSecondary))
+                  ],
+                  const SizedBox(height: 24),
+                  if (SupabaseBridge.ready) ...[
+                    _SocialButton(
+                        label: 'Vincular Google',
+                        icon: TablerIcons.brand_google,
+                        onPressed: _busy ? null : () => _link(false)),
+                    if (_offersApple) ...[
+                      const SizedBox(height: 10),
+                      _SocialButton(
+                          label: 'Vincular Apple',
+                          icon: TablerIcons.brand_apple,
+                          onPressed: _busy ? null : () => _link(true)),
+                    ],
+                    const SizedBox(height: 16),
+                  ],
+                  const SignOutButton(),
+                  const SizedBox(height: 12),
+                  const DeleteAccountButton(),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    _Notice(text: _error!, error: true),
+                  ],
+                  if (_message != null) ...[
+                    const SizedBox(height: 16),
+                    _Notice(text: _message!),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _formFields(BuildContext context) {
+    final newPassword = _mode == _Mode.register || _mode == _Mode.reset;
+    return Form(
+      key: _form,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_mode == _Mode.register) ...[
+              const _FieldLabel('Nome'),
+              TextFormField(
+                  controller: _name,
+                  decoration: _decoration(
+                      context, 'Como quer ser chamado', TablerIcons.user),
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
+                  maxLength: 80,
+                  enabled: !_busy,
+                  validator: (value) => (value?.trim().isEmpty ?? true)
+                      ? context.tr('Informe seu nome.')
+                      : null),
+              const SizedBox(height: 16),
+            ],
+            if (_mode != _Mode.reset) ...[
+              const _FieldLabel('Email'),
+              TextFormField(
+                  controller: _email,
+                  decoration:
+                      _decoration(context, 'voce@email.com', TablerIcons.mail),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: _mode == _Mode.forgot
+                      ? TextInputAction.done
+                      : TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  autocorrect: false,
+                  maxLength: 254,
+                  enabled: !_busy,
+                  validator: (value) => value != null &&
+                          RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                              .hasMatch(value.trim())
+                      ? null
+                      : context.tr('Informe um email válido.'),
+                  onFieldSubmitted:
+                      _mode == _Mode.forgot ? (_) => _submit() : null),
+              const SizedBox(height: 16),
+            ],
+            if (_mode != _Mode.forgot) ...[
+              Row(children: [
+                const Expanded(child: _FieldLabel('Senha')),
+                if (_mode == _Mode.login)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _TextLink('Esqueci minha senha',
+                        onTap: _busy ? null : () => _change(_Mode.forgot)),
+                  ),
+              ]),
+              TextFormField(
+                  controller: _password,
+                  decoration: _decoration(
+                      context,
+                      newPassword ? 'Pelo menos 8 caracteres' : 'Sua senha',
+                      TablerIcons.lock,
+                      suffix: IconButton(
+                          tooltip: context
+                              .tr(_visible ? 'Ocultar senha' : 'Mostrar senha'),
+                          onPressed: () => setState(() => _visible = !_visible),
+                          icon: Icon(
+                              _visible ? TablerIcons.eye_off : TablerIcons.eye,
+                              size: 20,
+                              color: RColors.textSecondary))),
+                  obscureText: !_visible,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  textInputAction:
+                      newPassword ? TextInputAction.next : TextInputAction.done,
+                  autofillHints: [
+                    _mode == _Mode.login
+                        ? AutofillHints.password
+                        : AutofillHints.newPassword
+                  ],
+                  enabled: !_busy,
+                  validator: (value) => value == null || value.isEmpty
+                      ? context.tr('Informe sua senha.')
+                      : _mode != _Mode.login && value.length < 8
+                          ? context.tr('Use pelo menos 8 caracteres.')
+                          : null,
+                  onFieldSubmitted: newPassword ? null : (_) => _submit()),
+            ],
+            if (newPassword) ...[
+              const SizedBox(height: 16),
+              const _FieldLabel('Confirmar senha'),
+              TextFormField(
+                controller: _confirmPassword,
+                decoration:
+                    _decoration(context, 'Repita a senha', TablerIcons.lock),
+                obscureText: !_visible,
+                enableSuggestions: false,
+                autocorrect: false,
+                textInputAction: TextInputAction.done,
+                enabled: !_busy,
+                validator: (value) => value == _password.text
+                    ? null
+                    : context.tr('As senhas precisam ser iguais.'),
+                onFieldSubmitted: (_) => _submit(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Rodapé que alterna entre entrar, criar conta e recuperar a senha.
+  Widget _switchRow(BuildContext context) {
+    final (String? question, String? link, _Mode? target) = switch (_mode) {
+      _Mode.login => ('Ainda não tem conta?', 'Criar conta', _Mode.register),
+      _Mode.register => ('Já tem conta?', 'Entrar', _Mode.login),
+      _Mode.forgot => (null, 'Voltar para entrar', _Mode.login),
+      _Mode.reset => (null, null, null),
+    };
+    if (link == null || target == null) return const SizedBox.shrink();
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      children: [
+        if (question != null)
+          Text(context.tr(question),
+              style: RText.subheadline.withColor(RColors.textSecondary)),
+        _TextLink(link,
+            onTap: _busy ? null : () => _change(target), emphasized: true),
+      ],
+    );
+  }
+}
+
+/// Campo do formulário: fundo de cartão, cantos arredondados e foco em verde.
+InputDecoration _decoration(BuildContext context, String hint, IconData icon,
+    {Widget? suffix}) {
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+          borderRadius: BorderRadius.circular(RRadius.field),
+          borderSide: BorderSide(color: color, width: width));
+  return InputDecoration(
+    hintText: context.tr(hint),
+    hintStyle: RText.body.withColor(RColors.textTertiary),
+    prefixIcon: Icon(icon, size: 20, color: RColors.textSecondary),
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: RColors.bgCard,
+    counterText: '',
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+    border: border(Colors.white.withValues(alpha: 0.08)),
+    enabledBorder: border(Colors.white.withValues(alpha: 0.08)),
+    disabledBorder: border(Colors.white.withValues(alpha: 0.04)),
+    focusedBorder: border(RColors.radar, 1.5),
+    errorBorder: border(RColors.urgent.withValues(alpha: 0.7)),
+    focusedErrorBorder: border(RColors.urgent, 1.5),
+    errorStyle: RText.footnote.withColor(RColors.urgent),
+  );
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(context.tr(text),
+            style: RText.footnoteEmph.withColor(RColors.textSecondary)),
+      );
+}
+
+class _TextLink extends StatelessWidget {
+  const _TextLink(this.text, {required this.onTap, this.emphasized = false});
+  final String text;
+  final VoidCallback? onTap;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text(context.tr(text),
+                style: (emphasized ? RText.subheadlineEmph : RText.footnoteEmph)
+                    .withColor(RColors.radar)),
+          ),
+        ),
+      );
+}
+
+/// "──── ou com seu email ────"
+class _OrDivider extends StatelessWidget {
+  const _OrDivider({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        const Expanded(child: Divider(color: RColors.separator, height: 1)),
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(label,
+                style: RText.footnote.withColor(RColors.textTertiary))),
+        const Expanded(child: Divider(color: RColors.separator, height: 1)),
+      ]);
+}
+
+/// Botão de login social: cartão escuro com borda e o logo do serviço.
+class _SocialButton extends StatelessWidget {
+  const _SocialButton(
+      {required this.label, required this.icon, required this.onPressed});
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: onPressed == null ? 0.5 : 1,
+        child: Pressable(
+          onTap: onPressed,
+          child: Container(
+            height: RSize.button,
+            decoration: BoxDecoration(
+              color: RColors.bgCard,
+              borderRadius: BorderRadius.circular(RRadius.pill),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20, color: RColors.textPrimary),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(context.tr(label),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: RText.headline),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Aviso de erro (vermelho) ou de confirmação (verde) logo acima do botão.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text, this.error = false});
+  final String text;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = error ? RColors.urgent : RColors.radar;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: RColors.tint(color, 0.12),
+          borderRadius: BorderRadius.circular(RRadius.field),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(error ? TablerIcons.alert_circle : TablerIcons.circle_check,
+                size: 20, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(context.tr(text),
+                    style: RText.subheadline.withColor(RColors.textPrimary))),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -425,24 +661,29 @@ class _LegalNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RText.caption1.withColor(RColors.textTertiary);
-    final link = RText.caption1Emph.withColor(RColors.textSecondary);
-    return Column(children: [
-      Text(context.tr('Ao continuar, você concorda com os'),
-          textAlign: TextAlign.center, style: style),
-      Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          TextButton(
-              onPressed: () => PlatformServices.instance.openUrl(LegalLinks.terms),
-              child: Text(context.tr('Termos de Uso'), style: link)),
-          Text(context.tr('e a'), style: style),
-          TextButton(
-              onPressed: () =>
-                  PlatformServices.instance.openUrl(LegalLinks.privacy),
-              child: Text(context.tr('Política de Privacidade'), style: link)),
-        ],
-      ),
-    ]);
+    Widget link(String text, String url) => Semantics(
+          link: true,
+          child: GestureDetector(
+            onTap: () => PlatformServices.instance.openUrl(url),
+            child: Text(context.tr(text),
+                style: RText.caption1Emph
+                    .withColor(RColors.textSecondary)
+                    .copyWith(
+                        decoration: TextDecoration.underline,
+                        decorationColor: RColors.textTertiary)),
+          ),
+        );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 2,
+      children: [
+        Text(context.tr('Ao continuar, você concorda com os'), style: style),
+        link('Termos de Uso', LegalLinks.terms),
+        Text(context.tr('e a'), style: style),
+        link('Política de Privacidade', LegalLinks.privacy),
+      ],
+    );
   }
 }

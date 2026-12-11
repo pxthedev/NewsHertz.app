@@ -318,7 +318,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     // que o app leu no site do veículo.
                     fullText: () => paragraphs.join(' ').length >= 400
                         ? paragraphs
-                        : (_publisherText ?? const <String>[]),
+                        : [
+                            for (final block
+                                in _publisherText ?? const <String>[])
+                              ArticleText.plain(block)
+                          ],
                     onClose: () => setState(() => _listening = false),
                   ),
                   const SizedBox(height: 12),

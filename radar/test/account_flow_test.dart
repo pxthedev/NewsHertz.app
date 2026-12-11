@@ -43,8 +43,8 @@ void main() {
     expect(find.text('Confirmar senha'), findsOneWidget);
     expect(find.text('Continuar com Google'), findsOneWidget);
     expect(find.text('O que te interessa?'), findsNothing);
-    await tester.ensureVisible(find.text('Voltar para entrar'));
-    await tester.tap(find.text('Voltar para entrar'));
+    await tester.ensureVisible(find.text('Entrar'));
+    await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(find.text('Entrar no NewsHertz'), findsOneWidget);
     expect(find.text('Confirmar senha'), findsNothing);
