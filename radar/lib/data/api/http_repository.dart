@@ -366,6 +366,10 @@ class HttpRepository extends RadarRepository {
   Future<void> joinWaitlist() => api.post('/v1/waitlist/community');
 
   @override
+  Future<void> registerWidgetDevice(String deviceId) =>
+      api.post('/v1/me/widget-device', body: {'deviceId': deviceId});
+
+  @override
   Future<ReadConfirmation> confirmRead(String articleId) async {
     _checkOnline();
     return ReadConfirmation.fromJson(

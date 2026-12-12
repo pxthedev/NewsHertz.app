@@ -329,6 +329,9 @@ class MockRepository extends RadarRepository {
   Future<void> joinWaitlist() async {}
 
   @override
+  Future<void> registerWidgetDevice(String deviceId) async {}
+
+  @override
   Future<void> registerPushToken(String token,
       {required String platform, String kind = 'token'}) async {}
 }

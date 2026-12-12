@@ -36,6 +36,18 @@ import workmanager_apple
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "InstagramStories") {
       InstagramStories.register(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WidgetDevice") {
+      // identifierForVendor: o mesmo no app e na extensão do widget. O widget da
+      // sequência usa esse valor para buscar os números da conta (sem App Group).
+      FlutterMethodChannel(name: "app.radar.radar/widget_device", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { call, result in
+          guard call.method == "deviceId" else {
+            result(FlutterMethodNotImplemented)
+            return
+          }
+          result(UIDevice.current.identifierForVendor?.uuidString)
+        }
+    }
   }
 }
 

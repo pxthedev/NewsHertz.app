@@ -223,7 +223,10 @@ class AppState extends ChangeNotifier {
         final me = await repo.me();
         if (revision == _profileRevision) _applyProfile(me);
       }),
-      _try(() async => week = await repo.weeklyStats()),
+      _try(() async {
+        week = await repo.weeklyStats();
+        await StreakWidgets.linkIosDevice(repo.registerWidgetDevice);
+      }),
       _try(() async {
         final list = await repo.alerts();
         alerts

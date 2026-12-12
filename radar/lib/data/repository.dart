@@ -156,6 +156,10 @@ abstract class RadarRepository {
   Future<void> setFollowing(String entityId, {required bool following});
   Future<void> joinWaitlist();
 
+  /// Liga o aparelho (identifierForVendor do iPhone) à conta, para o widget
+  /// da sequência buscar os números sem login.
+  Future<void> registerWidgetDevice(String deviceId);
+
   /// Token do APNs/FCM. Chamar depois que o usuário aceitar as notificações.
   Future<void> registerPushToken(String token,
       {required String platform, String kind = 'token'});

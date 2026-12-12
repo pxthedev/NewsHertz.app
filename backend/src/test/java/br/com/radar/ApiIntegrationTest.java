@@ -1615,6 +1615,66 @@ class ApiIntegrationTest {
     assertThat(page.at("/days/12/readers").asLong()).isGreaterThanOrEqualTo(1);
   }
 
+  @Test
+  void iphoneWidgetReadsTheStreakOfTheRegisteredDevice() throws Exception {
+    String email = "widget-" + UUID.randomUUID().toString().substring(0, 8) + "@radar.test";
+    String token =
+        postJson(
+                "/v1/auth/register",
+                Map.of("email", email, "name", "Leitor", "password", "Senha-bem-forte-2026"),
+                201)
+            .get("token")
+            .asText();
+    String id =
+        db.get(db.doc("emails", br.com.radar.common.PostgresStore.hash(email))).getString("userId");
+    var today = java.time.LocalDate.now(br.com.radar.content.ContentService.ZONE);
+    var days = db.doc("users", id).collection("readingDays");
+    for (int i = 0; i < 3; i++)
+      br.com.radar.common.PostgresStore.await(
+          days.document(today.minusDays(i).toString())
+              .set(
+                  Map.of(
+                      "day",
+                      today.minusDays(i).toString(),
+                      "count",
+                      1L,
+                      "scoops",
+                      0L,
+                      "leadTotal",
+                      0L)));
+    String device = UUID.randomUUID().toString().toUpperCase();
+
+    // Aparelho ainda não registrado: o widget mostra "abra o app".
+    mvc.perform(get("/v1/widget/streak").header("X-Widget-Device", device))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/widget/streak").header("X-Widget-Device", "nao-e-uuid"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            post("/v1/me/widget-device")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("deviceId", device))))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(
+            post("/v1/me/widget-device")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("deviceId", device))))
+        .andExpect(status().isNoContent());
+
+    mvc.perform(get("/v1/widget/streak").header("X-Widget-Device", device.toLowerCase()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.streakDays").value(3))
+        .andExpect(jsonPath("$.readToday").value(true))
+        .andExpect(jsonPath("$.day").value(today.toString()))
+        .andExpect(jsonPath("$.perDay.length()").value(7));
+
+    // Excluir a conta tira o aparelho junto.
+    mvc.perform(delete("/v1/me").header("Authorization", "Bearer " + token))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/v1/widget/streak").header("X-Widget-Device", device))
+        .andExpect(status().isNotFound());
+  }
+
   private JsonNode signedIn(String q) throws Exception {
     return json.readTree(
         mvc.perform(

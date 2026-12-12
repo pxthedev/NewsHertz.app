@@ -96,7 +96,8 @@ public class AccountDeletion {
             "social_identities",
             "password_resets",
             "reader_events",
-            "push_tokens"))
+            "push_tokens",
+            "widget_devices"))
       jdbc.update(
           "delete from fionova." + table + " where owner_id = '' and data->>'userId' = ?", user);
 

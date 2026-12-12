@@ -129,6 +129,7 @@ public class SecurityConfig {
                         "/app/**",
                         "/.well-known/assetlinks.json",
                         "/v1/waitlist",
+                        "/v1/widget/streak",
                         // Páginas exigidas pela App Store: abertas, sem login.
                         "/privacidade",
                         "/termos",
