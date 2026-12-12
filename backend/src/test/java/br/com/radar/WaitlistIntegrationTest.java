@@ -106,6 +106,48 @@ class WaitlistIntegrationTest {
   }
 
   @Test
+  void appCommunityButtonPutsTheAccountEmailOnTheList() throws Exception {
+    var token = register(email("app"));
+    for (int i = 0; i < 2; i++)
+      mvc.perform(post("/v1/waitlist/community").header("Authorization", "Bearer " + token))
+          .andExpect(status().isNoContent());
+    assertThat(getJson("/v1/waitlist").get("taken").asLong()).isEqualTo(1);
+    assertThat(me(token).get("founderNumber").asLong()).isEqualTo(1);
+  }
+
+  @Test
+  void appCommunityButtonDoesNotFailWhenTheListIsFull() throws Exception {
+    join(email("a"), 201);
+    join(email("b"), 201);
+    join(email("c"), 201);
+    var token = register(email("atrasado"));
+    mvc.perform(post("/v1/waitlist/community").header("Authorization", "Bearer " + token))
+        .andExpect(status().isNoContent());
+    assertThat(me(token).get("founder").asBoolean()).isFalse();
+  }
+
+  @Test
+  void anonymousInterestJoinsTheListWhenTheAccountIsCreated() throws Exception {
+    var anonymous =
+        postJson("/v1/auth/anonymous", Map.of("platform", "android"), 200).get("token").asText();
+    mvc.perform(post("/v1/waitlist/community").header("Authorization", "Bearer " + anonymous))
+        .andExpect(status().isNoContent());
+    assertThat(getJson("/v1/waitlist").get("taken").asLong()).isZero();
+    mvc.perform(
+            post("/v1/auth/upgrade")
+                .header("Authorization", "Bearer " + anonymous)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsBytes(
+                        Map.of(
+                            "email", email("convertido"),
+                            "password", "Senha-de-teste-2026",
+                            "name", "Leitor"))))
+        .andExpect(status().isCreated());
+    assertThat(getJson("/v1/waitlist").get("taken").asLong()).isEqualTo(1);
+  }
+
+  @Test
   void rejectsBotsAndInvalidEmails() throws Exception {
     postJson("/v1/waitlist", Map.of("email", email("robo"), "website", "http://spam.test"), 400);
     postJson("/v1/waitlist", Map.of("email", "nao-e-email"), 400);

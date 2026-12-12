@@ -3,8 +3,10 @@ package br.com.radar.admin;
 import br.com.radar.auth.AuthService;
 import br.com.radar.auth.IdentityRepository;
 import br.com.radar.common.ApiException;
+import br.com.radar.content.ContentService;
 import br.com.radar.waitlist.WaitlistService;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -69,6 +71,28 @@ public class AdminDashboardController {
 
   public record SignedInPage(
       Instant generatedAt, long accounts, long sessions, List<SignedIn> entries) {}
+
+  /** Quem tem a sequência mais longa agora. Sem email: aparelho que ainda não fez login. */
+  public record Streaker(String email, String name, long days, boolean readToday) {}
+
+  public record Day(String day, long readers, long reads) {}
+
+  /**
+   * Sequência diária de leitura (a mesma regra do app: um dia sem ler quebra a sequência; quem leu
+   * ontem e ainda não hoje continua com ela, mas "em risco").
+   */
+  public record Streaks(
+      Instant generatedAt,
+      String today,
+      long active,
+      long readToday,
+      long atRisk,
+      double average,
+      long longestActive,
+      long record,
+      List<Count> buckets,
+      List<Day> days,
+      List<Streaker> top) {}
 
   private final JdbcTemplate jdbc;
   private final WaitlistService waitlist;
@@ -261,6 +285,98 @@ public class AdminDashboardController {
             filter);
     long total = entries.stream().mapToLong(SignedIn::sessions).sum();
     return new SignedInPage(Instant.now(), entries.size(), total, entries);
+  }
+
+  @GetMapping("/streaks")
+  Streaks streaks(@AuthenticationPrincipal Jwt jwt) {
+    requireDashboard(jwt);
+    LocalDate today = LocalDate.now(ContentService.ZONE);
+    String day = today.toString();
+    // Ilhas de dias seguidos por pessoa (dia - número da linha é constante dentro de uma ilha).
+    String runs =
+        """
+        with d as (
+          select r.owner_id, r.id::date as day, coalesce((r.data->>'count')::bigint, 0) as reads
+          from fionova.user_reading_days r
+          join fionova.users u on u.owner_id = '' and u.id = r.owner_id
+          where r.id ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            and coalesce(u.data->>'deleted', 'false') <> 'true'
+        ), g as (
+          select owner_id, day, day - (row_number() over (partition by owner_id order by day))::int as grp
+          from d
+        ), runs as (
+          select owner_id, max(day) as last, count(*) as len from g group by owner_id, grp
+        )
+        """;
+    var current =
+        jdbc.query(
+            runs
+                + """
+        select u.data->>'email' as email, u.data->>'name' as name, r.len, r.last = ?::date as today
+        from runs r join fionova.users u on u.owner_id = '' and u.id = r.owner_id
+        where r.last >= ?::date - 1
+        order by r.len desc, r.last desc
+        """,
+            (rs, i) ->
+                new Streaker(
+                    rs.getString("email"),
+                    rs.getString("name"),
+                    rs.getLong("len"),
+                    rs.getBoolean("today")),
+            day,
+            day);
+    long record =
+        number(jdbc.queryForObject(runs + "select coalesce(max(len), 0) from runs", Long.class));
+    long readToday = current.stream().filter(Streaker::readToday).count();
+    double average =
+        current.isEmpty()
+            ? 0
+            : Math.round(current.stream().mapToLong(Streaker::days).average().orElse(0) * 10)
+                / 10.0;
+    var buckets = new LinkedHashMap<String, Long>();
+    for (var name : List.of("1 dia", "2–3 dias", "4–6 dias", "7–13 dias", "14–29 dias", "30+ dias"))
+      buckets.put(name, 0L);
+    for (var s : current) {
+      long n = s.days();
+      String name =
+          n >= 30
+              ? "30+ dias"
+              : n >= 14
+                  ? "14–29 dias"
+                  : n >= 7 ? "7–13 dias" : n >= 4 ? "4–6 dias" : n >= 2 ? "2–3 dias" : "1 dia";
+      buckets.merge(name, 1L, Long::sum);
+    }
+    var byDay = new HashMap<String, Day>();
+    jdbc.query(
+        """
+        select id as day, count(*) as readers, sum(coalesce((data->>'count')::bigint, 0)) as reads
+        from fionova.user_reading_days
+        where id ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and id >= ?
+        group by id
+        """,
+        rs -> {
+          byDay.put(
+              rs.getString("day"),
+              new Day(rs.getString("day"), rs.getLong("readers"), rs.getLong("reads")));
+        },
+        today.minusDays(13).toString());
+    var days = new ArrayList<Day>();
+    for (int i = 13; i >= 0; i--) {
+      String d = today.minusDays(i).toString();
+      days.add(byDay.getOrDefault(d, new Day(d, 0, 0)));
+    }
+    return new Streaks(
+        Instant.now(),
+        day,
+        current.size(),
+        readToday,
+        current.size() - readToday,
+        average,
+        current.isEmpty() ? 0 : current.get(0).days(),
+        record,
+        buckets.entrySet().stream().map(e -> new Count(e.getKey(), e.getValue())).toList(),
+        days,
+        current.stream().limit(10).toList());
   }
 
   private long claimed() {

@@ -2,6 +2,7 @@ package br.com.radar.user;
 
 import static br.com.radar.user.UserModels.*;
 
+import br.com.radar.waitlist.WaitlistService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.util.*;
@@ -15,10 +16,12 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
   private final UserRepository users;
   private final AccountDeletion deletion;
+  private final WaitlistService waitlist;
 
-  public UserController(UserRepository users, AccountDeletion deletion) {
+  public UserController(UserRepository users, AccountDeletion deletion, WaitlistService waitlist) {
     this.users = users;
     this.deletion = deletion;
+    this.waitlist = waitlist;
   }
 
   @GetMapping("/me")
@@ -112,6 +115,7 @@ public class UserController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void waitlist(@AuthenticationPrincipal Jwt jwt) {
     users.waitlist(jwt.getSubject());
+    waitlist.joinFromApp(jwt.getSubject());
   }
 
   /**

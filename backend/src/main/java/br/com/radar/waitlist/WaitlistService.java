@@ -94,12 +94,47 @@ public class WaitlistService {
   }
 
   /**
+   * "Entrar na lista" da Comunidade no app: põe o email da conta na lista de espera. Sessão anônima
+   * (sem email) fica só com a marca na conta e entra quando criar a conta ou fizer login. Lista
+   * cheia não é erro aqui: a pessoa continua marcada como interessada.
+   */
+  public void joinFromApp(String userId) {
+    var user = identities.user(userId);
+    String address = user.getString("email");
+    if (address == null || address.isBlank()) return;
+    try {
+      join(address);
+    } catch (ApiException e) {
+      if (!"waitlist_full".equals(e.code)) throw e;
+    }
+  }
+
+  /**
+   * Quem tocou em "Entrar na lista" no app antes de estar logado (ou numa versão antiga do
+   * servidor, que só marcava a conta) entra na lista no próximo login.
+   */
+  private void joinIfInterested(String userId) {
+    try {
+      var user = store.get(identities.userRef(userId));
+      if (!user.exists() || user.get("communityJoinedAt") == null) return;
+      String address = user.getString("email");
+      if (address == null || address.isBlank()) return;
+      if (store.get(store.doc("waitlist", hash(AuthService.normalize(address)))).exists()) return;
+      join(address);
+    } catch (RuntimeException e) {
+      log.warn("Não foi possível pôr a conta na lista de espera: {}", e.getClass().getSimpleName());
+    }
+  }
+
+  /**
    * Dá o selo de fundador se o email da conta estiver na lista. Chamado ao criar conta, entrar com
    * senha, entrar com Google/Apple e vincular um login social.
    *
    * @return true se a conta tem o selo depois da chamada
    */
   public boolean grantIfWaitlisted(String userId) {
+    if (userId == null) return false;
+    joinIfInterested(userId);
     try {
       return store.transaction(
           tx -> {

@@ -1556,6 +1556,65 @@ class ApiIntegrationTest {
         .andExpect(header().string("Access-Control-Allow-Origin", "https://painel.example"));
   }
 
+  @Test
+  void adminSeesReadingStreaks() throws Exception {
+    String email = "seq-" + UUID.randomUUID().toString().substring(0, 8) + "@radar.test";
+    postJson(
+        "/v1/auth/register",
+        Map.of("email", email, "name", "Leitora", "password", "Senha-bem-forte-2026"),
+        201);
+    String id =
+        db.get(db.doc("emails", br.com.radar.common.PostgresStore.hash(email))).getString("userId");
+    var today = java.time.LocalDate.now(br.com.radar.content.ContentService.ZONE);
+    // 400 dias seguidos até ontem (mais longa que qualquer outra do banco de testes) e um buraco.
+    var days = db.doc("users", id).collection("readingDays");
+    for (int i = 1; i <= 400; i++)
+      br.com.radar.common.PostgresStore.await(
+          days.document(today.minusDays(i).toString())
+              .set(
+                  Map.of(
+                      "day",
+                      today.minusDays(i).toString(),
+                      "count",
+                      2L,
+                      "scoops",
+                      0L,
+                      "leadTotal",
+                      0L)));
+    br.com.radar.common.PostgresStore.await(
+        days.document(today.minusDays(402).toString())
+            .set(
+                Map.of(
+                    "day",
+                    today.minusDays(402).toString(),
+                    "count",
+                    1L,
+                    "scoops",
+                    0L,
+                    "leadTotal",
+                    0L)));
+
+    mvc.perform(get("/v1/admin/streaks").header("Authorization", "Bearer " + user))
+        .andExpect(status().isForbidden());
+    var page =
+        json.readTree(
+            mvc.perform(get("/v1/admin/streaks").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    var top = page.at("/top/0");
+    assertThat(top.get("email").asText()).isEqualTo(email);
+    assertThat(top.get("days").asLong()).isEqualTo(400);
+    assertThat(top.get("readToday").asBoolean()).isFalse();
+    assertThat(page.get("longestActive").asLong()).isEqualTo(400);
+    assertThat(page.get("record").asLong()).isGreaterThanOrEqualTo(400);
+    assertThat(page.get("atRisk").asLong()).isGreaterThanOrEqualTo(1);
+    assertThat(page.get("days")).hasSize(14);
+    assertThat(page.get("buckets")).hasSize(6);
+    assertThat(page.at("/days/12/readers").asLong()).isGreaterThanOrEqualTo(1);
+  }
+
   private JsonNode signedIn(String q) throws Exception {
     return json.readTree(
         mvc.perform(
