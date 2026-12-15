@@ -131,6 +131,25 @@ radar:
       # Sites buscados (só sinopse + link). Texto completo só nos full-text-hosts.
       sites: ${GOOGLE_NEWS_SITES:g1.globo.com,agenciabrasil.ebc.com.br,cnnbrasil.com.br,r7.com,band.com.br,sbt.com.br,tvcultura.com.br}
       full-text-hosts: ${GOOGLE_NEWS_FULLTEXT_HOSTS:agenciabrasil.ebc.com.br}
+  rumors:
+    # Rumores de tecnologia no X (Twitter): viram "furo" quando uma matéria confirma depois.
+    enabled: ${X_RUMORS_ENABLED:false}
+    # Busca recente da API v2 do X (plano pago, cobrado por post lido).
+    x:
+      bearer-token: ${X_BEARER_TOKEN:}
+    # Contas de vazadores/jornalistas acompanhadas (separadas por vírgula, sem @).
+    # Vazio usa a lista padrão do RumorCollector.
+    accounts: ${X_RUMOR_ACCOUNTS:}
+    # Busca aberta por rumores; vazio usa a busca padrão do RumorCollector.
+    query: ${X_RUMORS_QUERY:}
+    # Posts pedidos por busca e rodada (10 a 100).
+    max-results: ${X_RUMORS_MAX_RESULTS:50}
+    # Curtidas mínimas para post de conta fora da lista entrar como rumor.
+    min-likes: ${X_RUMORS_MIN_LIKES:50}
+    delay-ms: ${X_RUMORS_DELAY_MS:1800000}
+    match-delay-ms: ${X_RUMORS_MATCH_DELAY_MS:900000}
+    # Dias que um rumor fica em aberto esperando a matéria que confirma.
+    window-days: ${X_RUMORS_WINDOW_DAYS:60}
   security:
     secret: ${JWT_SECRET}
     issuer: radar-api

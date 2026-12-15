@@ -512,6 +512,9 @@ class HeroCard extends StatelessWidget {
             if (article.firstInBrazil) ...[
               const FirstBadge(),
               const SizedBox(height: 8),
+            ] else if (article.possibleScoop) ...[
+              const PossibleScoopPill(),
+              const SizedBox(height: 8),
             ],
             NewsHeadline(article, style: RText.title2.withColor(dark)),
             const SizedBox(height: 18),

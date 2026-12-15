@@ -94,6 +94,9 @@ class ApiIntegrationTest {
   }
 
   @Autowired br.com.radar.content.ContentCache contentCache;
+  @Autowired br.com.radar.rumors.RumorRepository rumorRepository;
+  @Autowired br.com.radar.rumors.ScoopMatcher scoopMatcher;
+  @Autowired br.com.radar.rumors.RumorArticles rumorArticles;
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
   @Autowired br.com.radar.common.RetentionWorker retention;
 
@@ -1168,6 +1171,139 @@ class ApiIntegrationTest {
     assertThat(db.get(db.doc("articles", manual)).exists()).isTrue(); // sem registro gnews
     assertThat(db.get(db.doc("imports", "test-" + off)).exists()).isTrue();
     assertThat(cleanup.clean()).isZero();
+  }
+
+  @Test
+  void rumorFromXBecomesAScoopWhenALaterArticleConfirmsIt() throws Exception {
+    for (var doc : db.query(db.collection("rumors"))) await(doc.getReference().delete());
+    String tweet = String.valueOf(System.nanoTime());
+    String rumorId = br.com.radar.rumors.RumorRepository.id(tweet);
+    String text = "Exclusive: Nvidia is set to launch the RTX 6090 in March, sources say";
+    var keys = br.com.radar.rumors.RumorFilter.keys(text);
+    var data = new LinkedHashMap<String, Object>();
+    data.put("tweetId", tweet);
+    data.put("text", text);
+    data.put("url", "https://x.com/leaker/status/" + tweet);
+    data.put(
+        "author", Map.of("id", "1", "username", "leaker", "name", "Leaker", "verified", false));
+    data.put("authorKey", "leaker");
+    data.put("postedAt", Instant.now().minus(Duration.ofDays(3)));
+    data.put("category", "chips");
+    data.put("confidence", 70);
+    data.put("signals", List.of("fontes"));
+    data.put("watchedSource", true);
+    data.put("likes", 900L);
+    data.put("reposts", 40L);
+    data.put("keys", keys.keys());
+    data.put("anchors", keys.anchors());
+    data.put("status", "rumor");
+    rumorRepository.save(rumorId, data);
+    rumorArticles.publish(
+        rumorId,
+        text + " https://t.co/abc",
+        "https://x.com/leaker/status/" + tweet,
+        "leaker",
+        null,
+        "chips",
+        Instant.now().minus(Duration.ofDays(3)),
+        null,
+        "\n\nNa foto do post: Slide da Nvidia\n\nTexto na foto:\nRTX 6090 48GB");
+    var feed =
+        json.readTree(
+            mvc.perform(get("/v1/feed?limit=50").header("Authorization", "Bearer " + user))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    var inFeed = new ArrayList<JsonNode>();
+    feed.get("items")
+        .forEach(
+            n -> {
+              if (n.get("id").asText().equals(rumorId)) inFeed.add(n);
+            });
+    assertThat(inFeed).hasSize(1);
+    assertThat(inFeed.getFirst().get("possibleScoop").asBoolean()).isTrue();
+    assertThat(inFeed.getFirst().get("title").asText()).isEqualTo(text);
+    assertThat(inFeed.getFirst().get("firstInBrazil").asBoolean()).isFalse();
+    assertThat(inFeed.getFirst().get("body").asText()).endsWith("Texto na foto:\nRTX 6090 48GB");
+    String stale = br.com.radar.rumors.RumorRepository.id(tweet + "1");
+    var old = new LinkedHashMap<>(data);
+    old.put("postedAt", Instant.now().minus(Duration.ofDays(200)));
+    rumorRepository.save(stale, old);
+
+    var list =
+        json.readTree(
+            mvc.perform(get("/v1/rumors?status=rumor").header("Authorization", "Bearer " + user))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(list.get("items")).extracting(n -> n.get("id").asText()).contains(rumorId);
+
+    var unrelated = article("rumor-other", true, "normal", 3600);
+    unrelated.put("title", "Nvidia anuncia resultado trimestral");
+    publish(unrelated);
+    var confirming = article("rumor-confirm", true, "normal", 1800);
+    confirming.put("title", "Nvidia apresenta a RTX 6090, nova placa de vídeo");
+    publish(confirming);
+
+    var stats = scoopMatcher.run();
+    assertThat(stats.scoops()).isEqualTo(1);
+    assertThat(stats.expired()).isEqualTo(1);
+
+    var scoop =
+        json.readTree(
+            mvc.perform(get("/v1/rumors/" + rumorId).header("Authorization", "Bearer " + user))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(scoop.get("status").asText()).isEqualTo("furo");
+    assertThat(scoop.at("/confirmation/articleId").asText()).isEqualTo("rumor-confirm");
+    assertThat(scoop.get("leadMinutes").asLong()).isGreaterThan(60L * 24 * 2);
+    var scoopArticle =
+        json.readTree(
+            mvc.perform(get("/v1/articles/" + rumorId).header("Authorization", "Bearer " + user))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(scoopArticle.get("possibleScoop").asBoolean()).isFalse();
+    assertThat(scoopArticle.get("firstInBrazil").asBoolean()).isTrue();
+    assertThat(scoopArticle.get("leadMinutes").asLong()).isGreaterThan(60L * 24 * 2);
+
+    var furos =
+        json.readTree(
+            mvc.perform(get("/v1/rumors?status=furo").header("Authorization", "Bearer " + user))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(furos.get("items")).hasSize(1);
+    var sources =
+        json.readTree(
+            mvc.perform(
+                    get("/v1/rumors/sources?minRumors=1").header("Authorization", "Bearer " + user))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(sources.at("/items/0/author/username").asText()).isEqualTo("leaker");
+    assertThat(sources.at("/items/0/scoops").asInt()).isEqualTo(1);
+
+    mvc.perform(
+            post("/v1/admin/rumors/" + rumorId + "/discard")
+                .header("Authorization", "Bearer " + user))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/v1/admin/rumors/" + rumorId + "/discard")
+                .header("Authorization", "Bearer " + admin))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/v1/rumors/" + rumorId).header("Authorization", "Bearer " + user))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/articles/" + rumorId).header("Authorization", "Bearer " + user))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/rumors")).andExpect(status().isUnauthorized());
   }
 
   @Test

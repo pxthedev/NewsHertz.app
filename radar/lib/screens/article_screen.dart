@@ -345,6 +345,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           style: RText.caption1Emph),
                     ),
                     if (article.firstInBrazil) const FirstBadge(),
+                    if (article.possibleScoop) const PossibleScoopPill(),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -360,7 +361,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     text: context
                         .tr('Publicado por {name}', {'name': publisher.name}),
                   )
-                else if (article.confirmed)
+                else if (article.confirmed && !article.possibleScoop)
                   _MetaLine(
                     icon: Icons.check_circle,
                     color: RColors.radar,

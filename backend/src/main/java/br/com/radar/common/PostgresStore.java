@@ -42,6 +42,7 @@ public class PostgresStore {
           Map.entry("system", "system"),
           Map.entry("waitlist", "waitlist"),
           Map.entry("widgetDevices", "widget_devices"),
+          Map.entry("rumors", "rumors"),
           Map.entry("users/saved", "user_saved"),
           Map.entry("users/reads", "user_reads"),
           Map.entry("users/readingDays", "user_reading_days"),

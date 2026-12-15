@@ -43,7 +43,57 @@ public final class ContentModels {
       @Size(max = 2048) String audioUrl,
       @Min(1) Integer audioMinutes,
       @NotNull @Size(max = 50) List<@NotNull @Valid Entity> entities,
-      @Size(max = 80) String trendingTag) {
+      @Size(max = 80) String trendingTag,
+      // Rumor vindo do X (Twitter) que ainda pode virar furo; o app mostra o ícone de "possível
+      // furo".
+      Boolean possibleScoop) {
+    public Article(
+        String id,
+        String title,
+        List<String> summary,
+        String body,
+        String category,
+        String kicker,
+        String imageUrl,
+        String imageFallbackUrl,
+        Instant detectedAt,
+        Instant publishedAt,
+        List<Source> sources,
+        int sourceCount,
+        boolean firstInBrazil,
+        Integer leadMinutes,
+        String urgency,
+        boolean confirmed,
+        int readingMinutes,
+        String audioUrl,
+        Integer audioMinutes,
+        List<Entity> entities,
+        String trendingTag) {
+      this(
+          id,
+          title,
+          summary,
+          body,
+          category,
+          kicker,
+          imageUrl,
+          imageFallbackUrl,
+          detectedAt,
+          publishedAt,
+          sources,
+          sourceCount,
+          firstInBrazil,
+          leadMinutes,
+          urgency,
+          confirmed,
+          readingMinutes,
+          audioUrl,
+          audioMinutes,
+          entities,
+          trendingTag,
+          null);
+    }
+
     public Article {
       if (publishedAt != null)
         publishedAt = publishedAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);

@@ -255,7 +255,10 @@ class NewsRow extends StatelessWidget {
                   children: [
                     Row(children: [
                       Flexible(child: CategoryMeta(article: article)),
-                      if (!article.confirmed) ...[
+                      if (article.possibleScoop) ...[
+                        const SizedBox(width: 6),
+                        const PossibleScoopPill(),
+                      ] else if (!article.confirmed) ...[
                         const SizedBox(width: 6),
                         const TintPill('não confirmado', color: RColors.orange),
                       ],

@@ -163,11 +163,17 @@ public class ContentRepository {
         .toList();
   }
 
+  /** Veículos brasileiros autorizados ou o post do X de um rumor de tecnologia (possível furo). */
+  static final String FEED_SOURCES =
+      "(?:"
+          + BrazilianPublishers.URL_PATTERN
+          + ")|^https://x\\.com/[A-Za-z0-9_]{1,15}/status/[0-9]{1,30}$";
+
   public Query base(boolean rumors) {
     Query q =
         store
             .collection("articles")
-            .wherePrimaryArticleSourceMatches(BrazilianPublishers.URL_PATTERN)
+            .wherePrimaryArticleSourceMatches(FEED_SOURCES)
             .whereArticleHasBodyOrSynopsis()
             .whereLessThanOrEqualTo("publishedAt", time(Instant.now()));
     return rumors ? q : q.whereEqualTo("confirmed", true);

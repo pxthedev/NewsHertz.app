@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-final class TechFeeds {
+public final class TechFeeds {
   record Feed(
       String id,
       String name,
@@ -218,7 +218,7 @@ final class TechFeeds {
    * Categoria do título pelas regras estritas, sem cair no tópico padrão: null quando o título não
    * fala de tecnologia. Se o tópico preferido também bater, ele vence.
    */
-  static String strictCategory(String title, String preferred) {
+  public static String strictCategory(String title, String preferred) {
     String raw = title == null ? "" : title;
     String normalized = normalize(raw);
     if (PROMOTION.matcher(normalized).find()) return null;

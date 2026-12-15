@@ -60,10 +60,47 @@ public class GeminiClient {
       String instructions, Object input, Map<String, Object> schema, Duration timeout) {
     if (!configured()) throw new Failure("not_configured");
     try {
+      return send(
+          instructions, List.of(Map.of("text", json.writeValueAsString(input))), schema, timeout);
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new Failure("io");
+    }
+  }
+
+  /** Como {@link #generate}, com uma imagem junto do texto (Gemini lê a imagem). */
+  public JsonNode generateWithImage(
+      String instructions,
+      String text,
+      byte[] image,
+      String mimeType,
+      Map<String, Object> schema,
+      Duration timeout) {
+    if (!configured()) throw new Failure("not_configured");
+    return send(
+        instructions,
+        List.of(
+            Map.of("text", text),
+            Map.of(
+                "inline_data",
+                Map.of(
+                    "mime_type",
+                    mimeType,
+                    "data",
+                    java.util.Base64.getEncoder().encodeToString(image)))),
+        schema,
+        timeout);
+  }
+
+  private JsonNode send(
+      String instructions,
+      List<Map<String, Object>> contentParts,
+      Map<String, Object> schema,
+      Duration timeout) {
+    try {
       var requestBody =
           Map.of(
               "systemInstruction", parts(instructions),
-              "contents", List.of(parts(json.writeValueAsString(input))),
+              "contents", List.of(Map.of("parts", contentParts)),
               "generationConfig",
                   Map.of(
                       "responseMimeType",

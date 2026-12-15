@@ -217,6 +217,7 @@ const _translations = <String, (String, String)>{
   'Desfazer': ('Undo', 'Deshacer'),
   'Copiar link': ('Copy link', 'Copiar enlace'),
   'Primeiro no Brasil': ('First in Brazil', 'Primero en Brasil'),
+  'Possível furo': ('Possible scoop', 'Posible primicia'),
   'não confirmado': ('unconfirmed', 'sin confirmar'),
   'Ao vivo': ('Live', 'En directo'),
   'Escolher tópicos': ('Choose topics', 'Elegir temas'),

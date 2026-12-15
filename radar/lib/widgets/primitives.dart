@@ -502,6 +502,15 @@ class FirstBadge extends StatelessWidget {
   }
 }
 
+/// "⚡ Possível furo": rumor do X que ainda não saiu na imprensa.
+class PossibleScoopPill extends StatelessWidget {
+  const PossibleScoopPill({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const TintPill('Possível furo', icon: Icons.bolt, color: RColors.orange);
+}
+
 /// Pílula pequena com tint índigo ("Em breve", "Último passo").
 class TintPill extends StatelessWidget {
   const TintPill(this.label,
@@ -901,4 +910,3 @@ class VerifiedBadge extends StatelessWidget {
     );
   }
 }
-

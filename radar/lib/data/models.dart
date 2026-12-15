@@ -339,6 +339,7 @@ class Article {
     this.audioMinutes,
     this.entities = const [],
     this.trendingTag,
+    this.possibleScoop = false,
   });
 
   final String id;
@@ -366,6 +367,9 @@ class Article {
   final int? audioMinutes;
   final List<Entity> entities;
   final String? trendingTag;
+
+  /// Rumor vindo do X que ainda pode virar furo (ícone "Possível furo").
+  final bool possibleScoop;
 
   bool get isInternationalRss =>
       id.startsWith('rss-') &&
@@ -428,6 +432,7 @@ class Article {
         audioMinutes: audioMinutes,
         entities: entities,
         trendingTag: trendingTag,
+        possibleScoop: possibleScoop,
       );
 
   int remainingMinutes(double progress) =>
@@ -455,6 +460,7 @@ class Article {
         audioMinutes: j.intOrNull('audioMinutes'),
         entities: j.objects('entities').map(Entity.fromJson).toList(),
         trendingTag: j.strOrNull('trendingTag'),
+        possibleScoop: j.boolean('possibleScoop'),
       );
 
   Json toJson() => {
@@ -478,6 +484,7 @@ class Article {
         if (audioUrl != null) 'audioUrl': audioUrl,
         if (audioMinutes != null) 'audioMinutes': audioMinutes,
         'entities': [for (final e in entities) e.toJson()],
+        if (possibleScoop) 'possibleScoop': true,
         if (trendingTag != null) 'trendingTag': trendingTag,
       };
 }
