@@ -1,14 +1,14 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Visual "Liquid Glass" do iOS: o conteúdo de trás aparece desfocado e mais
 /// saturado, com um brilho de borda que imita a luz batendo no vidro.
 ///
-/// Só vale no iPhone; Android e web mantêm as superfícies sólidas.
+/// Vale no iPhone, no app e no PWA (o Safari do iPhone se apresenta como
+/// iOS para o Flutter web); Android e computador mantêm as superfícies sólidas.
 bool useLiquidGlass(BuildContext context) =>
-    !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS;
+    Theme.of(context).platform == TargetPlatform.iOS;
 
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
