@@ -280,7 +280,7 @@ class _TabLabel extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(item.icon, size: 22, color: color),
+        item.iconWidget(color, 22),
         const SizedBox(height: 2),
         Text(
           context.tr(item.label),

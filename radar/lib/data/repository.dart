@@ -125,6 +125,13 @@ abstract class RadarRepository {
           String id, String language) async =>
       throw const RepoException('Tradução indisponível.');
 
+  /// Bate-papo com o Bip (Gemini no servidor). [messages] = a conversa até
+  /// aqui, terminando na fala da pessoa; o servidor aceita até 12.
+  Future<BipChatReply> bipChat(List<BipChatMessage> messages,
+          {required String language,
+          Set<NewsCategory> topics = const {}}) async =>
+      throw const RepoException('O Bip não pode conversar agora.');
+
   /// Várias matérias de uma vez (salvos, ranking). Ids inexistentes são ignorados.
   Future<List<Article>> articles(List<String> ids);
 

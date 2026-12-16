@@ -31,11 +31,11 @@ class AiConsentSheet extends StatelessWidget {
     const points = [
       (
         Icons.graphic_eq,
-        'A narração em áudio e a tradução das matérias são feitas pelo Google Gemini, um serviço de inteligência artificial.'
+        'O bate-papo com o Bip, a narração em áudio e a tradução das matérias são feitos pelo Google Gemini, um serviço de inteligência artificial.'
       ),
       (
         Icons.article_outlined,
-        'Enviamos só o texto público da matéria. Seu nome, email e histórico nunca são enviados.'
+        'Enviamos só o texto público das matérias e o que você escreve para o Bip. Seu nome, email e histórico nunca são enviados.'
       ),
       (
         Icons.toggle_on_outlined,

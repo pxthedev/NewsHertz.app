@@ -316,6 +316,27 @@ class ArticleTranslation {
       );
 }
 
+/// Uma fala no bate-papo com o Bip: [fromBip] = falou o Bip; senão, a pessoa.
+class BipChatMessage {
+  const BipChatMessage(this.text, {this.fromBip = false});
+  final String text;
+  final bool fromBip;
+
+  Json toJson() => {'role': fromBip ? 'bip' : 'user', 'text': text};
+}
+
+/// Resposta do Bip e as matérias que ele citou.
+class BipChatReply {
+  const BipChatReply(this.text, this.articles);
+  final String text;
+  final List<Article> articles;
+
+  factory BipChatReply.fromJson(Json json) => BipChatReply(
+        json.str('reply'),
+        json.objects('articles').map(Article.fromJson).toList(),
+      );
+}
+
 class Article {
   const Article({
     required this.id,

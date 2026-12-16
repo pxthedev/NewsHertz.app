@@ -8,12 +8,13 @@ import '../widgets/liquid_glass.dart';
 import '../widgets/system.dart';
 import '../state/app_state.dart';
 import 'account_screen.dart';
+import 'bip_screen.dart';
 import 'explore_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'saved_screen.dart';
 
-/// Estrutura do app: 4 abas + tab bar flutuante com fade atrás.
+/// Estrutura do app: 5 abas (o Bip no meio) + tab bar flutuante com fade atrás.
 class RootShell extends StatefulWidget {
   const RootShell({super.key, this.initialIndex = 0});
   final int initialIndex;
@@ -35,6 +36,8 @@ class _RootShellState extends State<RootShell> {
   Widget build(BuildContext context) {
     if (!AppScope.of(context).isAccount) return const AccountScreen();
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // Com o teclado aberto (bate-papo do Bip) a barra sai da frente.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       body: Stack(
         children: [
@@ -46,6 +49,7 @@ class _RootShellState extends State<RootShell> {
                 children: const [
                   HomeScreen(),
                   ExploreScreen(),
+                  BipScreen(),
                   SavedScreen(),
                   ProfileScreen(),
                 ],
@@ -54,19 +58,20 @@ class _RootShellState extends State<RootShell> {
           ),
           // No iPhone o conteúdo passa por baixo da barra de vidro; nos outros
           // sistemas um degradê esconde o conteúdo atrás da barra sólida.
-          if (!useLiquidGlass(context))
+          if (!useLiquidGlass(context) && !keyboard)
             const Positioned(left: 0, right: 0, bottom: 0, child: BottomFade()),
-          Positioned(
-            left: RSpace.screen,
-            right: RSpace.screen,
-            bottom: math.max(bottom - 6, 12),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: FloatingTabBar(index: _index, onTap: _select),
+          if (!keyboard)
+            Positioned(
+              left: RSpace.screen,
+              right: RSpace.screen,
+              bottom: math.max(bottom - 6, 12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: FloatingTabBar(index: _index, onTap: _select),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

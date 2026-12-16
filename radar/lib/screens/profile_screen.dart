@@ -244,7 +244,7 @@ class ProfileScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
             context.tr(
-                'Narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias é enviado, nunca seus dados.'),
+                'Bate-papo com o Bip, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.'),
             style: RText.caption1.withColor(RColors.textTertiary),
           ),
         ),

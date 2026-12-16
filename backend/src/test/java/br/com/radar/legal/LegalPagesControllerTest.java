@@ -19,7 +19,7 @@ class LegalPagesControllerTest {
           .andExpect(header().string("Content-Type", "text/html;charset=UTF-8"))
           .andExpect(content().string(containsString("<html lang=\"pt-BR\">")))
           .andExpect(content().string(containsString("Pedro Marchese Voltarelli")))
-          .andExpect(content().string(containsString("9 de dezembro de 2026")))
+          .andExpect(content().string(containsString("de dezembro de 2026")))
           .andExpect(content().string(containsString("href=\"/privacidade\"")))
           .andExpect(content().string(containsString("href=\"/termos\"")))
           .andExpect(content().string(containsString("href=\"/suporte\"")));

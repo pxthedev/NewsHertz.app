@@ -245,6 +245,27 @@ class MockRepository extends RadarRepository {
         topics: mockTopicStats, trending: mockTrending, people: mockPeople);
   }
 
+  /// Sem servidor o Bip não usa IA: procura palavras da pergunta nos títulos.
+  @override
+  Future<BipChatReply> bipChat(List<BipChatMessage> messages,
+      {required String language, Set<NewsCategory> topics = const {}}) async {
+    await _wait(300);
+    _checkOnline();
+    final words = fold(messages.last.text)
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((w) => w.length >= 4)
+        .toList();
+    final found = _visible(showRumors: false)
+        .where((a) => words.any(fold('${a.title} ${a.kickerLabel}').contains))
+        .take(2)
+        .toList();
+    return found.isEmpty
+        ? const BipChatReply(
+            'Ainda não vi notícia sobre isso. Tenta buscar na lupa da tela Agora!',
+            [])
+        : BipChatReply('Achei isso aqui sobre o assunto:', found);
+  }
+
   @override
   Future<SearchResult> search(String query, {bool showRumors = false}) async {
     final q = fold(query.trim());

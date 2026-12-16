@@ -20,18 +20,44 @@ public class ContentController {
   private final UserRepository users;
   private final ArticleTranslation translations;
   private final IdentityRepository identities;
+  private final BipChat bip;
 
   public ContentController(
       ContentRepository repo,
       ContentService service,
       UserRepository users,
       ArticleTranslation translations,
-      IdentityRepository identities) {
+      IdentityRepository identities,
+      BipChat bip) {
     this.repo = repo;
     this.service = service;
     this.users = users;
     this.translations = translations;
     this.identities = identities;
+    this.bip = bip;
+  }
+
+  public record BipChatRequest(
+      List<BipChat.Message> messages, String language, @Size(max = 400) String topics) {}
+
+  /** Bate-papo com o Bip sobre as matérias recentes do feed da pessoa. Só para quem tem conta. */
+  @PostMapping("/bip/chat")
+  BipChat.Reply bipChat(@AuthenticationPrincipal Jwt jwt, @RequestBody BipChatRequest body) {
+    requireAccount(jwt, "Entre com uma conta para conversar com o Bip.");
+    var followed = topics(jwt, body.topics());
+    var recent =
+        repo.feed(jwt.getSubject(), "for-you", false, null, null, null, 15, followed).items();
+    return bip.answer(
+        jwt.getSubject(),
+        body.messages(),
+        body.language() == null ? "pt" : body.language(),
+        recent);
+  }
+
+  private void requireAccount(Jwt jwt, String message) {
+    if (identities.user(jwt.getSubject()).getString("email") == null)
+      throw new ApiException(
+          org.springframework.http.HttpStatus.FORBIDDEN, "account_required", message);
   }
 
   @GetMapping("/home")

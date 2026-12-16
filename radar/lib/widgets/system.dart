@@ -8,6 +8,7 @@ import '../l10n/app_copy.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'bip.dart';
 import 'glass_tab_bar.dart';
 import 'liquid_glass.dart';
 import 'primitives.dart';
@@ -16,14 +17,25 @@ import 'primitives.dart';
 // Tab bar flutuante
 
 class TabItem {
-  const TabItem(this.icon, this.label);
+  const TabItem(this.icon, this.label, {this.glyph});
   final IconData icon;
   final String label;
+
+  /// Desenho próprio no lugar do ícone (o Bip), pintado na cor da aba.
+  final Widget Function(Color color, double size)? glyph;
+
+  Widget iconWidget(Color? color, double size) =>
+      glyph?.call(color ?? RColors.textSecondary, size) ??
+      Icon(icon, size: size, color: color);
 }
+
+Widget _bipGlyph(Color color, double size) =>
+    BipGlyph(color: color, size: size);
 
 const radarTabs = [
   TabItem(Icons.bolt, 'Agora'),
   TabItem(Icons.explore_outlined, 'Explorar'),
+  TabItem(Icons.smart_toy_outlined, 'Bip', glyph: _bipGlyph),
   TabItem(Icons.bookmark_border, 'Salvos'),
   TabItem(Icons.person_outline, 'Perfil'),
 ];
@@ -59,7 +71,16 @@ class FloatingTabBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(RRadius.pill),
         border: Border.all(color: RColors.separator, width: 0.5),
       ),
-      child: row,
+      // Com 5 abas, em telas estreitas a fileira encolhe em vez de estourar.
+      child: LayoutBuilder(
+        builder: (context, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: row,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -111,7 +132,7 @@ class _TabButtonState extends State<_TabButton> {
               duration: duration,
               curve: _springy,
               height: 48,
-              padding: EdgeInsets.symmetric(horizontal: active ? 18 : 14),
+              padding: EdgeInsets.symmetric(horizontal: active ? 14 : 10),
               decoration: BoxDecoration(
                 color:
                     active ? RColors.radar : RColors.radar.withValues(alpha: 0),
@@ -124,8 +145,7 @@ class _TabButtonState extends State<_TabButton> {
                     tween: ColorTween(
                         end: active ? RColors.onRadar : RColors.textSecondary),
                     duration: const Duration(milliseconds: 220),
-                    builder: (_, color, __) =>
-                        Icon(item.icon, size: 22, color: color),
+                    builder: (_, color, __) => item.iconWidget(color, 22),
                   ),
                   AnimatedSize(
                     duration: duration,

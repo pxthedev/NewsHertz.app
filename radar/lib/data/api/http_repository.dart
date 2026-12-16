@@ -235,6 +235,19 @@ class HttpRepository extends RadarRepository {
       ));
 
   @override
+  Future<BipChatReply> bipChat(List<BipChatMessage> messages,
+      {required String language, Set<NewsCategory> topics = const {}}) async {
+    _checkOnline();
+    final reply = BipChatReply.fromJson(await api.post('/v1/bip/chat', body: {
+      'messages': [for (final m in messages) m.toJson()],
+      'language': language,
+      'topics': topics.map((t) => t.slug).join(','),
+    }) as Json);
+    remember(reply.articles);
+    return reply;
+  }
+
+  @override
   Future<List<Article>> articles(List<String> ids) async {
     final missing = ids.where((id) => byId(id) == null).toList();
     if (missing.isNotEmpty) {

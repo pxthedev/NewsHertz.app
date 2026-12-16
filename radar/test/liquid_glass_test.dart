@@ -40,7 +40,8 @@ void main() {
     ));
     await tester.tap(find.byIcon(Icons.bookmark_border));
     await tester.pumpAndSettle();
-    expect(selected, 2);
+    // Agora, Explorar, Bip, Salvos, Perfil.
+    expect(selected, 3);
   });
 
   testWidgets('arrastar a lente pela barra escolhe a aba onde o dedo solta',
@@ -68,7 +69,8 @@ void main() {
     expect(find.byType(BackdropFilter), findsNWidgets(2));
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(selected, 3);
+    // Solta sobre a última aba (Perfil).
+    expect(selected, 4);
     // Assentada, a lente volta a ser a pílula e some o segundo vidro.
     expect(find.byType(BackdropFilter), findsOneWidget);
   });

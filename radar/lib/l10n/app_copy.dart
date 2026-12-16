@@ -670,9 +670,9 @@ const _translations = <String, (String, String)>{
     'You haven’t blocked anyone.',
     'No has bloqueado a nadie.',
   ),
-  'Narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias é enviado, nunca seus dados.': (
-    'Audio narration and translation use Google Gemini. Only the public article text is sent, never your data.',
-    'La narración en audio y la traducción usan Google Gemini. Solo se envía el texto público de las noticias, nunca tus datos.',
+  'Bate-papo com o Bip, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.': (
+    'Chatting with Bip, audio narration and translation use Google Gemini. Only the public article text and what you write to Bip are sent, never your data.',
+    'El chat con Bip, la narración en audio y la traducción usan Google Gemini. Solo se envía el texto público de las noticias y lo que le escribes a Bip, nunca tus datos.',
   ),
   'Excluir conta': (
     'Delete account',
@@ -698,13 +698,13 @@ const _translations = <String, (String, String)>{
     'Use AI features?',
     '¿Usar funciones de IA?',
   ),
-  'A narração em áudio e a tradução das matérias são feitas pelo Google Gemini, um serviço de inteligência artificial.': (
-    'Audio narration and article translation are done by Google Gemini, an artificial intelligence service.',
-    'La narración en audio y la traducción de las noticias las hace Google Gemini, un servicio de inteligencia artificial.',
+  'O bate-papo com o Bip, a narração em áudio e a tradução das matérias são feitos pelo Google Gemini, um serviço de inteligência artificial.': (
+    'Chatting with Bip, audio narration and article translation are done by Google Gemini, an artificial intelligence service.',
+    'El chat con Bip, la narración en audio y la traducción de las noticias los hace Google Gemini, un servicio de inteligencia artificial.',
   ),
-  'Enviamos só o texto público da matéria. Seu nome, email e histórico nunca são enviados.': (
-    'We only send the public article text. Your name, email and history are never sent.',
-    'Solo enviamos el texto público de la noticia. Tu nombre, email e historial nunca se envían.',
+  'Enviamos só o texto público das matérias e o que você escreve para o Bip. Seu nome, email e histórico nunca são enviados.': (
+    'We only send the public article text and what you write to Bip. Your name, email and history are never sent.',
+    'Solo enviamos el texto público de las noticias y lo que le escribes a Bip. Tu nombre, email e historial nunca se envían.',
   ),
   'Você pode desligar quando quiser em Perfil > Recursos de IA.': (
     'You can turn this off anytime in Profile > AI features.',
@@ -817,5 +817,137 @@ const _translations = <String, (String, String)>{
   'Extraído da página do veículo para leitura no app.': (
     'Taken from the publisher\'s page for reading in the app.',
     'Extraído de la página del medio para leer en la app.',
+  ),
+  'Bip, o ajudante do NewsHertz': (
+    'Bip, the NewsHertz helper',
+    'Bip, el ayudante de NewsHertz',
+  ),
+  'Eu sou o Bip, seu ajudante aqui no NewsHertz.': (
+    'I\'m Bip, your helper here at NewsHertz.',
+    'Soy Bip, tu ayudante aquí en NewsHertz.',
+  ),
+  'Pergunte ao Bip': (
+    'Ask Bip',
+    'Pregúntale a Bip',
+  ),
+  'O que tá rolando agora?': (
+    'What\'s happening now?',
+    '¿Qué está pasando ahora?',
+  ),
+  'Tem algo urgente?': (
+    'Anything urgent?',
+    '¿Hay algo urgente?',
+  ),
+  'O que eu salvei?': (
+    'What did I save?',
+    '¿Qué guardé?',
+  ),
+  'Me surpreenda': (
+    'Surprise me',
+    'Sorpréndeme',
+  ),
+  'Como uso o app?': (
+    'How do I use the app?',
+    '¿Cómo uso la app?',
+  ),
+  'Não consegui buscar as notícias agora. Confere a internet e me pergunta de novo?': (
+    'I couldn\'t fetch the news right now. Check your connection and ask me again?',
+    'No pude buscar las noticias ahora. ¿Revisas la conexión y me preguntas de nuevo?',
+  ),
+  'Ainda não chegou nada novo nos seus tópicos. Daqui a pouco eu olho de novo.': (
+    'Nothing new in your topics yet. I\'ll check again soon.',
+    'Todavía no llegó nada nuevo en tus temas. En un rato vuelvo a mirar.',
+  ),
+  'Separei as {n} mais quentes dos seus tópicos:': (
+    'Here are the {n} hottest from your topics:',
+    'Separé las {n} más calientes de tus temas:',
+  ),
+  'Tudo tranquilo: nenhuma notícia urgente nos seus tópicos agora.': (
+    'All calm: no urgent news in your topics right now.',
+    'Todo tranquilo: ninguna noticia urgente en tus temas ahora.',
+  ),
+  'Atenção! Tem 1 notícia urgente:': (
+    'Heads up! There\'s 1 urgent story:',
+    '¡Atención! Hay 1 noticia urgente:',
+  ),
+  'Atenção! Tem {n} notícias urgentes:': (
+    'Heads up! There are {n} urgent stories:',
+    '¡Atención! Hay {n} noticias urgentes:',
+  ),
+  'Você não tem nada guardado pra ler depois. Toque no marcador de uma matéria e eu seguro ela pra você.': (
+    'You have nothing saved for later. Tap the bookmark on a story and I\'ll keep it for you.',
+    'No tienes nada guardado para después. Toca el marcador de una noticia y te la guardo.',
+  ),
+  'Tem 1 matéria te esperando, uns {min} min de leitura:': (
+    '1 story is waiting for you, about {min} min of reading:',
+    'Te espera 1 noticia, unos {min} min de lectura:',
+  ),
+  'Tem {n} matérias te esperando, uns {min} min de leitura:': (
+    '{n} stories are waiting for you, about {min} min of reading:',
+    'Te esperan {n} noticias, unos {min} min de lectura:',
+  ),
+  'Procurei, mas não achei nada diferente agora. Tenta de novo daqui a pouco?': (
+    'I looked, but found nothing different right now. Try again in a bit?',
+    'Busqué, pero no encontré nada distinto ahora. ¿Pruebas en un rato?',
+  ),
+  'Que tal sair um pouco da bolha? Olha essa de {topic}:': (
+    'How about leaving your bubble a bit? Check this one from {topic}:',
+    '¿Qué tal salir un poco de la burbuja? Mira esta de {topic}:',
+  ),
+  'Olha essa de {topic} que eu achei:': (
+    'Check this one from {topic} I found:',
+    'Mira esta de {topic} que encontré:',
+  ),
+  'Umas dicas rápidas:': (
+    'A few quick tips:',
+    'Unos consejos rápidos:',
+  ),
+  'Toque no marcador de uma matéria pra salvar. Ela fica disponível até sem internet.': (
+    'Tap a story\'s bookmark to save it. It stays available even offline.',
+    'Toca el marcador de una noticia para guardarla. Queda disponible incluso sin internet.',
+  ),
+  'Em Salvos, arraste uma matéria pro lado pra marcar como lida.': (
+    'In Saved, swipe a story sideways to mark it as read.',
+    'En Guardados, desliza una noticia hacia el lado para marcarla como leída.',
+  ),
+  'Dentro da matéria, toque em ouvir e eu leio pra você.': (
+    'Inside a story, tap listen and I\'ll read it to you.',
+    'Dentro de la noticia, toca escuchar y te la leo.',
+  ),
+  'Em Perfil, escolha os tópicos que você segue e quais alertas quer receber.': (
+    'In Profile, pick the topics you follow and which alerts you want.',
+    'En Perfil, elige los temas que sigues y qué alertas quieres recibir.',
+  ),
+  'O selo "Primeiro no Brasil" mostra quando a gente deu a notícia antes de todo mundo.': (
+    'The "First in Brazil" badge shows when we broke the story before everyone else.',
+    'El sello "Primero en Brasil" muestra cuando dimos la noticia antes que nadie.',
+  ),
+  '1 notícia urgente nos seus tópicos.': (
+    '1 urgent story in your topics.',
+    '1 noticia urgente en tus temas.',
+  ),
+  '{n} notícias urgentes nos seus tópicos.': (
+    '{n} urgent stories in your topics.',
+    '{n} noticias urgentes en tus temas.',
+  ),
+  'Você está há {n} dias seguidos lendo. Bora manter?': (
+    'You\'ve been reading {n} days in a row. Keep it going?',
+    'Llevas {n} días seguidos leyendo. ¿Seguimos?',
+  ),
+  'Converse com o Bip…': (
+    'Chat with Bip…',
+    'Habla con Bip…',
+  ),
+  'Enviar para o Bip': (
+    'Send to Bip',
+    'Enviar a Bip',
+  ),
+  'Bip está digitando…': (
+    'Bip is typing…',
+    'Bip está escribiendo…',
+  ),
+  'Tô sem internet agora. Quando a conexão voltar, me chama de novo!': (
+    'I\'m offline right now. Call me again when the connection is back!',
+    'Estoy sin internet ahora. ¡Cuando vuelva la conexión, llámame de nuevo!',
   ),
 };
