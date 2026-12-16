@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Painel da matéria entregue ao Instagram Stories (MainActivity.shareToStory). -->
+<!-- Painel da matéria entregue ao Instagram Stories (MainActivity.shareToStory) e
+     APK baixado pelo atualizador do app (MainActivity.installApk). -->
 <paths>
     <cache-path name="share_panel" path="share_panel/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../services/app_updates.dart';
 import '../theme/tokens.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/system.dart';
+import '../widgets/update_banner.dart';
 import '../state/app_state.dart';
 import 'account_screen.dart';
 import 'bip_screen.dart';
@@ -23,8 +25,27 @@ class RootShell extends StatefulWidget {
   State<RootShell> createState() => _RootShellState();
 }
 
-class _RootShellState extends State<RootShell> {
+class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   late int _index = widget.initialIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Versão nova do APK (site) ou do PWA: confere ao abrir e ao voltar.
+    AppUpdater.instance.check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) AppUpdater.instance.check();
+  }
 
   void _select(int i) {
     if (i == _index) return;
@@ -36,6 +57,7 @@ class _RootShellState extends State<RootShell> {
   Widget build(BuildContext context) {
     if (!AppScope.of(context).isAccount) return const AccountScreen();
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final top = MediaQuery.paddingOf(context).top;
     // Com o teclado aberto (bate-papo do Bip) a barra sai da frente.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
@@ -72,6 +94,17 @@ class _RootShellState extends State<RootShell> {
                 ),
               ),
             ),
+          Positioned(
+            left: RSpace.screen,
+            right: RSpace.screen,
+            top: top + 8,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: UpdateBanner(updater: AppUpdater.instance),
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -1,7 +1,7 @@
 name: radar
 description: NewsHertz — notícias de tecnologia.
 publish_to: "none"
-version: 0.7.12+25
+version: 0.7.13+26
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -35,6 +35,7 @@ dependencies:
   just_audio: ^0.10.6
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
+  web: ^1.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

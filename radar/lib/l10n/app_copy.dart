@@ -950,4 +950,36 @@ const _translations = <String, (String, String)>{
     'I\'m offline right now. Call me again when the connection is back!',
     'Estoy sin internet ahora. ¡Cuando vuelva la conexión, llámame de nuevo!',
   ),
+  'Baixando a versão {version}…': (
+    'Downloading version {version}…',
+    'Descargando la versión {version}…',
+  ),
+  'Abrindo a versão {version}…': (
+    'Opening version {version}…',
+    'Abriendo la versión {version}…',
+  ),
+  'Só um instante.': (
+    'Just a moment.',
+    'Un momento.',
+  ),
+  'Versão {version} disponível': (
+    'Version {version} available',
+    'Versión {version} disponible',
+  ),
+  'Tem novidade no NewsHertz. Atualiza aí!': (
+    'There\'s something new in NewsHertz. Update now!',
+    'Hay novedades en NewsHertz. ¡Actualiza!',
+  ),
+  'Atualizar': (
+    'Update',
+    'Actualizar',
+  ),
+  'Libere "Instalar apps desconhecidos" para o NewsHertz e toque em Atualizar de novo.': (
+    'Allow "Install unknown apps" for NewsHertz and tap Update again.',
+    'Permite "Instalar apps desconocidas" para NewsHertz y toca Actualizar de nuevo.',
+  ),
+  'Não deu para baixar a atualização. Tenta de novo?': (
+    'Couldn\'t download the update. Try again?',
+    'No se pudo descargar la actualización. ¿Intentas de nuevo?',
+  ),
 };
