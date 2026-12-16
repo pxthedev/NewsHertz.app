@@ -90,6 +90,16 @@ class ProfileScreen extends StatelessWidget {
                   onChanged: state.setNewsAlerts),
             ),
             _SettingRow(
+              icon: Icons.local_fire_department_outlined,
+              color: RColors.orange,
+              label: 'Lembrete da sequência',
+              onTap: () => state.setStreakReminder(!state.streakReminder),
+              trailing: RToggle(
+                  value: state.streakReminder,
+                  label: 'Lembrete da sequência',
+                  onChanged: state.setStreakReminder),
+            ),
+            _SettingRow(
               icon: Icons.notification_important_outlined,
               color: RColors.urgent,
               label: 'Urgentes',

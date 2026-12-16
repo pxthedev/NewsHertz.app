@@ -15,6 +15,7 @@ import '../services/analytics.dart';
 import '../l10n/app_copy.dart';
 import '../theme/tokens.dart';
 import '../utils/format.dart';
+import '../services/streak_reminder.dart';
 import '../services/streak_widgets.dart';
 
 class ToastData {
@@ -49,6 +50,7 @@ class AppState extends ChangeNotifier {
     if (_language.value == language) return;
     _language.value = language;
     unawaited(store?.writeAppLanguage(language.code));
+    rescheduleStreakReminder();
     notifyListeners();
   }
 
@@ -87,10 +89,31 @@ class AppState extends ChangeNotifier {
       perDay: [0, 0, 0, 0, 0, 0, 0]);
   WeeklyStats get week => _week;
 
-  /// Toda mudança na semana também vai para os widgets da sequência.
+  /// Toda mudança na semana também vai para os widgets da sequência e
+  /// refaz o lembrete do Bip.
   set week(WeeklyStats value) {
     _week = value;
     StreakWidgets.update(value);
+    rescheduleStreakReminder();
+  }
+
+  /// Lembrete do Bip quando a sequência diária ainda não foi renovada.
+  bool streakReminder = true;
+
+  /// Agenda (ou cancela) o aviso das 20h conforme a semana atual.
+  void rescheduleStreakReminder() {
+    unawaited(StreakReminder.schedule(
+        StreakReminder.plan(_week, DateTime.now(), language: language),
+        enabled: streakReminder));
+  }
+
+  /// Chave "Lembrete da sequência" do perfil. Ligar pede a permissão de
+  /// notificações se ela ainda não foi dada.
+  Future<void> setStreakReminder(bool on) async {
+    streakReminder = on;
+    notifyListeners();
+    if (on) await NewsAlerts.requestPermission();
+    rescheduleStreakReminder();
   }
 
   // Preferências (UserPrefs)
@@ -390,6 +413,7 @@ class AppState extends ChangeNotifier {
         'week': week.toJson(),
         'prefs': prefs.toJson(),
         'pushGranted': pushGranted,
+        'streakReminder': streakReminder,
         'savedIds': savedIds,
         'archivedIds': archivedIds.toList(),
         'confirmedReads': confirmedReads.toList(),
@@ -416,6 +440,7 @@ class AppState extends ChangeNotifier {
     isVerified = j.boolean('isVerified');
     founderNumber = j.intOrNull('founderNumber');
     memberSince = j['memberSince'] == null ? null : j.date('memberSince');
+    streakReminder = j.boolean('streakReminder', fallback: true);
     if (j['week'] is Map) week = WeeklyStats.fromJson(j.obj('week'));
     if (j['prefs'] is Map) {
       final p = UserPrefs.fromJson(j.obj('prefs'));

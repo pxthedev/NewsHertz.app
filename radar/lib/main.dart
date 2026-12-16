@@ -86,6 +86,7 @@ Future<void> _startNewsAlerts(AppState state) async {
     if (launched != null) open(launched);
     await NewsAlerts.saveTopics(state.topics.map((t) => t.slug));
     await NewsAlerts.resume();
+    state.rescheduleStreakReminder();
   } on Object catch (e) {
     debugPrint('[news-alerts] não foi possível iniciar: $e');
   }

@@ -31,6 +31,7 @@ dependencies:
   html: ^0.15.7
   flutter_local_notifications: ^23.0.4
   workmanager: ^0.10.10
+  timezone: ^0.11.2
   home_widget: ^0.10.0
   just_audio: ^0.10.6
   sign_in_with_apple: ^8.2.0

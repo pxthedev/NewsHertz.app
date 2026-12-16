@@ -212,6 +212,7 @@ const _translations = <String, (String, String)>{
   'Configurações': ('Settings', 'Configuración'),
   'Mais opções': ('More options', 'Más opciones'),
   'Urgentes': ('Urgent alerts', 'Alertas urgentes'),
+  'Lembrete da sequência': ('Streak reminder', 'Recordatorio de racha'),
   'Resumo 8h e 19h': ('Digest at 8 am and 7 pm', 'Resumen a las 8 y 19 h'),
   'Rumores não confirmados': ('Unconfirmed rumors', 'Rumores sin confirmar'),
   'Desfazer': ('Undo', 'Deshacer'),
