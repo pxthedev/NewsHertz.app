@@ -30,6 +30,7 @@ class BipAvatar extends StatefulWidget {
     this.size = 120,
     this.mood = BipMood.neutral,
     this.talking = 0,
+    this.idleLoops,
   });
 
   /// Largura; a altura é 5/6 dela.
@@ -38,6 +39,9 @@ class BipAvatar extends StatefulWidget {
 
   /// Aumente para o Bip falar de novo (cada valor novo dispara uma fala).
   final int talking;
+
+  /// Quantos ciclos de flutuar e piscar antes de parar; null = sem fim.
+  final int? idleLoops;
 
   @override
   State<BipAvatar> createState() => _BipAvatarState();
@@ -50,6 +54,7 @@ class _BipAvatarState extends State<BipAvatar> with TickerProviderStateMixin {
   late final AnimationController _talk = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1400));
   bool _still = false;
+  bool _idleStarted = false;
 
   @override
   void didChangeDependencies() {
@@ -58,8 +63,10 @@ class _BipAvatarState extends State<BipAvatar> with TickerProviderStateMixin {
     if (_still) {
       _idle.stop();
       _idle.value = 0;
-    } else if (!_idle.isAnimating) {
-      _idle.repeat();
+    } else if (!_idle.isAnimating &&
+        (widget.idleLoops == null || !_idleStarted)) {
+      _idleStarted = true;
+      _idle.repeat(count: widget.idleLoops);
     }
   }
 

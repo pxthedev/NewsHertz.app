@@ -127,9 +127,11 @@ abstract class RadarRepository {
 
   /// Bate-papo com o Bip (Gemini no servidor). [messages] = a conversa até
   /// aqui, terminando na fala da pessoa; o servidor aceita até 12.
+  /// [articleId] = a matéria aberta na tela, quando a conversa é sobre ela.
   Future<BipChatReply> bipChat(List<BipChatMessage> messages,
           {required String language,
-          Set<NewsCategory> topics = const {}}) async =>
+          Set<NewsCategory> topics = const {},
+          String? articleId}) async =>
       throw const RepoException('O Bip não pode conversar agora.');
 
   /// Várias matérias de uma vez (salvos, ranking). Ids inexistentes são ignorados.

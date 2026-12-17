@@ -935,6 +935,32 @@ const _translations = <String, (String, String)>{
     'You\'ve been reading {n} days in a row. Keep it going?',
     'Llevas {n} días seguidos leyendo. ¿Seguimos?',
   ),
+  'Dúvida sobre a matéria? Me pergunta!': (
+    'Questions about this story? Ask me!',
+    '¿Dudas sobre la noticia? ¡Pregúntame!'
+  ),
+  'Conversar com o Bip sobre esta matéria': (
+    'Chat with Bip about this story',
+    'Hablar con Bip sobre esta noticia'
+  ),
+  'Pergunte qualquer coisa sobre esta matéria.': (
+    'Ask anything about this story.',
+    'Pregunta lo que quieras sobre esta noticia.'
+  ),
+  'Pergunte sobre a matéria…': (
+    'Ask about the story…',
+    'Pregunta sobre la noticia…'
+  ),
+  'Resume pra mim': ('Sum it up for me', 'Resúmemela'),
+  'Por que isso importa?': ('Why does it matter?', '¿Por qué importa?'),
+  'Explica de um jeito simples': (
+    'Explain it simply',
+    'Explícalo de forma sencilla'
+  ),
+  'Sobre a matéria "{title}": {question}': (
+    'About the story "{title}": {question}',
+    'Sobre la noticia "{title}": {question}'
+  ),
   'Converse com o Bip…': (
     'Chat with Bip…',
     'Habla con Bip…',

@@ -248,8 +248,18 @@ class MockRepository extends RadarRepository {
   /// Sem servidor o Bip não usa IA: procura palavras da pergunta nos títulos.
   @override
   Future<BipChatReply> bipChat(List<BipChatMessage> messages,
-      {required String language, Set<NewsCategory> topics = const {}}) async {
+      {required String language,
+      Set<NewsCategory> topics = const {},
+      String? articleId}) async {
     await _wait(300);
+    // Sobre a matéria aberta, sem IA: o Bip repete o resumo dela.
+    final open = articleId == null ? null : byId(articleId);
+    if (open != null && open.summary.any((s) => s.trim().isNotEmpty)) {
+      _checkOnline();
+      return BipChatReply(
+          'Pelo que eu li: ${open.summary.firstWhere((s) => s.trim().isNotEmpty).trim()}',
+          const []);
+    }
     _checkOnline();
     final words = fold(messages.last.text)
         .split(RegExp(r'[^a-z0-9]+'))

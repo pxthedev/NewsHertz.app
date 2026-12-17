@@ -38,9 +38,15 @@ public class ContentController {
   }
 
   public record BipChatRequest(
-      List<BipChat.Message> messages, String language, @Size(max = 400) String topics) {}
+      List<BipChat.Message> messages,
+      String language,
+      @Size(max = 400) String topics,
+      @Size(max = 200) String articleId) {}
 
-  /** Bate-papo com o Bip sobre as matérias recentes do feed da pessoa. Só para quem tem conta. */
+  /**
+   * Bate-papo com o Bip sobre as matérias recentes do feed da pessoa e, se vier [articleId], sobre a
+   * matéria que ela está lendo. Só para quem tem conta.
+   */
   @PostMapping("/bip/chat")
   BipChat.Reply bipChat(@AuthenticationPrincipal Jwt jwt, @RequestBody BipChatRequest body) {
     requireAccount(jwt, "Entre com uma conta para conversar com o Bip.");
@@ -51,7 +57,18 @@ public class ContentController {
         jwt.getSubject(),
         body.messages(),
         body.language() == null ? "pt" : body.language(),
-        recent);
+        recent,
+        reading(body.articleId()));
+  }
+
+  /** A matéria aberta na tela; some do contexto se o id não existir mais. */
+  private Article reading(String id) {
+    if (id == null || id.isBlank()) return null;
+    try {
+      return repo.find(id.strip());
+    } catch (ApiException e) {
+      return null;
+    }
   }
 
   private void requireAccount(Jwt jwt, String message) {

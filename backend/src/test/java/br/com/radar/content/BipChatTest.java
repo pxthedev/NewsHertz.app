@@ -62,6 +62,35 @@ class BipChatTest {
   }
 
   @Test
+  void putsTheArticleBeingReadFirstWithoutRepeatingIt() {
+    var gemini = new FakeGemini();
+    chat(gemini)
+        .answer(
+            "u1",
+            ask("Me explica isso?"),
+            "pt",
+            List.of(article("a"), article("pix"), article("b")),
+            article("pix"));
+
+    @SuppressWarnings("unchecked")
+    var input = (Map<String, Object>) gemini.inputs.get(0);
+    assertThat(input.get("readingArticleId")).isEqualTo("pix");
+    @SuppressWarnings("unchecked")
+    var articles = (List<Map<String, Object>>) input.get("articles");
+    assertThat(articles).extracting(a -> a.get("id")).containsExactly("pix", "a", "b");
+  }
+
+  @Test
+  void leavesReadingOutWhenNoArticleIsOpen() {
+    var gemini = new FakeGemini();
+    chat(gemini).answer("u1", ask("oi"), "pt", List.of(article("a")));
+
+    @SuppressWarnings("unchecked")
+    var input = (Map<String, Object>) gemini.inputs.get(0);
+    assertThat(input).doesNotContainKey("readingArticleId");
+  }
+
+  @Test
   void rejectsInvalidConversations() {
     var bip = chat(new FakeGemini());
     assertThatThrownBy(() -> bip.answer("u1", List.of(), "pt", List.of()))

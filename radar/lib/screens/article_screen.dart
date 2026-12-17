@@ -21,6 +21,7 @@ import '../services/article_text.dart';
 import '../widgets/hidden_article_reader.dart';
 import '../widgets/confirm_read_button.dart';
 import '../sheets/ai_consent_sheet.dart';
+import '../widgets/floating_bip.dart';
 import '../widgets/article_audio_player.dart';
 
 /// 06 · Matéria
@@ -264,213 +265,234 @@ class _ArticleScreenState extends State<ArticleScreen> {
     );
 
     return Scaffold(
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(child: SizedBox(height: top + 2)),
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            sliver: SliverList.list(
-              children: [
-                Row(
+      body: Stack(
+        children: [
+          CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: SizedBox(height: top + 2)),
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                sliver: SliverList.list(
                   children: [
-                    Transform.translate(
-                      offset: const Offset(-2, 0),
-                      child: CircleButton(
-                        icon: Icons.chevron_left,
-                        label: 'Voltar',
-                        onTap: () => Navigator.of(context).pop(),
+                    Row(
+                      children: [
+                        Transform.translate(
+                          offset: const Offset(-2, 0),
+                          child: CircleButton(
+                            icon: Icons.chevron_left,
+                            label: 'Voltar',
+                            onTap: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                        const Spacer(),
+                        CircleButton(
+                          icon: Icons.headphones,
+                          iconColor:
+                              _listening ? RColors.radar : RColors.textPrimary,
+                          label: _listening ? 'Fechar áudio' : 'Ouvir',
+                          onTap: () async {
+                            if (_listening) {
+                              setState(() => _listening = false);
+                            } else if (await ensureAiConsent(context) &&
+                                mounted) {
+                              setState(() => _listening = true);
+                            }
+                          },
+                        ),
+                        CircleButton(
+                          icon: saved ? Icons.bookmark : Icons.bookmark_border,
+                          iconColor:
+                              saved ? RColors.radar : RColors.textPrimary,
+                          label: saved ? 'Remover dos salvos' : 'Salvar',
+                          onTap: () => _toggleSave(article),
+                        ),
+                        CircleButton(
+                          icon: Icons.ios_share,
+                          label: 'Compartilhar',
+                          onTap: () => showShareSheet(context, article),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (_listening) ...[
+                      ArticleAudioPlayer(
+                        key: ValueKey('audio-${article.id}'),
+                        article: article,
+                        // A narração é da matéria inteira: o corpo, ou o texto
+                        // que o app leu no site do veículo.
+                        fullText: () => paragraphs.join(' ').length >= 400
+                            ? paragraphs
+                            : [
+                                for (final block
+                                    in _publisherText ?? const <String>[])
+                                  ArticleText.plain(block)
+                              ],
+                        onClose: () => setState(() => _listening = false),
                       ),
+                      const SizedBox(height: 12),
+                    ],
+                    _HeroImage(article: article),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: RColors.bgElevated,
+                            borderRadius: BorderRadius.circular(RRadius.pill),
+                          ),
+                          child: Text(context.tr(article.kickerLabel),
+                              style: RText.caption1Emph),
+                        ),
+                        if (article.firstInBrazil) const FirstBadge(),
+                        if (article.possibleScoop) const PossibleScoopPill(),
+                      ],
                     ),
-                    const Spacer(),
-                    CircleButton(
-                      icon: Icons.headphones,
-                      iconColor:
-                          _listening ? RColors.radar : RColors.textPrimary,
-                      label: _listening ? 'Fechar áudio' : 'Ouvir',
-                      onTap: () async {
-                        if (_listening) {
-                          setState(() => _listening = false);
-                        } else if (await ensureAiConsent(context) && mounted) {
-                          setState(() => _listening = true);
-                        }
-                      },
-                    ),
-                    CircleButton(
-                      icon: saved ? Icons.bookmark : Icons.bookmark_border,
-                      iconColor: saved ? RColors.radar : RColors.textPrimary,
-                      label: saved ? 'Remover dos salvos' : 'Salvar',
-                      onTap: () => _toggleSave(article),
-                    ),
-                    CircleButton(
-                      icon: Icons.ios_share,
-                      label: 'Compartilhar',
-                      onTap: () => showShareSheet(context, article),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_listening) ...[
-                  ArticleAudioPlayer(
-                    key: ValueKey('audio-${article.id}'),
-                    article: article,
-                    // A narração é da matéria inteira: o corpo, ou o texto
-                    // que o app leu no site do veículo.
-                    fullText: () => paragraphs.join(' ').length >= 400
-                        ? paragraphs
-                        : [
-                            for (final block
-                                in _publisherText ?? const <String>[])
-                              ArticleText.plain(block)
-                          ],
-                    onClose: () => setState(() => _listening = false),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                _HeroImage(article: article),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: RColors.bgElevated,
-                        borderRadius: BorderRadius.circular(RRadius.pill),
+                    const SizedBox(height: 12),
+                    Semantics(
+                        header: true,
+                        child: Text(translation?.title ?? article.title,
+                            style: RText.largeTitle)),
+                    const SizedBox(height: 12),
+                    if (publisher != null)
+                      _MetaLine(
+                        icon: Icons.article_outlined,
+                        color: RColors.radar,
+                        text: context.tr(
+                            'Publicado por {name}', {'name': publisher.name}),
+                      )
+                    else if (article.confirmed && !article.possibleScoop)
+                      _MetaLine(
+                        icon: Icons.check_circle,
+                        color: RColors.radar,
+                        text: context.tr(
+                            'Confirmado por {n} fontes · detectado às {time}', {
+                          'n': article.sourceCount,
+                          'time': hhmm(article.detectedAt)
+                        }),
+                      )
+                    else
+                      _MetaLine(
+                        icon: Icons.warning_amber_rounded,
+                        color: RColors.orange,
+                        text: context.tr(
+                            'Rumor não confirmado · {n} fonte(s) até agora',
+                            {'n': article.sourceCount}),
                       ),
-                      child: Text(context.tr(article.kickerLabel),
-                          style: RText.caption1Emph),
-                    ),
-                    if (article.firstInBrazil) const FirstBadge(),
-                    if (article.possibleScoop) const PossibleScoopPill(),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Semantics(
-                    header: true,
-                    child: Text(translation?.title ?? article.title,
-                        style: RText.largeTitle)),
-                const SizedBox(height: 12),
-                if (publisher != null)
-                  _MetaLine(
-                    icon: Icons.article_outlined,
-                    color: RColors.radar,
-                    text: context
-                        .tr('Publicado por {name}', {'name': publisher.name}),
-                  )
-                else if (article.confirmed && !article.possibleScoop)
-                  _MetaLine(
-                    icon: Icons.check_circle,
-                    color: RColors.radar,
-                    text: context.tr(
-                        'Confirmado por {n} fontes · detectado às {time}', {
-                      'n': article.sourceCount,
-                      'time': hhmm(article.detectedAt)
-                    }),
-                  )
-                else
-                  _MetaLine(
-                    icon: Icons.warning_amber_rounded,
-                    color: RColors.orange,
-                    text: context.tr(
-                        'Rumor não confirmado · {n} fonte(s) até agora',
-                        {'n': article.sourceCount}),
-                  ),
-                if (article.firstInBrazil && article.leadMinutes != null) ...[
-                  const SizedBox(height: 6),
-                  _MetaLine(
-                    icon: Icons.bolt,
-                    color: RColors.radar,
-                    text: context.tr('Você soube {n} min antes da imprensa BR',
-                        {'n': article.leadMinutes}),
-                    emphasize: true,
-                  ),
-                ],
-                if (synopsis.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  _SynopsisCard(text: synopsis),
-                ],
-                if (translating || translationFailed) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                      context.tr(translating
-                          ? 'Traduzindo…'
-                          : 'Tradução indisponível. Exibindo o original.'),
-                      style: RText.footnote.withColor(RColors.textSecondary)),
-                  if (translationFailed)
-                    RButton('Tentar de novo',
-                        kind: RButtonKind.text,
-                        onPressed: () =>
-                            setState(() => _translationLanguage = null)),
-                ],
-                if (paragraphs.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  RButton(
-                    'Ler matéria completa',
-                    icon: Icons.arrow_forward,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => FullArticleScreen(
-                          articleId: article.id,
-                          title: translation?.title ?? article.title,
-                          paragraphs: paragraphs,
-                          openSource: openSource,
-                          translated: translation != null,
+                    if (article.firstInBrazil &&
+                        article.leadMinutes != null) ...[
+                      const SizedBox(height: 6),
+                      _MetaLine(
+                        icon: Icons.bolt,
+                        color: RColors.radar,
+                        text: context.tr(
+                            'Você soube {n} min antes da imprensa BR',
+                            {'n': article.leadMinutes}),
+                        emphasize: true,
+                      ),
+                    ],
+                    if (synopsis.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      _SynopsisCard(text: synopsis),
+                    ],
+                    if (translating || translationFailed) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                          context.tr(translating
+                              ? 'Traduzindo…'
+                              : 'Tradução indisponível. Exibindo o original.'),
+                          style:
+                              RText.footnote.withColor(RColors.textSecondary)),
+                      if (translationFailed)
+                        RButton('Tentar de novo',
+                            kind: RButtonKind.text,
+                            onPressed: () =>
+                                setState(() => _translationLanguage = null)),
+                    ],
+                    if (paragraphs.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      RButton(
+                        'Ler matéria completa',
+                        icon: Icons.arrow_forward,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FullArticleScreen(
+                              articleId: article.id,
+                              title: translation?.title ?? article.title,
+                              paragraphs: paragraphs,
+                              openSource: openSource,
+                              translated: translation != null,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
-                if (paragraphs.isEmpty && _fetching) ...[
-                  const SizedBox(height: 12),
-                  Text(context.tr('Carregando o texto…'),
-                      style: RText.footnote.withColor(RColors.textSecondary)),
-                ] else if (paragraphs.isEmpty && readOn != null) ...[
-                  // Sem texto guardado: o aparelho busca o texto na página do
-                  // veículo e mostra no leitor do app (modo leitura).
-                  if (_textFor != readOn.url.toString() && !kIsWeb)
-                    _StartOnce(() => _loadPublisherText(readOn.url)),
-                  const SizedBox(height: 16),
-                  if (_publisherText == null || _publisherText!.isNotEmpty)
-                    RButton(
-                      context.tr(_publisherText == null
-                          ? 'Carregando o texto…'
-                          : 'Ler matéria completa'),
-                      icon: Icons.arrow_forward,
-                      onPressed: _publisherText == null
-                          ? null
-                          : () => _openPublisherText(article, readOn),
-                    )
-                  else ...[
-                    Text(
-                        context.tr(
-                            'Esta matéria não tem texto para leitura no app (por exemplo, é um vídeo).'),
-                        style: RText.footnote.withColor(RColors.textSecondary)),
-                    RButton('Tentar de novo',
-                        kind: RButtonKind.text,
-                        onPressed: () => _loadPublisherText(readOn.url)),
+                    ],
+                    if (paragraphs.isEmpty && _fetching) ...[
+                      const SizedBox(height: 12),
+                      Text(context.tr('Carregando o texto…'),
+                          style:
+                              RText.footnote.withColor(RColors.textSecondary)),
+                    ] else if (paragraphs.isEmpty && readOn != null) ...[
+                      // Sem texto guardado: o aparelho busca o texto na página do
+                      // veículo e mostra no leitor do app (modo leitura).
+                      if (_textFor != readOn.url.toString() && !kIsWeb)
+                        _StartOnce(() => _loadPublisherText(readOn.url)),
+                      const SizedBox(height: 16),
+                      if (_publisherText == null || _publisherText!.isNotEmpty)
+                        RButton(
+                          context.tr(_publisherText == null
+                              ? 'Carregando o texto…'
+                              : 'Ler matéria completa'),
+                          icon: Icons.arrow_forward,
+                          onPressed: _publisherText == null
+                              ? null
+                              : () => _openPublisherText(article, readOn),
+                        )
+                      else ...[
+                        Text(
+                            context.tr(
+                                'Esta matéria não tem texto para leitura no app (por exemplo, é um vídeo).'),
+                            style: RText.footnote
+                                .withColor(RColors.textSecondary)),
+                        RButton('Tentar de novo',
+                            kind: RButtonKind.text,
+                            onPressed: () => _loadPublisherText(readOn.url)),
+                      ],
+                      if (_hiddenReaderUrl case final hidden?)
+                        HiddenArticleReader(
+                          key: ValueKey(hidden),
+                          url: hidden,
+                          onResult: (p) => _onHiddenReader(hidden, p),
+                        ),
+                    ],
+                    const SizedBox(height: 20),
+                    ConfirmReadButton(articleId: article.id),
+                    if (article.sources.isNotEmpty) ...[
+                      const SizedBox(height: RSpace.xl + RSpace.s),
+                      _SourcesCard(article: article, onOpen: _openReadingLink),
+                    ],
+                    const SizedBox(height: RSpace.xl + RSpace.l),
+                    ArticleComments(
+                        key: ValueKey(article.id), articleId: article.id),
+                    // Espaço para o Bip flutuante não cobrir o fim da página.
+                    SizedBox(height: 96 + bottom),
                   ],
-                  if (_hiddenReaderUrl case final hidden?)
-                    HiddenArticleReader(
-                      key: ValueKey(hidden),
-                      url: hidden,
-                      onResult: (p) => _onHiddenReader(hidden, p),
-                    ),
-                ],
-                const SizedBox(height: 20),
-                ConfirmReadButton(articleId: article.id),
-                if (article.sources.isNotEmpty) ...[
-                  const SizedBox(height: RSpace.xl + RSpace.s),
-                  _SourcesCard(article: article, onOpen: _openReadingLink),
-                ],
-                const SizedBox(height: RSpace.xl + RSpace.l),
-                ArticleComments(
-                    key: ValueKey(article.id), articleId: article.id),
-                SizedBox(height: 32 + bottom),
-              ],
+                ),
+              ),
+            ],
+          ),
+          Positioned(
+            right: 16,
+            bottom: 16 + bottom,
+            child: FloatingBip(
+              key: ValueKey('bip-${article.id}'),
+              article: article,
+              title: translation?.title,
             ),
           ),
         ],

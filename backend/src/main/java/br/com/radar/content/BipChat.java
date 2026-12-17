@@ -4,6 +4,7 @@ import br.com.radar.common.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,9 @@ public class BipChat {
       You may also explain how to use the app: save stories with the bookmark (available offline),
       swipe a saved story to mark it as read, tap listen inside a story to hear it, choose topics
       and alerts in Profile, and the "First in Brazil" badge marks stories NewsHertz broke first.
+      When readingArticleId is set, the person is reading that article right now: "this", "it" or
+      "the article" mean that one, and it comes first in the list with more of its summary.
+
       Small talk is fine in one sentence, then steer back to the news. Do not give personal
       financial, medical or legal advice; do not ask for personal data.
       """;
@@ -86,6 +90,16 @@ public class BipChat {
 
   public Reply answer(
       String user, List<Message> messages, String language, List<ContentModels.Article> recent) {
+    return answer(user, messages, language, recent, null);
+  }
+
+  /** Como acima, com a matéria que a pessoa está lendo ([reading], opcional) em primeiro lugar. */
+  public Reply answer(
+      String user,
+      List<Message> messages,
+      String language,
+      List<ContentModels.Article> recent,
+      ContentModels.Article reading) {
     String target = LANGUAGES.get(language);
     if (target == null) throw ApiException.invalid("Idioma não suportado.");
     var conversation = clean(messages);
@@ -96,17 +110,20 @@ public class BipChat {
     limit(user);
     if (!queue.tryAcquire()) throw busy();
     try {
-      var articles = recent.stream().limit(CONTEXT_ARTICLES).toList();
-      var input =
-          Map.of(
-              "language",
-              target,
-              "today",
-              clock.instant().toString(),
-              "articles",
-              articles.stream().map(BipChat::brief).toList(),
-              "conversation",
-              conversation);
+      var articles = new ArrayList<ContentModels.Article>();
+      if (reading != null) articles.add(reading);
+      recent.stream()
+          .filter(a -> reading == null || !a.id().equals(reading.id()))
+          .limit(CONTEXT_ARTICLES - articles.size())
+          .forEach(articles::add);
+      var briefs = new ArrayList<Map<String, Object>>();
+      for (var a : articles) briefs.add(brief(a, a == reading ? 6 : 2));
+      var input = new LinkedHashMap<String, Object>();
+      input.put("language", target);
+      input.put("today", clock.instant().toString());
+      if (reading != null) input.put("readingArticleId", reading.id());
+      input.put("articles", briefs);
+      input.put("conversation", conversation);
       JsonNode output;
       try {
         output = gemini.generate(RULES, input, SCHEMA);
@@ -165,14 +182,14 @@ public class BipChat {
     }
   }
 
-  private static Map<String, Object> brief(ContentModels.Article a) {
+  private static Map<String, Object> brief(ContentModels.Article a, int lines) {
     return Map.of(
         "id", a.id(),
         "title", a.title(),
         "topic", a.category(),
         "urgency", a.urgency(),
         "publishedAt", a.publishedAt().toString(),
-        "summary", a.summary().stream().filter(s -> !s.isBlank()).limit(2).toList());
+        "summary", a.summary().stream().filter(s -> !s.isBlank()).limit(lines).toList());
   }
 
   private static List<ContentModels.Article> cited(

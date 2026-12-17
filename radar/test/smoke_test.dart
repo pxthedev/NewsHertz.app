@@ -9,6 +9,7 @@ import 'package:radar/routes.dart';
 import 'package:radar/l10n/app_copy.dart';
 import 'package:radar/state/app_state.dart';
 import 'package:radar/widgets/article_comments.dart';
+import 'package:radar/widgets/floating_bip.dart';
 
 /// Abre o app já depois do onboarding e passa pelas telas que carregam dados do repositório.
 void main() {
@@ -94,6 +95,21 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     state.setLanguage(AppLanguage.portuguese);
+    await tester.pumpAndSettle();
+
+    // Bip flutuante: um toque abre a conversa sobre a matéria aberta, e o
+    // atalho manda a pergunta junto com o id dela.
+    expect(find.byType(FloatingBip), findsOneWidget);
+    await tester.tap(find.byType(FloatingBip));
+    await tester.pumpAndSettle();
+    expect(find.text('Pergunte qualquer coisa sobre esta matéria.'),
+        findsOneWidget);
+    await tester.tap(find.text('Resume pra mim'));
+    await tester.pumpAndSettle();
+    expect(repo.bipArticle, 'nvidia-fabrica');
+    expect(repo.bipFirst, startsWith('Sobre a matéria "'));
+    expect(find.textContaining('Pelo que eu li:'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(BipArticleChat))).pop();
     await tester.pumpAndSettle();
 
     unawaited(Routes.openTopic(NewsCategory.ia));
@@ -201,6 +217,19 @@ class _FakeArticleText extends ArticleText {
 
 class _TranslationRepository extends MockRepository {
   _TranslationRepository() : super(latency: false);
+  String? bipArticle;
+  String? bipFirst;
+
+  @override
+  Future<BipChatReply> bipChat(List<BipChatMessage> messages,
+      {required String language,
+      Set<NewsCategory> topics = const {},
+      String? articleId}) {
+    bipArticle = articleId;
+    bipFirst = messages.first.text;
+    return super.bipChat(messages,
+        language: language, topics: topics, articleId: articleId);
+  }
   @override
   Future<Article?> article(String id) async {
     if (id != 'rss-preview') return super.article(id);
