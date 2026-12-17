@@ -44,8 +44,8 @@ public class ContentController {
       @Size(max = 200) String articleId) {}
 
   /**
-   * Bate-papo com o Bip sobre as matérias recentes do feed da pessoa e, se vier [articleId], sobre a
-   * matéria que ela está lendo. Só para quem tem conta.
+   * Bate-papo com o Bip sobre as matérias recentes do feed da pessoa e, se vier [articleId], sobre
+   * a matéria que ela está lendo. Só para quem tem conta.
    */
   @PostMapping("/bip/chat")
   BipChat.Reply bipChat(@AuthenticationPrincipal Jwt jwt, @RequestBody BipChatRequest body) {

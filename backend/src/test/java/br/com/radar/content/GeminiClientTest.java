@@ -61,8 +61,7 @@ class GeminiClientTest {
 
     assertThat(gemini.generate("r", Map.of(), SCHEMA).path("r").asText()).isEqualTo("ok");
     assertThat(gemini.models)
-        .containsExactly(
-            "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite");
+        .containsExactly("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite");
   }
 
   @Test
@@ -76,8 +75,7 @@ class GeminiClientTest {
   @Test
   void givesUpAfterThreeOverloadsAndDoesNotRetryBadRequests() {
     var overloaded = new Scripted("gemini-3.1-flash-lite", 503, 503, 503, 200);
-    assertThatThrownBy(() -> overloaded.generate("r", Map.of(), SCHEMA))
-        .hasMessage("http_503");
+    assertThatThrownBy(() -> overloaded.generate("r", Map.of(), SCHEMA)).hasMessage("http_503");
     assertThat(overloaded.models).hasSize(3);
 
     var invalid = new Scripted("gemini-3.1-flash-lite", 400, 200);
