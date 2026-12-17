@@ -6,15 +6,21 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Cliente mínimo do Gemini com saída JSON estruturada, compartilhado por tradução e resumo. */
+/**
+ * Cliente mínimo do Gemini com saída JSON estruturada, compartilhado por tradução, resumo, roteiro
+ * do áudio e bate-papo do Bip. Quando o modelo está sobrecarregado (429, 5xx ou falha de rede),
+ * tenta o modelo reserva e, por fim, o principal de novo.
+ */
 @Component
 public class GeminiClient {
   private static final Logger LOG = LoggerFactory.getLogger(GeminiClient.class);
@@ -32,20 +38,35 @@ public class GeminiClient {
   private final String apiKey;
   private final URI endpoint;
 
+  /** Modelo reserva para quando o principal está sobrecarregado; null = só o principal. */
+  private final URI fallback;
+
+  public GeminiClient(ObjectMapper json, String apiKey, String model) {
+    this(json, apiKey, model, "");
+  }
+
+  @Autowired
   public GeminiClient(
       ObjectMapper json,
       @Value("${radar.translation.gemini-key}") String apiKey,
-      @Value("${radar.translation.gemini-model}") String model) {
+      @Value("${radar.translation.gemini-model}") String model,
+      @Value("${radar.translation.gemini-fallback-model:}") String fallbackModel) {
     this.json = json;
     this.apiKey = apiKey.strip();
+    this.endpoint = endpoint(model, "GEMINI_TRANSLATION_MODEL");
+    String reserve = fallbackModel == null ? "" : fallbackModel.strip();
+    this.fallback =
+        reserve.isEmpty() || reserve.equals(model)
+            ? null
+            : endpoint(reserve, "GEMINI_FALLBACK_MODEL");
+  }
+
+  private static URI endpoint(String model, String variable) {
     if (!model.matches("gemini-[a-z0-9.-]+")) {
-      throw new IllegalArgumentException("GEMINI_TRANSLATION_MODEL inválido.");
+      throw new IllegalArgumentException(variable + " inválido.");
     }
-    this.endpoint =
-        URI.create(
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-                + model
-                + ":generateContent");
+    return URI.create(
+        "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");
   }
 
   public boolean configured() {
@@ -91,7 +112,58 @@ public class GeminiClient {
         timeout);
   }
 
+  /** Pausas antes da 2ª e da 3ª tentativa. */
+  static final long[] PAUSES_MS = {400, 1500};
+
+  /** Sobrecarga ou falha de passagem: vale tentar de novo. Tempo esgotado não (já esperou). */
+  static boolean transientFailure(String reason) {
+    return reason.equals("io") || reason.equals("http_429") || reason.startsWith("http_5");
+  }
+
   private JsonNode send(
+      String instructions,
+      List<Map<String, Object>> contentParts,
+      Map<String, Object> schema,
+      Duration timeout) {
+    var plan =
+        fallback == null ? List.of(endpoint, endpoint) : List.of(endpoint, fallback, endpoint);
+    Failure last = null;
+    for (int i = 0; i < plan.size(); i++) {
+      if (i > 0) pause(PAUSES_MS[i - 1]);
+      try {
+        return sendTo(plan.get(i), instructions, contentParts, schema, timeout);
+      } catch (Failure e) {
+        if (!transientFailure(String.valueOf(e.getMessage()))) throw e;
+        last = e;
+      }
+    }
+    throw last;
+  }
+
+  void pause(long millis) {
+    try {
+      Thread.sleep(millis);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new Failure("interrupted");
+    }
+  }
+
+  /** Uma chamada HTTP; separada para os testes simularem as respostas do Gemini. */
+  HttpResponse<String> post(URI target, String body, Duration timeout)
+      throws java.io.IOException, InterruptedException {
+    var request =
+        HttpRequest.newBuilder(target)
+            .timeout(timeout)
+            .header("Content-Type", "application/json")
+            .header("x-goog-api-key", apiKey)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+    return client.send(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private JsonNode sendTo(
+      URI target,
       String instructions,
       List<Map<String, Object>> contentParts,
       Map<String, Object> schema,
@@ -109,16 +181,9 @@ public class GeminiClient {
                       schema,
                       "thinkingConfig",
                       Map.of("thinkingLevel", "MINIMAL")));
-      var request =
-          HttpRequest.newBuilder(endpoint)
-              .timeout(timeout)
-              .header("Content-Type", "application/json")
-              .header("x-goog-api-key", apiKey)
-              .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(requestBody)))
-              .build();
-      var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      var response = post(target, json.writeValueAsString(requestBody), timeout);
       if (response.statusCode() != 200) {
-        LOG.warn("Gemini returned HTTP {}", response.statusCode());
+        LOG.warn("Gemini returned HTTP {} ({})", response.statusCode(), model(target));
         throw new Failure("http_" + response.statusCode());
       }
       var candidate = json.readTree(response.body()).path("candidates").path(0);
@@ -134,9 +199,16 @@ public class GeminiClient {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new Failure("interrupted");
+    } catch (HttpTimeoutException e) {
+      throw new Failure("timeout");
     } catch (java.io.IOException e) {
       throw new Failure("io");
     }
+  }
+
+  private static String model(URI target) {
+    String path = target.getPath();
+    return path.substring(path.lastIndexOf('/') + 1, path.indexOf(':', path.lastIndexOf('/')));
   }
 
   private static Map<String, Object> parts(String text) {

@@ -88,6 +88,8 @@ radar:
   translation:
     gemini-key: ${GEMINI_API_KEY:}
     gemini-model: ${GEMINI_TRANSLATION_MODEL:gemini-3.5-flash-lite}
+    # Usado quando o principal está sobrecarregado (503/429). Vazio desliga.
+    gemini-fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-3.1-flash-lite}
   # Áudio-notícia: o Gemini reescreve a matéria como roteiro e o modelo de voz narra.
   audio:
     tts-model: ${GEMINI_TTS_MODEL:gemini-2.5-flash-preview-tts}
