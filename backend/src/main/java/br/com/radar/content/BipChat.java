@@ -1,6 +1,7 @@
 package br.com.radar.content;
 
 import br.com.radar.common.ApiException;
+import br.com.radar.user.Plans;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,7 +26,6 @@ public class BipChat {
   public static final int MAX_TEXT = 500;
   static final int CONTEXT_ARTICLES = 15;
   static final int PER_MINUTE = 8;
-  static final int PER_DAY = 150;
 
   private static final Map<String, String> LANGUAGES =
       Map.of("pt", "Brazilian Portuguese", "en", "English", "es", "Spanish");
@@ -71,6 +72,9 @@ public class BipChat {
 
   public record Reply(String reply, List<ContentModels.Article> articles) {}
 
+  /** Uso do Bip hoje: quanto já foi, o limite do plano e quando a conta zera (meia-noite UTC). */
+  public record Usage(String plan, int used, int limit, int remaining, String resetsAt) {}
+
   private record Window(long minute, int minuteCount, long day, int dayCount) {}
 
   private final GeminiClient gemini;
@@ -89,50 +93,72 @@ public class BipChat {
   }
 
   public Reply answer(
-      String user, List<Message> messages, String language, List<ContentModels.Article> recent) {
-    return answer(user, messages, language, recent, null);
+      String user,
+      String plan,
+      List<Message> messages,
+      String language,
+      List<ContentModels.Article> recent) {
+    return answer(user, plan, messages, language, recent, null);
   }
 
   /** Como acima, com a matéria que a pessoa está lendo ([reading], opcional) em primeiro lugar. */
   public Reply answer(
       String user,
+      String plan,
       List<Message> messages,
       String language,
       List<ContentModels.Article> recent,
       ContentModels.Article reading) {
-    String target = LANGUAGES.get(language);
-    if (target == null) throw ApiException.invalid("Idioma não suportado.");
+    String target = language(language);
     var conversation = clean(messages);
+    requireConfigured();
+    charge(user, plan);
+    return withSlot(
+        () -> {
+          var articles = new ArrayList<ContentModels.Article>();
+          if (reading != null) articles.add(reading);
+          recent.stream()
+              .filter(a -> reading == null || !a.id().equals(reading.id()))
+              .limit(CONTEXT_ARTICLES - articles.size())
+              .forEach(articles::add);
+          var briefs = new ArrayList<Map<String, Object>>();
+          for (var a : articles) briefs.add(brief(a, a == reading ? 6 : 2));
+          var input = new LinkedHashMap<String, Object>();
+          input.put("language", target);
+          input.put("today", clock.instant().toString());
+          if (reading != null) input.put("readingArticleId", reading.id());
+          input.put("articles", briefs);
+          input.put("conversation", conversation);
+          JsonNode output;
+          try {
+            output = gemini.generate(RULES, input, SCHEMA);
+          } catch (GeminiClient.Failure e) {
+            throw busy();
+          }
+          String reply = output.path("reply").asText("").strip();
+          if (reply.isBlank()) throw busy();
+          return new Reply(trim(reply), cited(output.path("articleIds"), articles));
+        });
+  }
+
+  static String language(String code) {
+    String target = LANGUAGES.get(code);
+    if (target == null) throw ApiException.invalid("Idioma não suportado.");
+    return target;
+  }
+
+  void requireConfigured() {
     if (!gemini.configured()) {
       throw new ApiException(
           HttpStatus.SERVICE_UNAVAILABLE, "bip_unavailable", "O Bip não pode conversar agora.");
     }
-    limit(user);
+  }
+
+  /** Roda uma chamada ao modelo ocupando uma das vagas da fila (no máximo 6 ao mesmo tempo). */
+  <T> T withSlot(Supplier<T> call) {
     if (!queue.tryAcquire()) throw busy();
     try {
-      var articles = new ArrayList<ContentModels.Article>();
-      if (reading != null) articles.add(reading);
-      recent.stream()
-          .filter(a -> reading == null || !a.id().equals(reading.id()))
-          .limit(CONTEXT_ARTICLES - articles.size())
-          .forEach(articles::add);
-      var briefs = new ArrayList<Map<String, Object>>();
-      for (var a : articles) briefs.add(brief(a, a == reading ? 6 : 2));
-      var input = new LinkedHashMap<String, Object>();
-      input.put("language", target);
-      input.put("today", clock.instant().toString());
-      if (reading != null) input.put("readingArticleId", reading.id());
-      input.put("articles", briefs);
-      input.put("conversation", conversation);
-      JsonNode output;
-      try {
-        output = gemini.generate(RULES, input, SCHEMA);
-      } catch (GeminiClient.Failure e) {
-        throw busy();
-      }
-      String reply = output.path("reply").asText("").strip();
-      if (reply.isBlank()) throw busy();
-      return new Reply(trim(reply), cited(output.path("articleIds"), articles));
+      return call.get();
     } finally {
       queue.release();
     }
@@ -159,30 +185,68 @@ public class BipChat {
     return result;
   }
 
-  private void limit(String user) {
+  /** Quanto a pessoa já usou do Bip hoje no plano dela. */
+  public Usage usage(String user, String plan) {
+    long now = clock.millis();
+    long day = now / 86_400_000;
+    var w = windows.get(user);
+    int used = w == null || w.day() != day ? 0 : w.dayCount();
+    int limit = Plans.bipDailyLimit(plan);
+    return new Usage(
+        Plans.PRO.equals(plan) ? Plans.PRO : Plans.FREE,
+        Math.min(used, limit),
+        limit,
+        Math.max(0, limit - used),
+        java.time.Instant.ofEpochMilli((day + 1) * 86_400_000).toString());
+  }
+
+  /**
+   * Conta uma mensagem (ou um roteiro) na cota da pessoa: até {@link #PER_MINUTE} por minuto e o
+   * limite diário do plano. Pedidos recusados não contam.
+   */
+  void charge(String user, String plan) {
+    int perDay = Plans.bipDailyLimit(plan);
     long now = clock.millis();
     long minute = now / 60_000;
     long day = now / 86_400_000;
     if (windows.size() > 20_000) windows.entrySet().removeIf(e -> e.getValue().day() < day);
-    var window =
-        windows.compute(
-            user,
-            (key, w) -> {
-              if (w == null || w.day() != day) return new Window(minute, 1, day, 1);
-              int perMinute = w.minute() == minute ? w.minuteCount() + 1 : 1;
-              return new Window(minute, perMinute, day, w.dayCount() + 1);
-            });
-    if (window.minuteCount() > PER_MINUTE || window.dayCount() > PER_DAY) {
+    var refused = new String[1];
+    windows.compute(
+        user,
+        (key, w) -> {
+          if (w == null || w.day() != day) w = new Window(minute, 0, day, 0);
+          int perMinute = w.minute() == minute ? w.minuteCount() : 0;
+          if (w.dayCount() >= perDay) {
+            refused[0] = "day";
+            return w;
+          }
+          if (perMinute >= PER_MINUTE) {
+            refused[0] = "minute";
+            return w;
+          }
+          return new Window(minute, perMinute + 1, day, w.dayCount() + 1);
+        });
+    if ("day".equals(refused[0])) {
+      throw new ApiException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          Plans.PRO.equals(plan) ? "rate_limited" : "plan_limit",
+          Plans.PRO.equals(plan)
+              ? "O Bip já conversou bastante hoje. Volte amanhã!"
+              : "Você usou as "
+                  + perDay
+                  + " conversas grátis com o Bip hoje. Volte amanhã ou assine o Pro para ter "
+                  + Plans.BIP_DAILY_PRO
+                  + " por dia.");
+    }
+    if ("minute".equals(refused[0])) {
       throw new ApiException(
           HttpStatus.TOO_MANY_REQUESTS,
           "rate_limited",
-          window.dayCount() > PER_DAY
-              ? "O Bip já conversou bastante hoje. Volte amanhã!"
-              : "Calma! Espere um minutinho antes de mandar outra mensagem.");
+          "Calma! Espere um minutinho antes de mandar outra mensagem.");
     }
   }
 
-  private static Map<String, Object> brief(ContentModels.Article a, int lines) {
+  static Map<String, Object> brief(ContentModels.Article a, int lines) {
     return Map.of(
         "id", a.id(),
         "title", a.title(),
@@ -209,7 +273,7 @@ public class BipChat {
     return ArticleTranslation.shortSynopsis(plain, 600);
   }
 
-  private static ApiException busy() {
+  static ApiException busy() {
     return new ApiException(
         HttpStatus.BAD_GATEWAY, "bip_failed", "O Bip se enrolou aqui. Tenta de novo?");
   }

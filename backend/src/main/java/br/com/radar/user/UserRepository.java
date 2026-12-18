@@ -37,43 +37,92 @@ public class UserRepository {
     return identities.userRef(user).collection(name);
   }
 
+  /** Plano em vigor da pessoa ({@link Plans#FREE} ou {@link Plans#PRO}). */
+  public String plan(String user) {
+    return Plans.of(identities.user(user).getData(), Instant.now());
+  }
+
   public Map<String, Object> profile(String user) {
     var u = identities.user(user);
-    return map(
-        "id",
-        u.getId(),
-        "name",
-        u.getString("name"),
-        "bio",
-        u.getString("bio"),
-        "avatarBase64",
-        u.getString("avatarBase64"),
-        "createdAt",
-        u.getString("createdAt"),
-        "email",
-        u.getString("email"),
-        "anonymous",
-        u.getString("email") == null,
-        "headline",
-        u.getString("headline"),
-        "pronouns",
-        u.getString("pronouns"),
-        "location",
-        u.getString("location"),
-        "website",
-        u.getString("website"),
-        "accentColor",
-        u.getString("accentColor"),
-        "role",
-        u.getString("role"),
-        "admin",
-        "ADMIN".equals(u.getString("role")),
-        "verified",
-        Boolean.TRUE.equals(u.getBoolean("verified")),
-        "founder",
-        Boolean.TRUE.equals(u.getBoolean("founder")),
-        "founderNumber",
-        u.getLong("founderNumber"));
+    var data = u.getData();
+    var now = Instant.now();
+    String plan = Plans.of(data, now);
+    boolean pro = Plans.PRO.equals(plan);
+    String accent = u.getString("accentColor");
+    var result =
+        map(
+            "id",
+            u.getId(),
+            "name",
+            u.getString("name"),
+            "bio",
+            u.getString("bio"),
+            "avatarBase64",
+            u.getString("avatarBase64"),
+            "createdAt",
+            u.getString("createdAt"),
+            "email",
+            u.getString("email"),
+            "anonymous",
+            u.getString("email") == null,
+            // Campos Pro ficam guardados se o plano acabar, mas só aparecem enquanto ele vale.
+            "headline",
+            pro ? u.getString("headline") : null,
+            "pronouns",
+            u.getString("pronouns"),
+            "location",
+            pro ? u.getString("location") : null,
+            "website",
+            pro ? u.getString("website") : null,
+            "accentColor",
+            accent == null || pro || Plans.FREE_ACCENTS.contains(accent) ? accent : null,
+            "role",
+            u.getString("role"),
+            "admin",
+            "ADMIN".equals(u.getString("role")),
+            "verified",
+            Plans.verified(data, now),
+            "founder",
+            Boolean.TRUE.equals(u.getBoolean("founder")),
+            "founderNumber",
+            u.getLong("founderNumber"));
+    result.put("plan", planInfo(data, plan));
+    return result;
+  }
+
+  /** Resumo do plano para o app mostrar o que está liberado. */
+  static Map<String, Object> planInfo(Map<String, Object> data, String plan) {
+    boolean pro = Plans.PRO.equals(plan);
+    var info = new LinkedHashMap<String, Object>();
+    info.put("id", plan);
+    info.put("expiresAt", pro && data != null ? data.get("planExpiresAt") : null);
+    info.put("bipDailyLimit", Plans.bipDailyLimit(plan));
+    info.put("verifiedBadge", pro);
+    info.put("videoScripts", pro);
+    info.put("profileFields", pro ? List.of("headline", "location", "website") : List.of());
+    info.put(
+        "accentColors",
+        pro
+            ? List.of(UserModels.ACCENTS.split("\\|"))
+            : List.of(UserModels.ACCENTS.split("\\|")).stream()
+                .filter(Plans.FREE_ACCENTS::contains)
+                .toList());
+    return info;
+  }
+
+  /** Dá ou tira o Pro (admin). {@code expiresAt} nulo = sem data de fim. */
+  public Map<String, Object> setPlan(String user, String plan, Instant expiresAt) {
+    require(store.get(identities.userRef(user)));
+    var changes =
+        Plans.PRO.equals(plan)
+            ? map(
+                "plan",
+                Plans.PRO,
+                "planExpiresAt",
+                expiresAt == null ? FieldValue.delete() : expiresAt.toString())
+            : map("plan", FieldValue.delete(), "planExpiresAt", FieldValue.delete());
+    await(identities.userRef(user).update(changes));
+    return profile(user);
   }
 
   public Map<String, Object> updateProfile(String user, ProfileUpdate profile) {
@@ -82,6 +131,9 @@ public class UserRepository {
     if (name.isEmpty() || name.codePoints().anyMatch(Character::isISOControl)) {
       throw ApiException.invalid("Informe um nome válido.");
     }
+
+    boolean pro = Plans.PRO.equals(plan(user));
+    if (!pro) requireFree(profile);
 
     var changes = map("name", name, "bio", profile.bio().strip());
     optionalText(changes, "headline", profile.headline());
@@ -103,6 +155,29 @@ public class UserRepository {
     }
     await(identities.userRef(user).update(changes));
     return profile(user);
+  }
+
+  /**
+   * No plano grátis, recusa campos e cores do Pro. Limpar um campo Pro ("") é permitido, para quem
+   * saiu do Pro poder apagar o que tinha.
+   */
+  static void requireFree(ProfileUpdate profile) {
+    boolean proField =
+        filled(profile.headline()) || filled(profile.location()) || filled(profile.website());
+    boolean proAccent =
+        profile.accentColor() != null && !Plans.FREE_ACCENTS.contains(profile.accentColor());
+    if (proField || proAccent) {
+      throw new ApiException(
+          org.springframework.http.HttpStatus.FORBIDDEN,
+          "pro_required",
+          proAccent
+              ? "Essa cor de destaque faz parte do NewsHertz Pro."
+              : "Título, localização e site no perfil fazem parte do NewsHertz Pro.");
+    }
+  }
+
+  private static boolean filled(String value) {
+    return value != null && !value.isBlank();
   }
 
   private static void optionalText(Map<String, Object> changes, String field, String value) {
