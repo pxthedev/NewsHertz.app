@@ -77,10 +77,16 @@ public class ProBilling {
           "billing_unavailable",
           "O pagamento do Pro ainda não está disponível.");
     }
+    // Pelo app a página traz a conta (?conta=); aberta direto no site, a conta vem do email.
     String user = request.conta() == null ? "" : request.conta().strip();
-    if (!user.matches("[A-Za-z0-9_-]{6,64}")) throw notFound();
+    boolean byEmail = user.isEmpty();
+    if (byEmail) {
+      String typed = clean(request.email(), 120);
+      user = typed.isEmpty() ? null : accounts.idByEmail(typed);
+      if (user == null) throw emailNotFound();
+    } else if (!user.matches("[A-Za-z0-9_-]{6,64}")) throw notFound();
     var data = accounts.find(user);
-    if (data == null) throw notFound();
+    if (data == null) throw byEmail ? emailNotFound() : notFound();
     if (data.get("email") == null) {
       throw new ApiException(
           HttpStatus.FORBIDDEN,
@@ -287,6 +293,14 @@ public class ProBilling {
 
   private static String text(Object value) {
     return value == null || value.toString().isBlank() ? null : value.toString();
+  }
+
+  private static ApiException emailNotFound() {
+    return new ApiException(
+        HttpStatus.NOT_FOUND,
+        "account_not_found",
+        "Não encontramos uma conta com esse email. Crie sua conta no app primeiro, ou use o "
+            + "email com que você entra no NewsHertz.");
   }
 
   private static ApiException notFound() {

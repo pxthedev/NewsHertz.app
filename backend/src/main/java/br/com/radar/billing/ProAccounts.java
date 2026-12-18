@@ -2,6 +2,7 @@ package br.com.radar.billing;
 
 import static br.com.radar.common.PostgresStore.await;
 
+import br.com.radar.auth.AuthService;
 import br.com.radar.auth.IdentityRepository;
 import br.com.radar.common.PostgresStore;
 import java.util.Map;
@@ -23,6 +24,13 @@ public class ProAccounts {
     var snapshot = store.get(identities.userRef(user));
     if (!snapshot.exists() || Boolean.TRUE.equals(snapshot.getBoolean("deleted"))) return null;
     return snapshot.getData();
+  }
+
+  /** Id da conta com esse email (normalizado como no login), ou null. */
+  public String idByEmail(String email) {
+    var snapshot = identities.byEmail(AuthService.normalize(email));
+    if (snapshot == null || !snapshot.exists()) return null;
+    return snapshot.getId();
   }
 
   /** Atualiza campos; {@code PostgresStore.FieldValue.delete()} apaga o campo. */
