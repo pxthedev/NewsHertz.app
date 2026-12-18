@@ -81,7 +81,10 @@ const _translations = <String, (String, String)>{
   'Continuar': ('Continue', 'Continuar'),
   'Começar': ('Get started', 'Comenzar'),
   'Entrar': ('Sign in', 'Iniciar sesión'),
-  'Entrar no NewsHertz': ('Sign in to NewsHertz', 'Iniciar sesión en NewsHertz'),
+  'Entrar no NewsHertz': (
+    'Sign in to NewsHertz',
+    'Iniciar sesión en NewsHertz'
+  ),
   'Criar conta': ('Create account', 'Crear cuenta'),
   'Continuar com Google': ('Continue with Google', 'Continuar con Google'),
   'Continuar com Apple': ('Continue with Apple', 'Continuar con Apple'),
@@ -392,10 +395,22 @@ const _translations = <String, (String, String)>{
   'Fechar áudio': ('Close audio', 'Cerrar audio'),
   'Áudio-notícia': ('Audio story', 'Noticia en audio'),
   'Preparando o áudio…': ('Preparing the audio…', 'Preparando el audio…'),
-  'A IA está narrando a matéria inteira. Pode levar alguns minutos.': ('AI is narrating the whole story. It may take a few minutes.', 'La IA está narrando la noticia completa. Puede tardar unos minutos.'),
-  'Não encontramos o texto completo desta matéria para narrar.': ('We could not find the full text of this story to narrate.', 'No encontramos el texto completo de esta noticia para narrar.'),
-  'Áudio indisponível para esta matéria.': ('Audio is not available for this story.', 'Audio no disponible para esta noticia.'),
-  'Não deu para gerar o áudio.': ('Could not create the audio.', 'No se pudo crear el audio.'),
+  'A IA está narrando a matéria inteira. Pode levar alguns minutos.': (
+    'AI is narrating the whole story. It may take a few minutes.',
+    'La IA está narrando la noticia completa. Puede tardar unos minutos.'
+  ),
+  'Não encontramos o texto completo desta matéria para narrar.': (
+    'We could not find the full text of this story to narrate.',
+    'No encontramos el texto completo de esta noticia para narrar.'
+  ),
+  'Áudio indisponível para esta matéria.': (
+    'Audio is not available for this story.',
+    'Audio no disponible para esta noticia.'
+  ),
+  'Não deu para gerar o áudio.': (
+    'Could not create the audio.',
+    'No se pudo crear el audio.'
+  ),
   'Voltar 10 segundos': ('Back 10 seconds', 'Retroceder 10 segundos'),
   'Avançar 10 segundos': ('Forward 10 seconds', 'Avanzar 10 segundos'),
   'Compartilhar nos Stories': ('Share to Stories', 'Compartir en Stories'),
@@ -414,7 +429,10 @@ const _translations = <String, (String, String)>{
   'Compartilhar imagem': ('Share image', 'Compartir imagen'),
   'Gerando imagem…': ('Creating image…', 'Creando imagen…'),
   'Painel enviado pros Stories': ('Sent to Stories', 'Enviado a Stories'),
-  'Imagem pronta pros Stories': ('Image ready for Stories', 'Imagen lista para Stories'),
+  'Imagem pronta pros Stories': (
+    'Image ready for Stories',
+    'Imagen lista para Stories'
+  ),
   'Link copiado': ('Link copied', 'Enlace copiado'),
   'Agora não': ('Not now', 'Ahora no'),
   'Curtindo o NewsHertz?': ('Enjoying NewsHertz?', '¿Te gusta NewsHertz?'),
@@ -558,6 +576,12 @@ const _translations = <String, (String, String)>{
     'Startups, gobierno y empresas brasileñas.'
   ),
   'Editar perfil': ('Edit profile', 'Editar perfil'),
+  'Assinar o Pro': ('Get Pro', 'Suscribirse a Pro'),
+  'Mais conversas com o Bip, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.':
+      (
+    'More chats with Bip, a verified badge, a full profile and video scripts about the news.',
+    'Más charlas con Bip, insignia de verificado, perfil completo y guiones de video sobre las noticias.',
+  ),
   'Adicionar foto': ('Add photo', 'Añadir foto'),
   'Trocar foto': ('Change photo', 'Cambiar foto'),
   'Remover foto': ('Remove photo', 'Eliminar foto'),
@@ -608,13 +632,19 @@ const _translations = <String, (String, String)>{
   ),
   // Editar perfil
   'Título': ('Headline', 'Titular'),
-  'Ex.: Dev mobile, Jornalista': ('E.g. Mobile dev, Journalist', 'Ej.: Dev móvil, Periodista'),
+  'Ex.: Dev mobile, Jornalista': (
+    'E.g. Mobile dev, Journalist',
+    'Ej.: Dev móvil, Periodista'
+  ),
   'Pronomes': ('Pronouns', 'Pronombres'),
   'ele/dele': ('he/him', 'él'),
   'Localização': ('Location', 'Ubicación'),
   'Cidade, estado': ('City, state', 'Ciudad, región'),
   'Site ou link': ('Website or link', 'Sitio o enlace'),
-  'Informe um site válido.': ('Enter a valid website.', 'Introduce un sitio válido.'),
+  'Informe um site válido.': (
+    'Enter a valid website.',
+    'Introduce un sitio válido.'
+  ),
   'Cor de destaque': ('Accent color', 'Color de acento'),
   'COR DE DESTAQUE': ('ACCENT COLOR', 'COLOR DE ACENTO'),
   'PERFIL': ('PROFILE', 'PERFIL'),
@@ -627,11 +657,23 @@ const _translations = <String, (String, String)>{
   'Ciano': ('Cyan', 'Cian'),
   'Rosa': ('Pink', 'Rosa'),
   'Seu nome': ('Your name', 'Tu nombre'),
-  'Como você quer aparecer': ('How you want to appear', 'Cómo quieres aparecer'),
-  'Conte em poucas palavras o que você faz ou acompanha.': ('In a few words, what you do or follow.', 'En pocas palabras, qué haces o sigues.'),
-  'JPG ou PNG de até 256 KB.': ('JPG or PNG up to 256 KB.', 'JPG o PNG de hasta 256 KB.'),
+  'Como você quer aparecer': (
+    'How you want to appear',
+    'Cómo quieres aparecer'
+  ),
+  'Conte em poucas palavras o que você faz ou acompanha.': (
+    'In a few words, what you do or follow.',
+    'En pocas palabras, qué haces o sigues.'
+  ),
+  'JPG ou PNG de até 256 KB.': (
+    'JPG or PNG up to 256 KB.',
+    'JPG o PNG de hasta 256 KB.'
+  ),
   'Foto do perfil': ('Profile photo', 'Foto de perfil'),
-  'A mudança vale quando você salvar.': ('The change applies when you save.', 'El cambio se aplica al guardar.'),
+  'A mudança vale quando você salvar.': (
+    'The change applies when you save.',
+    'El cambio se aplica al guardar.'
+  ),
   'Escolher outra foto': ('Choose another photo', 'Elegir otra foto'),
   'Salvando…': ('Saving…', 'Guardando…'),
   // App Store: conta, privacidade, IA e moderação
@@ -671,7 +713,8 @@ const _translations = <String, (String, String)>{
     'You haven’t blocked anyone.',
     'No has bloqueado a nadie.',
   ),
-  'Bate-papo com o Bip, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.': (
+  'Bate-papo com o Bip, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.':
+      (
     'Chatting with Bip, audio narration and translation use Google Gemini. Only the public article text and what you write to Bip are sent, never your data.',
     'El chat con Bip, la narración en audio y la traducción usan Google Gemini. Solo se envía el texto público de las noticias y lo que le escribes a Bip, nunca tus datos.',
   ),
@@ -687,7 +730,8 @@ const _translations = <String, (String, String)>{
     'Delete your account?',
     '¿Eliminar tu cuenta?',
   ),
-  'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas e comentários. Não dá para desfazer.': (
+  'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas e comentários. Não dá para desfazer.':
+      (
     'This permanently deletes your profile, topics, saved articles, reading history, alerts and comments. It can’t be undone.',
     'Esto borra para siempre tu perfil, temas, noticias guardadas, historial de lectura, alertas y comentarios. No se puede deshacer.',
   ),
@@ -699,11 +743,13 @@ const _translations = <String, (String, String)>{
     'Use AI features?',
     '¿Usar funciones de IA?',
   ),
-  'O bate-papo com o Bip, a narração em áudio e a tradução das matérias são feitos pelo Google Gemini, um serviço de inteligência artificial.': (
+  'O bate-papo com o Bip, a narração em áudio e a tradução das matérias são feitos pelo Google Gemini, um serviço de inteligência artificial.':
+      (
     'Chatting with Bip, audio narration and article translation are done by Google Gemini, an artificial intelligence service.',
     'El chat con Bip, la narración en audio y la traducción de las noticias los hace Google Gemini, un servicio de inteligencia artificial.',
   ),
-  'Enviamos só o texto público das matérias e o que você escreve para o Bip. Seu nome, email e histórico nunca são enviados.': (
+  'Enviamos só o texto público das matérias e o que você escreve para o Bip. Seu nome, email e histórico nunca são enviados.':
+      (
     'We only send the public article text and what you write to Bip. Your name, email and history are never sent.',
     'Solo enviamos el texto público de las noticias y lo que le escribes a Bip. Tu nombre, email e historial nunca se envían.',
   ),
@@ -735,7 +781,8 @@ const _translations = <String, (String, String)>{
     'Block {name}',
     'Bloquear a {name}',
   ),
-  'Ao bloquear, você deixa de ver os comentários dessa pessoa. Dá para desbloquear em Perfil > Usuários bloqueados.': (
+  'Ao bloquear, você deixa de ver os comentários dessa pessoa. Dá para desbloquear em Perfil > Usuários bloqueados.':
+      (
     'When you block someone, you stop seeing their comments. You can unblock in Profile > Blocked users.',
     'Al bloquear, dejas de ver los comentarios de esa persona. Puedes desbloquear en Perfil > Usuarios bloqueados.',
   ),
@@ -763,7 +810,8 @@ const _translations = <String, (String, String)>{
     'You won’t see comments from {name} anymore.',
     'Ya no verás comentarios de {name}.',
   ),
-  'Obrigado. O comentário foi ocultado e será analisado pela nossa equipe em até 24 horas.': (
+  'Obrigado. O comentário foi ocultado e será analisado pela nossa equipe em até 24 horas.':
+      (
     'Thanks. The comment was hidden and will be reviewed by our team within 24 hours.',
     'Gracias. El comentario se ocultó y nuestro equipo lo revisará en menos de 24 horas.',
   ),
@@ -771,7 +819,8 @@ const _translations = <String, (String, String)>{
     'Good to see you again. Your news picks up where you left off.',
     'Qué bueno verte de nuevo. Tus noticias siguen donde las dejaste.',
   ),
-  'Informe o email da sua conta. Enviamos um link para você criar uma nova senha.': (
+  'Informe o email da sua conta. Enviamos um link para você criar uma nova senha.':
+      (
     'Enter your account email. We\'ll send you a link to create a new password.',
     'Ingresa el correo de tu cuenta. Te enviamos un enlace para crear una nueva contraseña.',
   ),
@@ -851,11 +900,13 @@ const _translations = <String, (String, String)>{
     'How do I use the app?',
     '¿Cómo uso la app?',
   ),
-  'Não consegui buscar as notícias agora. Confere a internet e me pergunta de novo?': (
+  'Não consegui buscar as notícias agora. Confere a internet e me pergunta de novo?':
+      (
     'I couldn\'t fetch the news right now. Check your connection and ask me again?',
     'No pude buscar las noticias ahora. ¿Revisas la conexión y me preguntas de nuevo?',
   ),
-  'Ainda não chegou nada novo nos seus tópicos. Daqui a pouco eu olho de novo.': (
+  'Ainda não chegou nada novo nos seus tópicos. Daqui a pouco eu olho de novo.':
+      (
     'Nothing new in your topics yet. I\'ll check again soon.',
     'Todavía no llegó nada nuevo en tus temas. En un rato vuelvo a mirar.',
   ),
@@ -875,7 +926,8 @@ const _translations = <String, (String, String)>{
     'Heads up! There are {n} urgent stories:',
     '¡Atención! Hay {n} noticias urgentes:',
   ),
-  'Você não tem nada guardado pra ler depois. Toque no marcador de uma matéria e eu seguro ela pra você.': (
+  'Você não tem nada guardado pra ler depois. Toque no marcador de uma matéria e eu seguro ela pra você.':
+      (
     'You have nothing saved for later. Tap the bookmark on a story and I\'ll keep it for you.',
     'No tienes nada guardado para después. Toca el marcador de una noticia y te la guardo.',
   ),
@@ -887,7 +939,8 @@ const _translations = <String, (String, String)>{
     '{n} stories are waiting for you, about {min} min of reading:',
     'Te esperan {n} noticias, unos {min} min de lectura:',
   ),
-  'Procurei, mas não achei nada diferente agora. Tenta de novo daqui a pouco?': (
+  'Procurei, mas não achei nada diferente agora. Tenta de novo daqui a pouco?':
+      (
     'I looked, but found nothing different right now. Try again in a bit?',
     'Busqué, pero no encontré nada distinto ahora. ¿Pruebas en un rato?',
   ),
@@ -903,7 +956,8 @@ const _translations = <String, (String, String)>{
     'A few quick tips:',
     'Unos consejos rápidos:',
   ),
-  'Toque no marcador de uma matéria pra salvar. Ela fica disponível até sem internet.': (
+  'Toque no marcador de uma matéria pra salvar. Ela fica disponível até sem internet.':
+      (
     'Tap a story\'s bookmark to save it. It stays available even offline.',
     'Toca el marcador de una noticia para guardarla. Queda disponible incluso sin internet.',
   ),
@@ -915,11 +969,13 @@ const _translations = <String, (String, String)>{
     'Inside a story, tap listen and I\'ll read it to you.',
     'Dentro de la noticia, toca escuchar y te la leo.',
   ),
-  'Em Perfil, escolha os tópicos que você segue e quais alertas quer receber.': (
+  'Em Perfil, escolha os tópicos que você segue e quais alertas quer receber.':
+      (
     'In Profile, pick the topics you follow and which alerts you want.',
     'En Perfil, elige los temas que sigues y qué alertas quieres recibir.',
   ),
-  'O selo "Primeiro no Brasil" mostra quando a gente deu a notícia antes de todo mundo.': (
+  'O selo "Primeiro no Brasil" mostra quando a gente deu a notícia antes de todo mundo.':
+      (
     'The "First in Brazil" badge shows when we broke the story before everyone else.',
     'El sello "Primero en Brasil" muestra cuando dimos la noticia antes que nadie.',
   ),
@@ -1001,7 +1057,8 @@ const _translations = <String, (String, String)>{
     'Update',
     'Actualizar',
   ),
-  'Libere "Instalar apps desconhecidos" para o NewsHertz e toque em Atualizar de novo.': (
+  'Libere "Instalar apps desconhecidos" para o NewsHertz e toque em Atualizar de novo.':
+      (
     'Allow "Install unknown apps" for NewsHertz and tap Update again.',
     'Permite "Instalar apps desconocidas" para NewsHertz y toca Actualizar de nuevo.',
   ),
