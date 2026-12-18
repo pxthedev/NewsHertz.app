@@ -1,0 +1,32 @@
+package br.com.radar.billing;
+
+import static br.com.radar.common.PostgresStore.await;
+
+import br.com.radar.auth.IdentityRepository;
+import br.com.radar.common.PostgresStore;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+
+/** Acesso aos dados da conta que a cobrança do Pro lê e grava (documento da pessoa). */
+@Component
+public class ProAccounts {
+  private final PostgresStore store;
+  private final IdentityRepository identities;
+
+  public ProAccounts(PostgresStore store, IdentityRepository identities) {
+    this.store = store;
+    this.identities = identities;
+  }
+
+  /** Dados da conta, ou null se ela não existe ou foi excluída. */
+  public Map<String, Object> find(String user) {
+    var snapshot = store.get(identities.userRef(user));
+    if (!snapshot.exists() || Boolean.TRUE.equals(snapshot.getBoolean("deleted"))) return null;
+    return snapshot.getData();
+  }
+
+  /** Atualiza campos; {@code PostgresStore.FieldValue.delete()} apaga o campo. */
+  public void update(String user, Map<String, Object> changes) {
+    await(identities.userRef(user).update(changes));
+  }
+}

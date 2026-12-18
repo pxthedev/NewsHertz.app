@@ -96,6 +96,8 @@ public class UserRepository {
     var info = new LinkedHashMap<String, Object>();
     info.put("id", plan);
     info.put("expiresAt", pro && data != null ? data.get("planExpiresAt") : null);
+    // Assinatura ativa na Asaas: o Pro renova sozinho todo mês (DELETE /v1/me/pro cancela).
+    info.put("renews", data != null && data.get("asaasSubscriptionId") != null);
     info.put("bipDailyLimit", Plans.bipDailyLimit(plan));
     info.put("verifiedBadge", pro);
     info.put("videoScripts", pro);

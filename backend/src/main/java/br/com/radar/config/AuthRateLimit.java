@@ -41,6 +41,7 @@ public class AuthRateLimit extends OncePerRequestFilter {
     return !r.getMethod().equals("POST")
         || !(uri.startsWith("/v1/auth/")
             || uri.equals("/v1/waitlist")
+            || uri.equals("/v1/pro/checkout")
             || MODERATION.matcher(uri).matches());
   }
 

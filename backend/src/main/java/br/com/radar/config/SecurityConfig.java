@@ -144,7 +144,10 @@ public class SecurityConfig {
                         "/v1/auth/forgot-password",
                         "/v1/auth/reset-password",
                         "/v1/auth/supabase",
-                        "/v1/waitlist")
+                        "/v1/waitlist",
+                        // Assinatura do Pro: a página do site e o webhook da Asaas não têm login.
+                        "/v1/pro/checkout",
+                        "/v1/asaas/webhook")
                     .permitAll()
                     .requestMatchers("/v1/admin/**", "/actuator/**")
                     .hasRole("ADMIN")
@@ -185,7 +188,8 @@ public class SecurityConfig {
   @Bean
   CorsConfigurationSource cors(
       @Value("${radar.security.cors-origins}") String origins,
-      @Value("${radar.admin.site-origins:*}") String adminOrigins) {
+      @Value("${radar.admin.site-origins:*}") String adminOrigins,
+      @Value("${radar.asaas.checkout-origins:}") String checkoutOrigins) {
     var c = new CorsConfiguration();
     // O PWA em /app/ chama a API pelo endereço público; atrás do proxy da Discloud o Spring
     // não percebe que é a mesma origem, então ela entra sempre na lista.
@@ -219,6 +223,17 @@ public class SecurityConfig {
             "/v1/auth/refresh",
             "/v1/auth/logout",
             "/v1/me")) source.registerCorsConfiguration(path, admin);
+    // A página /pro/ do site (outro domínio) chama o checkout do Pro.
+    var checkout = new CorsConfiguration(c);
+    checkout.setAllowedOrigins(null);
+    checkout.setAllowedOriginPatterns(
+        Arrays.stream(checkoutOrigins.split(","))
+            .map(String::trim)
+            .filter(o -> !o.isEmpty())
+            .toList());
+    checkout.setAllowedMethods(List.of("POST", "OPTIONS"));
+    checkout.setAllowCredentials(false);
+    source.registerCorsConfiguration("/v1/pro/checkout", checkout);
     source.registerCorsConfiguration("/**", c);
     return source;
   }
