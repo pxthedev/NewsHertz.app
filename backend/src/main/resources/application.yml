@@ -106,6 +106,16 @@ radar:
   push:
     webhook-url: ${PUSH_WEBHOOK_URL:}
     webhook-secret: ${PUSH_WEBHOOK_SECRET:}
+  # Assinatura do NewsHertz Pro pela Asaas. Sem a chave, o checkout responde "indisponível".
+  asaas:
+    api-key: ${ASAAS_API_KEY:}
+    # Produção: https://api.asaas.com/v3 · Sandbox: https://api-sandbox.asaas.com/v3
+    api-url: ${ASAAS_API_URL:https://api.asaas.com/v3}
+    # Token que a Asaas manda no cabeçalho asaas-access-token (configurado no painel do webhook).
+    webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
+    pro-price: ${PRO_PRICE:12.90}
+    # Sites que podem chamar POST /v1/pro/checkout (a página /pro/).
+    checkout-origins: ${PRO_CHECKOUT_ORIGINS:https://newshertz.vercel.app,http://localhost:[*],http://127.0.0.1:[*]}
   mail:
     from: ${MAIL_FROM:radar@localhost}
     # Com a chave do Resend, os emails saem pela API do Resend em vez do SMTP.
