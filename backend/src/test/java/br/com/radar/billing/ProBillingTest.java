@@ -89,6 +89,16 @@ class ProBillingTest {
     }
 
     @Override
+    public String idByEmail(String email) {
+      String wanted = email.trim().toLowerCase();
+      return users.entrySet().stream()
+          .filter(e -> wanted.equals(e.getValue().get("email")))
+          .map(Map.Entry::getKey)
+          .findFirst()
+          .orElse(null);
+    }
+
+    @Override
     public void update(String user, Map<String, Object> changes) {
       var data = users.get(user);
       changes.forEach(
@@ -153,6 +163,28 @@ class ProBillingTest {
 
     assertThat(billing.checkout(checkout("conta-123"))).containsEntry("url", asaas.pending);
     assertThat(asaas.calls).containsExactly("pending sub_1");
+  }
+
+  @Test
+  void withoutAccountInTheLinkFindsTheAccountByEmail() {
+    var result =
+        billing.checkout(new ProBilling.Checkout(null, "Ana Teste", " ANA@teste.com ", CPF, "PIX"));
+
+    assertThat(result).containsEntry("url", asaas.pending);
+    assertThat(asaas.calls.get(0))
+        .isEqualTo("customer Ana Teste ana@teste.com 52998224725 conta-123");
+    assertThat(accounts.users.get("conta-123")).containsEntry("asaasSubscriptionId", "sub_1");
+
+    assertThatThrownBy(
+            () ->
+                billing.checkout(
+                    new ProBilling.Checkout("", "Bia Teste", "bia@teste.com", CPF, "PIX")))
+        .isInstanceOfSatisfying(
+            ApiException.class,
+            e -> {
+              assertThat(e.code).isEqualTo("account_not_found");
+              assertThat(e.getMessage()).contains("email");
+            });
   }
 
   @Test
