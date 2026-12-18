@@ -73,6 +73,10 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ],
+        if (state.isAccount && !state.isPro) ...[
+          const SizedBox(height: 12),
+          _ProCard(userId: state.userId),
+        ],
         const SizedBox(height: 18),
         _WeekCard(state: state),
         const SizedBox(height: 24),
@@ -409,6 +413,48 @@ class _ProfileHeader extends StatelessWidget {
 }
 
 /// Card da semana (índigo): furos, sequência e barras S T Q Q S S D.
+/// Convite para o NewsHertz Pro, só para contas no plano grátis. Abre a página de assinatura
+/// do site com o id da conta.
+class _ProCard extends StatelessWidget {
+  const _ProCard({required this.userId});
+  final String? userId;
+
+  @override
+  Widget build(BuildContext context) {
+    return RCard(
+      radius: RRadius.cardLg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium_outlined,
+                  color: RColors.radar, size: 22),
+              const SizedBox(width: 8),
+              Text('NewsHertz Pro', style: RText.headline),
+              const SizedBox(width: 6),
+              const VerifiedBadge(size: 16),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            context.tr(
+                'Mais conversas com o Bip, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.'),
+            style: RText.footnote.withColor(RColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          RButton(
+            'Assinar o Pro',
+            icon: Icons.workspace_premium_outlined,
+            onPressed: () =>
+                PlatformServices.instance.openUrl(ProLinks.checkout(userId)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _WeekCard extends StatelessWidget {
   const _WeekCard({required this.state});
   final AppState state;

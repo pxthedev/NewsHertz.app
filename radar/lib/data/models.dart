@@ -845,6 +845,7 @@ class UserProfile {
     this.admin = false,
     this.verified = false,
     this.founderNumber,
+    this.pro = false,
   });
   final String id;
   final String name;
@@ -865,6 +866,9 @@ class UserProfile {
   /// Número do selo de fundador (lista de espera da Comunidade), se houver.
   final int? founderNumber;
 
+  /// Assinante do NewsHertz Pro (`plan.id == "pro"`; admins também).
+  final bool pro;
+
   factory UserProfile.fromJson(Json j) {
     final raw = j.strOrNull('avatarBase64');
     return UserProfile(
@@ -882,6 +886,7 @@ class UserProfile {
       admin: j.boolean('admin'),
       verified: j.boolean('verified'),
       founderNumber: j.boolean('founder') ? j.intOrNull('founderNumber') : null,
+      pro: j['plan'] is Map && j.obj('plan').strOrNull('id') == 'pro',
     );
   }
 }

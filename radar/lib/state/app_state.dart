@@ -66,6 +66,10 @@ class AppState extends ChangeNotifier {
   bool isAdmin = false;
   bool isVerified = false;
   int? founderNumber;
+
+  /// Id da conta (vai na página de assinatura para o pagamento cair nela).
+  String? userId;
+  bool isPro = false;
   int _profileRevision = 0;
   String? userEmail;
   bool get isAccount =>
@@ -178,6 +182,8 @@ class AppState extends ChangeNotifier {
     isAdmin = profile.admin;
     isVerified = profile.verified;
     founderNumber = profile.founderNumber;
+    userId = profile.id;
+    isPro = profile.pro;
   }
 
   Future<void> updateProfile(
@@ -300,6 +306,8 @@ class AppState extends ChangeNotifier {
     isAdmin = false;
     isVerified = false;
     founderNumber = null;
+    userId = null;
+    isPro = false;
     memberSince = null;
     week = const WeeklyStats(
         scoops: 0,
@@ -409,6 +417,8 @@ class AppState extends ChangeNotifier {
         'isAdmin': isAdmin,
         'isVerified': isVerified,
         'founderNumber': founderNumber,
+        'userId': userId,
+        'isPro': isPro,
         'memberSince': memberSince?.toUtc().toIso8601String(),
         'week': week.toJson(),
         'prefs': prefs.toJson(),
@@ -439,6 +449,8 @@ class AppState extends ChangeNotifier {
     isAdmin = j.boolean('isAdmin');
     isVerified = j.boolean('isVerified');
     founderNumber = j.intOrNull('founderNumber');
+    userId = j.strOrNull('userId');
+    isPro = j.boolean('isPro');
     memberSince = j['memberSince'] == null ? null : j.date('memberSince');
     streakReminder = j.boolean('streakReminder', fallback: true);
     if (j['week'] is Map) week = WeeklyStats.fromJson(j.obj('week'));
