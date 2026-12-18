@@ -21,6 +21,7 @@ public class ContentController {
   private final ArticleTranslation translations;
   private final IdentityRepository identities;
   private final BipChat bip;
+  private final BipScript scripts;
 
   public ContentController(
       ContentRepository repo,
@@ -28,13 +29,15 @@ public class ContentController {
       UserRepository users,
       ArticleTranslation translations,
       IdentityRepository identities,
-      BipChat bip) {
+      BipChat bip,
+      BipScript scripts) {
     this.repo = repo;
     this.service = service;
     this.users = users;
     this.translations = translations;
     this.identities = identities;
     this.bip = bip;
+    this.scripts = scripts;
   }
 
   public record BipChatRequest(
@@ -55,10 +58,42 @@ public class ContentController {
         repo.feed(jwt.getSubject(), "for-you", false, null, null, null, 15, followed).items();
     return bip.answer(
         jwt.getSubject(),
+        users.plan(jwt.getSubject()),
         body.messages(),
         body.language() == null ? "pt" : body.language(),
         recent,
         reading(body.articleId()));
+  }
+
+  /** Quanto a pessoa já usou do Bip hoje e o limite do plano dela. */
+  @GetMapping("/bip/usage")
+  BipChat.Usage bipUsage(@AuthenticationPrincipal Jwt jwt) {
+    requireAccount(jwt, "Entre com uma conta para conversar com o Bip.");
+    return bip.usage(jwt.getSubject(), users.plan(jwt.getSubject()));
+  }
+
+  public record BipScriptRequest(
+      @NotNull @Size(min = 1, max = BipScript.MAX_ARTICLES)
+          List<@NotNull @Pattern(regexp = "[a-z0-9-]{1,100}") String> articleIds,
+      @Pattern(regexp = "short|long") String format,
+      @Pattern(regexp = "informativo|descontraido|analitico") String tone,
+      String language) {}
+
+  /**
+   * Roteiro de vídeo sobre as matérias escolhidas, escrito pelo Bip. Só no plano Pro; conta como
+   * uma mensagem na cota diária do Bip.
+   */
+  @PostMapping("/bip/script")
+  BipScript.Script bipScript(
+      @AuthenticationPrincipal Jwt jwt,
+      @jakarta.validation.Valid @RequestBody BipScriptRequest body) {
+    requireAccount(jwt, "Entre com uma conta para usar o Bip.");
+    String plan = users.plan(jwt.getSubject());
+    BipScript.requirePro(plan);
+    var found = repo.byIds(List.copyOf(new LinkedHashSet<>(body.articleIds())));
+    if (found.isEmpty()) throw ApiException.missing();
+    return scripts.write(
+        jwt.getSubject(), plan, found, body.format(), body.tone(), body.language());
   }
 
   /** A matéria aberta na tela; some do contexto se o id não existir mais. */

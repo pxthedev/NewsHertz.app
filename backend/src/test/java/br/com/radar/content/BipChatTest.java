@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.radar.common.ApiException;
+import br.com.radar.user.Plans;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
@@ -49,7 +50,9 @@ class BipChatTest {
   @Test
   void answersWithOnlyArticlesFromTheFeed() {
     var gemini = new FakeGemini();
-    var reply = chat(gemini).answer("u1", ask("Novidade do Pix?"), "pt", List.of(article("pix")));
+    var reply =
+        chat(gemini)
+            .answer("u1", Plans.PRO, ask("Novidade do Pix?"), "pt", List.of(article("pix")));
 
     assertThat(reply.reply()).isEqualTo("Oi! Olha essa.");
     // O id inventado pelo modelo é descartado.
@@ -67,6 +70,7 @@ class BipChatTest {
     chat(gemini)
         .answer(
             "u1",
+            Plans.PRO,
             ask("Me explica isso?"),
             "pt",
             List.of(article("a"), article("pix"), article("b")),
@@ -83,7 +87,7 @@ class BipChatTest {
   @Test
   void leavesReadingOutWhenNoArticleIsOpen() {
     var gemini = new FakeGemini();
-    chat(gemini).answer("u1", ask("oi"), "pt", List.of(article("a")));
+    chat(gemini).answer("u1", Plans.PRO, ask("oi"), "pt", List.of(article("a")));
 
     @SuppressWarnings("unchecked")
     var input = (Map<String, Object>) gemini.inputs.get(0);
@@ -93,41 +97,45 @@ class BipChatTest {
   @Test
   void rejectsInvalidConversations() {
     var bip = chat(new FakeGemini());
-    assertThatThrownBy(() -> bip.answer("u1", List.of(), "pt", List.of()))
+    assertThatThrownBy(() -> bip.answer("u1", Plans.PRO, List.of(), "pt", List.of()))
         .isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> bip.answer("u1", ask("x".repeat(501)), "pt", List.of()))
+    assertThatThrownBy(() -> bip.answer("u1", Plans.PRO, ask("x".repeat(501)), "pt", List.of()))
         .isInstanceOf(ApiException.class);
     assertThatThrownBy(
             () ->
                 bip.answer(
                     "u1",
+                    Plans.PRO,
                     List.of(new BipChat.Message("user", "oi"), new BipChat.Message("bip", "oi!")),
                     "pt",
                     List.of()))
         .isInstanceOf(ApiException.class);
     assertThatThrownBy(
-            () -> bip.answer("u1", List.of(new BipChat.Message("system", "oi")), "pt", List.of()))
+            () ->
+                bip.answer(
+                    "u1", Plans.PRO, List.of(new BipChat.Message("system", "oi")), "pt", List.of()))
         .isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> bip.answer("u1", ask("oi"), "fr", List.of()))
+    assertThatThrownBy(() -> bip.answer("u1", Plans.PRO, ask("oi"), "fr", List.of()))
         .isInstanceOf(ApiException.class);
   }
 
   @Test
   void limitsMessagesPerMinute() {
     var bip = chat(new FakeGemini());
-    for (int i = 0; i < BipChat.PER_MINUTE; i++) bip.answer("u1", ask("oi"), "pt", List.of());
-    assertThatThrownBy(() -> bip.answer("u1", ask("oi"), "pt", List.of()))
+    for (int i = 0; i < BipChat.PER_MINUTE; i++)
+      bip.answer("u1", Plans.PRO, ask("oi"), "pt", List.of());
+    assertThatThrownBy(() -> bip.answer("u1", Plans.PRO, ask("oi"), "pt", List.of()))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.code).isEqualTo("rate_limited"));
     // Outra pessoa não é afetada.
-    assertThat(bip.answer("u2", ask("oi"), "pt", List.of()).reply()).isNotBlank();
+    assertThat(bip.answer("u2", Plans.PRO, ask("oi"), "pt", List.of()).reply()).isNotBlank();
   }
 
   @Test
   void reportsFailureWhenModelReturnsNothing() {
     var gemini = new FakeGemini();
     gemini.output = "{\"reply\":\"  \",\"articleIds\":[]}";
-    assertThatThrownBy(() -> chat(gemini).answer("u1", ask("oi"), "pt", List.of()))
+    assertThatThrownBy(() -> chat(gemini).answer("u1", Plans.PRO, ask("oi"), "pt", List.of()))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.code).isEqualTo("bip_failed"));
   }
@@ -135,12 +143,71 @@ class BipChatTest {
   @Test
   void unavailableWithoutKey() {
     var bip = new BipChat(new GeminiClient(JSON, "", "gemini-3.5-flash-lite"));
-    assertThatThrownBy(() -> bip.answer("u1", ask("oi"), "pt", List.of()))
+    assertThatThrownBy(() -> bip.answer("u1", Plans.PRO, ask("oi"), "pt", List.of()))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.code).isEqualTo("bip_unavailable"));
   }
 
-  private static ContentModels.Article article(String id) {
+  @Test
+  void freePlanHasASmallerDailyQuota() {
+    // Espalha as mensagens em minutos diferentes para não cair no limite por minuto.
+    var clock = new MutableClock(NOW);
+    var bip = new BipChat(new FakeGemini(), clock);
+    for (int i = 0; i < Plans.BIP_DAILY_FREE; i++) {
+      bip.answer("u1", Plans.FREE, ask("oi"), "pt", List.of());
+      clock.now = clock.now.plusSeconds(60);
+    }
+    var usage = bip.usage("u1", Plans.FREE);
+    assertThat(usage.used()).isEqualTo(Plans.BIP_DAILY_FREE);
+    assertThat(usage.remaining()).isZero();
+    var b = bip;
+    assertThatThrownBy(() -> b.answer("u1", Plans.FREE, ask("oi"), "pt", List.of()))
+        .isInstanceOfSatisfying(
+            ApiException.class, e -> assertThat(e.code).isEqualTo("plan_limit"));
+    // Ao virar Pro, a mesma pessoa continua conversando no mesmo dia.
+    assertThat(b.answer("u1", Plans.PRO, ask("oi"), "pt", List.of()).reply()).isNotBlank();
+    assertThat(b.usage("u1", Plans.PRO).limit()).isEqualTo(Plans.BIP_DAILY_PRO);
+    // No dia seguinte a conta zera.
+    clock.now = NOW.plusSeconds(86_400);
+    assertThat(b.usage("u1", Plans.FREE).used()).isZero();
+  }
+
+  @Test
+  void refusedMessagesDoNotCount() {
+    var bip = chat(new FakeGemini());
+    for (int i = 0; i < BipChat.PER_MINUTE; i++)
+      bip.answer("u1", Plans.FREE, ask("oi"), "pt", List.of());
+    for (int i = 0; i < 3; i++) {
+      assertThatThrownBy(() -> bip.answer("u1", Plans.FREE, ask("oi"), "pt", List.of()))
+          .isInstanceOf(ApiException.class);
+    }
+    assertThat(bip.usage("u1", Plans.FREE).used()).isEqualTo(BipChat.PER_MINUTE);
+  }
+
+  static class MutableClock extends Clock {
+    Instant now;
+
+    MutableClock(Instant now) {
+      this.now = now;
+    }
+
+    @Override
+    public java.time.ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(java.time.ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+  }
+
+  static ContentModels.Article article(String id) {
     return new ContentModels.Article(
         id,
         "Pix ganha nova função",

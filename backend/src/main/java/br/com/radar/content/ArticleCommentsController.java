@@ -3,6 +3,7 @@ package br.com.radar.content;
 import br.com.radar.auth.IdentityRepository;
 import br.com.radar.common.ApiException;
 import br.com.radar.content.ContentModels.Page;
+import br.com.radar.user.Plans;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -63,7 +64,10 @@ public class ArticleCommentsController {
           union
           select b.blocker_id from fionova.user_blocks b, viewer v where b.blocked_id = v.id)
         select c.id, c.body, c.created_at, c.author_id, u.data->>'name' as author,
-          coalesce((u.data->>'verified')::boolean, false) as author_verified,
+          (coalesce((u.data->>'verified')::boolean, false)
+            or coalesce(u.data->>'role', '') = 'ADMIN'
+            or (u.data->>'plan' = 'pro' and (u.data->>'planExpiresAt' is null
+              or (u.data->>'planExpiresAt')::timestamptz > now()))) as author_verified,
           (select count(*) from fionova.article_comment_likes l where l.comment_id = c.id) as likes,
           exists(select 1 from fionova.article_comment_likes l, viewer v
             where l.comment_id = c.id and l.user_id = v.id) as liked,
@@ -276,8 +280,9 @@ public class ArticleCommentsController {
     return authors.getFirst();
   }
 
+  /** Selo: verificado à mão ou assinante Pro (mesma regra do SQL acima, em {@link Plans}). */
   private boolean verified(String user) {
-    return Boolean.TRUE.equals(identities.user(user).getBoolean("verified"));
+    return Plans.verified(identities.user(user).getData(), Instant.now());
   }
 
   private String requireAccount(Jwt jwt) {

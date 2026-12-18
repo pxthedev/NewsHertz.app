@@ -51,6 +51,25 @@ public class AdminController {
     repo.deleteLive(id);
   }
 
+  public record PlanRequest(
+      @jakarta.validation.constraints.NotNull
+          @jakarta.validation.constraints.Pattern(regexp = "free|pro")
+          String plan,
+      java.time.Instant expiresAt) {}
+
+  /**
+   * Dá ou tira o NewsHertz Pro de uma conta. Enquanto não há cobrança no app, é assim que o Pro é
+   * liberado; {@code expiresAt} opcional encerra o Pro sozinho.
+   */
+  @PutMapping("/users/{id}/plan")
+  Map<String, Object> plan(
+      @PathVariable @jakarta.validation.constraints.Size(max = 36) String id,
+      @Valid @RequestBody PlanRequest p) {
+    if (p.expiresAt() != null && p.expiresAt().isBefore(java.time.Instant.now()))
+      throw ApiException.invalid("A data de fim do Pro já passou.");
+    return users.setPlan(id, p.plan(), p.expiresAt());
+  }
+
   @PostMapping("/alerts")
   @ResponseStatus(HttpStatus.CREATED)
   Map<String, String> alert(@Valid @RequestBody AlertRequest a) {
