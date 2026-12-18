@@ -13,7 +13,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -26,13 +25,17 @@ import org.springframework.stereotype.Service;
 /**
  * Assinatura do NewsHertz Pro pela Asaas.
  *
- * <p>Checkout: a página /pro/ do site manda a conta do app e os dados de cobrança; criamos (ou
- * reaproveitamos) o cliente e a assinatura mensal na Asaas, com {@code externalReference} = id da
- * conta, e devolvemos o link da fatura. Webhook: cada cobrança confirmada estende o Pro até um mês
- * depois do vencimento (mais {@link #GRACE_DAYS} dias de folga); estorno tira o Pro.
+ * <p>Checkout: a página /pro/ do site manda a conta do app (ou o email dela); criamos um Checkout
+ * da Asaas com assinatura mensal no cartão, com {@code externalReference} = id da conta, e
+ * devolvemos o link. Nome e CPF a pessoa informa na própria tela da Asaas. Webhook: cada cobrança
+ * confirmada estende o Pro até um mês depois do vencimento (mais {@link #GRACE_DAYS} dias de
+ * folga); estorno tira o Pro. A cobrança chega à conta pela referência externa ou pelo checkout que
+ * criou a assinatura ({@code checkoutSession}).
  *
- * <p>Campos no documento da pessoa: {@code asaasCustomerId}, {@code asaasSubscriptionId} e {@code
- * asaasPayments} (cobranças já aplicadas, para o webhook repetido não contar duas vezes).
+ * <p>Campos no documento da pessoa: {@code asaasCheckouts} (últimos checkouts abertos), {@code
+ * asaasCheckoutLink}/{@code asaasCheckoutAt} (para reaproveitar o link recente), {@code
+ * asaasSubscriptionId} e {@code asaasPayments} (cobranças já aplicadas, para o webhook repetido não
+ * contar duas vezes).
  */
 @Service
 public class ProBilling {
@@ -40,36 +43,43 @@ public class ProBilling {
   static final ZoneId BRAZIL = ZoneId.of("America/Sao_Paulo");
   static final int GRACE_DAYS = 3;
   static final int KEEP_PAYMENTS = 24;
+  static final String NAME = "NewsHertz Pro";
   static final String DESCRIPTION = "NewsHertz Pro (mensal)";
-  static final Set<String> METHODS = Set.of("UNDEFINED", "PIX", "CREDIT_CARD", "BOLETO");
+  static final int CHECKOUT_MINUTES = 60;
+  static final int REUSE_MINUTES = 45;
+  static final int KEEP_CHECKOUTS = 5;
   static final Set<String> PAID = Set.of("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED");
   static final Set<String> REVERSED =
       Set.of("PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE");
   static final Set<String> ENDED = Set.of("SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED");
 
-  public record Checkout(String conta, String nome, String email, String cpfCnpj, String metodo) {}
+  /** Pedido da página /pro/: a conta do app ({@code ?conta=}) ou o email dela. */
+  public record Checkout(String conta, String email) {}
 
   private final AsaasApi asaas;
   private final ProAccounts accounts;
   private final BigDecimal price;
+  private final String site;
   private final Clock clock;
 
   @Autowired
   public ProBilling(
       AsaasApi asaas,
       ProAccounts accounts,
-      @Value("${radar.asaas.pro-price:12.90}") BigDecimal price) {
-    this(asaas, accounts, price, Clock.systemUTC());
+      @Value("${radar.asaas.pro-price:12.90}") BigDecimal price,
+      @Value("${radar.asaas.site-url:https://newshertz.vercel.app}") String site) {
+    this(asaas, accounts, price, site, Clock.systemUTC());
   }
 
-  ProBilling(AsaasApi asaas, ProAccounts accounts, BigDecimal price, Clock clock) {
+  ProBilling(AsaasApi asaas, ProAccounts accounts, BigDecimal price, String site, Clock clock) {
     this.asaas = asaas;
     this.accounts = accounts;
     this.price = price;
+    this.site = site.strip().replaceAll("/+$", "");
     this.clock = clock;
   }
 
-  /** Cria a assinatura (ou reaproveita a que aguarda pagamento) e devolve o link da fatura. */
+  /** Cria o Checkout da Asaas (ou reaproveita o aberto há pouco) e devolve o link. */
   public synchronized Map<String, String> checkout(Checkout request) {
     if (!asaas.configured()) {
       throw new ApiException(
@@ -100,37 +110,36 @@ public class ProBilling {
           HttpStatus.CONFLICT, "already_pro", "Essa conta já tem o NewsHertz Pro.");
     }
 
-    String name = clean(request.nome(), 100);
-    String email = clean(request.email(), 120).toLowerCase(Locale.ROOT);
-    String document = digits(request.cpfCnpj());
-    String method =
-        request.metodo() == null || request.metodo().isBlank() ? "UNDEFINED" : request.metodo();
-    if (name.split("\\s+").length < 2) throw ApiException.invalid("Informe seu nome completo.");
-    if (!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
-      throw ApiException.invalid("Informe um email válido.");
-    if (!validCpf(document) && !validCnpj(document))
-      throw ApiException.invalid("Informe um CPF ou CNPJ válido.");
-    if (!METHODS.contains(method)) throw ApiException.invalid("Forma de pagamento inválida.");
+    // Checkout aberto há pouco e ainda válido: devolve o mesmo link em vez de criar outro.
+    String recent = text(data.get("asaasCheckoutLink"));
+    Instant openedAt = instant(data.get("asaasCheckoutAt"));
+    if (recent != null
+        && openedAt != null
+        && openedAt.isAfter(now.minusSeconds(60L * REUSE_MINUTES))) {
+      return Map.of("url", recent);
+    }
 
     try {
-      // Assinatura já criada e ainda não paga: devolve a mesma fatura em vez de duplicar.
-      if (subscription != null) {
-        String pending = asaas.pendingInvoiceUrl(subscription);
-        if (pending != null) return Map.of("url", pending);
-      }
-      String customer = text(data.get("asaasCustomerId"));
-      if (customer == null) {
-        customer = asaas.createCustomer(name, email, document, user);
-        accounts.update(user, Map.of("asaasCustomerId", customer));
-      }
-      subscription =
-          asaas.createSubscription(
-              customer, method, price, LocalDate.now(clock.withZone(BRAZIL)), DESCRIPTION, user);
-      accounts.update(user, Map.of("asaasSubscriptionId", subscription));
-      String url = asaas.pendingInvoiceUrl(subscription);
-      if (url == null) throw new AsaasApi.Failure(502, "no_invoice");
-      log.info("Pro: assinatura {} criada para a conta {}", subscription, user);
-      return Map.of("url", url);
+      var created =
+          asaas.createCheckout(
+              new AsaasApi.CheckoutRequest(
+                  NAME,
+                  DESCRIPTION,
+                  price,
+                  LocalDate.now(clock.withZone(BRAZIL)),
+                  CHECKOUT_MINUTES,
+                  site + "/pro/?pago=1",
+                  site + "/pro/",
+                  user));
+      var checkouts = list(data.get("asaasCheckouts"));
+      checkouts.add(created.id());
+      var changes = new LinkedHashMap<String, Object>();
+      changes.put("asaasCheckouts", last(checkouts, KEEP_CHECKOUTS));
+      changes.put("asaasCheckoutLink", created.link());
+      changes.put("asaasCheckoutAt", now.toString());
+      accounts.update(user, changes);
+      log.info("Pro: checkout {} criado para a conta {}", created.id(), user);
+      return Map.of("url", created.link());
     } catch (AsaasApi.Failure e) {
       log.warn("Pro: checkout da conta {} falhou na Asaas: {} {}", user, e.status, e.getMessage());
       throw new ApiException(
@@ -156,8 +165,11 @@ public class ProBilling {
     String id = payment.path("id").asText("");
     String subscription = payment.path("subscription").asText("");
     if (id.isEmpty() || subscription.isEmpty()) return; // cobrança avulsa: não é do Pro
-    String user = text(payment.path("externalReference").asText(null));
-    if (user == null) user = asaas.subscriptionReference(subscription);
+    String user =
+        owner(
+            payment.path("externalReference").asText(null),
+            payment.path("checkoutSession").asText(null),
+            subscription);
     var data = user == null ? null : accounts.find(user);
     if (data == null) {
       log.warn("Pro: cobrança {} sem conta conhecida (assinatura {})", id, subscription);
@@ -178,7 +190,7 @@ public class ProBilling {
       changes.put("plan", Plans.PRO);
       changes.put("planExpiresAt", expires.toString());
       changes.put("asaasSubscriptionId", subscription);
-      changes.put("asaasPayments", trim(applied));
+      changes.put("asaasPayments", last(applied, KEEP_PAYMENTS));
       accounts.update(user, changes);
       log.info("Pro: conta {} paga até {} (cobrança {})", user, expires, id);
     } else if (applied.contains(id)) {
@@ -195,11 +207,36 @@ public class ProBilling {
   /** Assinatura cancelada: o Pro segue até o fim do período pago, só esquecemos a assinatura. */
   private void ended(JsonNode subscription) {
     String id = subscription.path("id").asText("");
-    String user = text(subscription.path("externalReference").asText(null));
-    if (id.isEmpty() || user == null) return;
-    var data = accounts.find(user);
+    if (id.isEmpty()) return;
+    String user =
+        owner(
+            subscription.path("externalReference").asText(null),
+            subscription.path("checkoutSession").asText(null),
+            null);
+    var data = user == null ? null : accounts.find(user);
     if (data != null && id.equals(data.get("asaasSubscriptionId")))
       accounts.update(user, Map.of("asaasSubscriptionId", FieldValue.delete()));
+  }
+
+  /**
+   * Conta dona de uma cobrança ou assinatura: pela referência externa (id da conta), pelo checkout
+   * que a criou ou, em último caso, pelos dados da assinatura na Asaas.
+   */
+  private String owner(String reference, String checkout, String subscription) {
+    String user = text(reference);
+    if (user != null && accounts.find(user) != null) return user;
+    if (text(checkout) != null) {
+      user = accounts.idByCheckout(checkout);
+      if (user != null) return user;
+    }
+    if (subscription == null) return null;
+    var info = asaas.subscription(subscription);
+    if (info == null) return null;
+    user = text(info.externalReference());
+    if (user != null && accounts.find(user) != null) return user;
+    return text(info.checkoutSession()) == null
+        ? null
+        : accounts.idByCheckout(info.checkoutSession());
   }
 
   /** Cancela a renovação do Pro da pessoa; o que já foi pago continua valendo. */
@@ -248,40 +285,27 @@ public class ProBilling {
   }
 
   private static List<String> payments(Map<String, Object> data) {
+    return list(data.get("asaasPayments"));
+  }
+
+  private static List<String> list(Object value) {
     var result = new ArrayList<String>();
-    if (data.get("asaasPayments") instanceof List<?> list)
-      for (var item : list) if (item != null) result.add(item.toString());
+    if (value instanceof List<?> items)
+      for (var item : items) if (item != null) result.add(item.toString());
     return result;
   }
 
-  private static List<String> trim(List<String> ids) {
-    return ids.size() <= KEEP_PAYMENTS ? ids : ids.subList(ids.size() - KEEP_PAYMENTS, ids.size());
+  private static List<String> last(List<String> ids, int keep) {
+    return ids.size() <= keep ? ids : new ArrayList<>(ids.subList(ids.size() - keep, ids.size()));
   }
 
-  static boolean validCpf(String cpf) {
-    if (cpf.length() != 11 || cpf.chars().distinct().count() == 1) return false;
-    for (int size : new int[] {9, 10}) {
-      int sum = 0;
-      for (int i = 0; i < size; i++) sum += (cpf.charAt(i) - '0') * (size + 1 - i);
-      if ((sum * 10) % 11 % 10 != cpf.charAt(size) - '0') return false;
+  private static Instant instant(Object value) {
+    if (value == null) return null;
+    try {
+      return Instant.parse(value.toString());
+    } catch (DateTimeParseException e) {
+      return null;
     }
-    return true;
-  }
-
-  static boolean validCnpj(String cnpj) {
-    if (cnpj.length() != 14 || cnpj.chars().distinct().count() == 1) return false;
-    int[] weights = {6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
-    for (int size : new int[] {12, 13}) {
-      int sum = 0;
-      for (int i = 0; i < size; i++) sum += (cnpj.charAt(i) - '0') * weights[i + 13 - size];
-      int rest = sum % 11;
-      if ((rest < 2 ? 0 : 11 - rest) != cnpj.charAt(size) - '0') return false;
-    }
-    return true;
-  }
-
-  private static String digits(String value) {
-    return value == null ? "" : value.replaceAll("\\D", "");
   }
 
   private static String clean(String value, int max) {

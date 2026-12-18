@@ -43,18 +43,20 @@ class AsaasClientTest {
           String path = exchange.getRequestURI().getPath();
           int status = 200;
           String reply;
-          if (path.equals("/v3/customers")) {
-            if (body.contains("\"cpfCnpj\":\"000\"")) {
+          if (path.equals("/v3/checkouts")) {
+            if (body.contains("\"externalReference\":\"bloqueada\"")) {
               status = 400;
               reply =
-                  "{\"errors\":[{\"code\":\"invalid_cpfCnpj\",\"description\":\"O CPF/CNPJ informado é inválido.\"}]}";
-            } else reply = "{\"id\":\"cus_000001\"}";
-          } else if (path.equals("/v3/subscriptions")) reply = "{\"id\":\"sub_000001\"}";
-          else if (path.endsWith("/payments"))
+                  "{\"errors\":[{\"code\":\"invalid_object\",\"description\":\"A criação do checkout está desabilitada.\"}]}";
+            } else
+              reply =
+                  "{\"id\":\"chk-1\",\"link\":\"https://www.asaas.com/checkoutSession/show/chk-1\"}";
+          } else if (path.endsWith("/sub_404")) {
+            status = 404;
+            reply = "{}";
+          } else
             reply =
-                "{\"data\":[{\"dueDate\":\"2027-01-18\",\"invoiceUrl\":\"https://www.asaas.com/i/2\"},"
-                    + "{\"dueDate\":\"2026-12-18\",\"invoiceUrl\":\"https://www.asaas.com/i/1\"}]}";
-          else reply = "{\"id\":\"sub_000001\",\"externalReference\":\"conta-123\"}";
+                "{\"id\":\"sub_000001\",\"externalReference\":null,\"checkoutSession\":\"chk-1\"}";
           byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(status, bytes.length);
@@ -74,42 +76,54 @@ class AsaasClientTest {
     server.stop(0);
   }
 
+  private static AsaasApi.CheckoutRequest request(String reference) {
+    return new AsaasApi.CheckoutRequest(
+        "NewsHertz Pro",
+        "NewsHertz Pro (mensal)",
+        new BigDecimal("12.90"),
+        LocalDate.parse("2026-12-18"),
+        60,
+        "https://site/pro/?pago=1",
+        "https://site/pro/",
+        reference);
+  }
+
   @Test
   void talksToTheApiWithTheKeyAndReadsTheAnswers() {
-    assertThat(client.createCustomer("Ana Teste", "ana@teste.com", "52998224725", "conta-123"))
-        .isEqualTo("cus_000001");
-    assertThat(
-            client.createSubscription(
-                "cus_000001",
-                "PIX",
-                new BigDecimal("12.90"),
-                LocalDate.parse("2026-12-18"),
-                "NewsHertz Pro (mensal)",
-                "conta-123"))
-        .isEqualTo("sub_000001");
-    // A fatura mais antiga em aberto vem primeiro.
-    assertThat(client.pendingInvoiceUrl("sub_000001")).isEqualTo("https://www.asaas.com/i/1");
-    assertThat(client.subscriptionReference("sub_000001")).isEqualTo("conta-123");
+    assertThat(client.createCheckout(request("conta-123")))
+        .isEqualTo(
+            new AsaasApi.CheckoutLink("chk-1", "https://www.asaas.com/checkoutSession/show/chk-1"));
+    assertThat(client.subscription("sub_000001"))
+        .isEqualTo(new AsaasApi.SubscriptionInfo(null, "chk-1"));
+    assertThat(client.subscription("sub_404")).isNull();
     client.cancelSubscription("sub_000001");
 
     assertThat(requests).allMatch(r -> r.contains("key=chave-teste ua=NewsHertz-API"));
-    assertThat(requests.get(1))
-        .startsWith("POST /v3/subscriptions")
+    assertThat(requests.get(0))
+        .startsWith("POST /v3/checkouts")
         .contains(
-            "\"cycle\":\"MONTHLY\"", "\"value\":12.90", "\"externalReference\":\"conta-123\"");
-    assertThat(requests.get(2))
-        .startsWith("GET /v3/subscriptions/sub_000001/payments?status=PENDING");
-    assertThat(requests.get(4)).startsWith("DELETE /v3/subscriptions/sub_000001");
+            "\"billingTypes\":[\"CREDIT_CARD\"]",
+            "\"chargeTypes\":[\"RECURRENT\"]",
+            "\"minutesToExpire\":60",
+            "\"externalReference\":\"conta-123\"",
+            "\"successUrl\":\"https://site/pro/?pago=1\"",
+            "\"value\":12.90",
+            "\"imageBase64\":\"iVBOR",
+            "\"cycle\":\"MONTHLY\"",
+            "\"nextDueDate\":\"2026-12-18\"")
+        .doesNotContain("cpfCnpj", "customer");
+    assertThat(requests.get(1)).startsWith("GET /v3/subscriptions/sub_000001");
+    assertThat(requests.get(3)).startsWith("DELETE /v3/subscriptions/sub_000001");
   }
 
   @Test
   void passesOnTheReasonAsaasGives() {
-    assertThatThrownBy(() -> client.createCustomer("Ana Teste", "ana@teste.com", "000", "c"))
+    assertThatThrownBy(() -> client.createCheckout(request("bloqueada")))
         .isInstanceOfSatisfying(
             AsaasApi.Failure.class,
             e -> {
               assertThat(e.status).isEqualTo(400);
-              assertThat(e.getMessage()).isEqualTo("O CPF/CNPJ informado é inválido.");
+              assertThat(e.getMessage()).isEqualTo("A criação do checkout está desabilitada.");
             });
   }
 

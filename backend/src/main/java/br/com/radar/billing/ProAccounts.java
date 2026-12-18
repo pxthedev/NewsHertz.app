@@ -33,6 +33,14 @@ public class ProAccounts {
     return snapshot.getId();
   }
 
+  /** Id da conta que abriu esse checkout da Asaas (campo {@code asaasCheckouts}), ou null. */
+  public String idByCheckout(String checkout) {
+    var found =
+        store.query(
+            store.collection("users").whereArrayContains("asaasCheckouts", checkout).limit(1));
+    return found.isEmpty() ? null : found.getFirst().getId();
+  }
+
   /** Atualiza campos; {@code PostgresStore.FieldValue.delete()} apaga o campo. */
   public void update(String user, Map<String, Object> changes) {
     await(identities.userRef(user).update(changes));

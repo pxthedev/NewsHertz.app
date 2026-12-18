@@ -22,14 +22,13 @@ import org.junit.jupiter.api.Test;
 class ProBillingTest {
   private static final Instant NOW = Instant.parse("2026-12-18T15:00:00Z");
   private static final ObjectMapper JSON = new ObjectMapper();
-  private static final String CPF = "529.982.247-25";
 
   /** Asaas falsa: guarda as chamadas e devolve ids previsíveis. */
   static class FakeAsaas implements AsaasApi {
     boolean configured = true;
     final List<String> calls = new ArrayList<>();
-    final Map<String, String> references = new HashMap<>();
-    String pending = "https://www.asaas.com/i/fatura1";
+    final Map<String, SubscriptionInfo> subscriptions = new HashMap<>();
+    int created;
     Failure failure;
 
     @Override
@@ -38,34 +37,26 @@ class ProBillingTest {
     }
 
     @Override
-    public String createCustomer(String name, String email, String cpfCnpj, String reference) {
+    public CheckoutLink createCheckout(CheckoutRequest request) {
       if (failure != null) throw failure;
-      calls.add("customer " + name + " " + email + " " + cpfCnpj + " " + reference);
-      return "cus_1";
+      created++;
+      calls.add(
+          "checkout "
+              + request.value()
+              + " "
+              + request.nextDueDate()
+              + " "
+              + request.externalReference()
+              + " "
+              + request.successUrl());
+      return new CheckoutLink(
+          "chk-" + created, "https://asaas.com/checkoutSession/show?id=chk-" + created);
     }
 
     @Override
-    public String createSubscription(
-        String customer,
-        String billingType,
-        BigDecimal value,
-        LocalDate nextDueDate,
-        String description,
-        String reference) {
-      calls.add("subscription " + customer + " " + billingType + " " + value + " " + nextDueDate);
-      references.put("sub_1", reference);
-      return "sub_1";
-    }
-
-    @Override
-    public String pendingInvoiceUrl(String subscription) {
-      calls.add("pending " + subscription);
-      return pending;
-    }
-
-    @Override
-    public String subscriptionReference(String subscription) {
-      return references.get(subscription);
+    public SubscriptionInfo subscription(String subscription) {
+      calls.add("subscription " + subscription);
+      return subscriptions.get(subscription);
     }
 
     @Override
@@ -99,6 +90,18 @@ class ProBillingTest {
     }
 
     @Override
+    public String idByCheckout(String checkout) {
+      return users.entrySet().stream()
+          .filter(
+              e ->
+                  e.getValue().get("asaasCheckouts") instanceof List<?> list
+                      && list.contains(checkout))
+          .map(Map.Entry::getKey)
+          .findFirst()
+          .orElse(null);
+    }
+
+    @Override
     public void update(String user, Map<String, Object> changes) {
       var data = users.get(user);
       changes.forEach(
@@ -112,7 +115,12 @@ class ProBillingTest {
   private final FakeAsaas asaas = new FakeAsaas();
   private final MemoryAccounts accounts = new MemoryAccounts();
   private final ProBilling billing =
-      new ProBilling(asaas, accounts, new BigDecimal("12.90"), Clock.fixed(NOW, ZoneOffset.UTC));
+      new ProBilling(
+          asaas,
+          accounts,
+          new BigDecimal("12.90"),
+          "https://site/",
+          Clock.fixed(NOW, ZoneOffset.UTC));
 
   ProBillingTest() {
     accounts.users.put("conta-123", new HashMap<>(Map.of("email", "ana@teste.com", "name", "Ana")));
@@ -120,7 +128,7 @@ class ProBillingTest {
   }
 
   private static ProBilling.Checkout checkout(String conta) {
-    return new ProBilling.Checkout(conta, "Ana Teste", "Ana@Teste.com", CPF, "PIX");
+    return new ProBilling.Checkout(conta, "Ana@Teste.com");
   }
 
   private static JsonNode event(String json) throws Exception {
@@ -142,43 +150,40 @@ class ProBillingTest {
   }
 
   @Test
-  void checkoutCreatesCustomerAndSubscriptionAndReturnsTheInvoice() {
+  void checkoutCreatesAnAsaasCheckoutForTheAccount() {
     var result = billing.checkout(checkout("conta-123"));
 
-    assertThat(result).containsEntry("url", "https://www.asaas.com/i/fatura1");
+    assertThat(result).containsEntry("url", "https://asaas.com/checkoutSession/show?id=chk-1");
     assertThat(asaas.calls)
-        .containsExactly(
-            "customer Ana Teste ana@teste.com 52998224725 conta-123",
-            "subscription cus_1 PIX 12.90 2026-12-18",
-            "pending sub_1");
+        .containsExactly("checkout 12.90 2026-12-18 conta-123 https://site/pro/?pago=1");
     assertThat(accounts.users.get("conta-123"))
-        .containsEntry("asaasCustomerId", "cus_1")
-        .containsEntry("asaasSubscriptionId", "sub_1");
+        .containsEntry("asaasCheckouts", List.of("chk-1"))
+        .containsEntry("asaasCheckoutAt", NOW.toString());
   }
 
   @Test
-  void secondCheckoutReusesThePendingInvoice() {
+  void recentCheckoutIsReusedAndOldOneIsReplaced() {
     billing.checkout(checkout("conta-123"));
-    asaas.calls.clear();
+    assertThat(billing.checkout(checkout("conta-123")))
+        .containsEntry("url", "https://asaas.com/checkoutSession/show?id=chk-1");
+    assertThat(asaas.created).isEqualTo(1);
 
-    assertThat(billing.checkout(checkout("conta-123"))).containsEntry("url", asaas.pending);
-    assertThat(asaas.calls).containsExactly("pending sub_1");
+    // Passado o tempo de reaproveitar, abre outro e guarda os dois.
+    accounts.users.get("conta-123").put("asaasCheckoutAt", NOW.minusSeconds(3600).toString());
+    assertThat(billing.checkout(checkout("conta-123")))
+        .containsEntry("url", "https://asaas.com/checkoutSession/show?id=chk-2");
+    assertThat(accounts.users.get("conta-123"))
+        .containsEntry("asaasCheckouts", List.of("chk-1", "chk-2"));
   }
 
   @Test
   void withoutAccountInTheLinkFindsTheAccountByEmail() {
-    var result =
-        billing.checkout(new ProBilling.Checkout(null, "Ana Teste", " ANA@teste.com ", CPF, "PIX"));
+    var result = billing.checkout(new ProBilling.Checkout(null, " ANA@teste.com "));
 
-    assertThat(result).containsEntry("url", asaas.pending);
-    assertThat(asaas.calls.get(0))
-        .isEqualTo("customer Ana Teste ana@teste.com 52998224725 conta-123");
-    assertThat(accounts.users.get("conta-123")).containsEntry("asaasSubscriptionId", "sub_1");
+    assertThat(result).containsKey("url");
+    assertThat(asaas.calls.get(0)).contains(" conta-123 ");
 
-    assertThatThrownBy(
-            () ->
-                billing.checkout(
-                    new ProBilling.Checkout("", "Bia Teste", "bia@teste.com", CPF, "PIX")))
+    assertThatThrownBy(() -> billing.checkout(new ProBilling.Checkout("", "bia@teste.com")))
         .isInstanceOfSatisfying(
             ApiException.class,
             e -> {
@@ -195,21 +200,10 @@ class ProBillingTest {
     assertThatThrownBy(() -> billing.checkout(checkout("anonima-1")))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.code).isEqualTo("account_required"));
-    assertThatThrownBy(
-            () ->
-                billing.checkout(
-                    new ProBilling.Checkout("conta-123", "Ana", "ana@teste.com", CPF, null)))
-        .isInstanceOf(ApiException.class);
-    assertThatThrownBy(
-            () ->
-                billing.checkout(
-                    new ProBilling.Checkout(
-                        "conta-123", "Ana Teste", "ana@teste.com", "111.111.111-11", null)))
-        .isInstanceOf(ApiException.class);
-    assertThatThrownBy(
-            () ->
-                billing.checkout(
-                    new ProBilling.Checkout("conta-123", "Ana Teste", "ana@teste.com", CPF, "BTC")))
+    assertThatThrownBy(() -> billing.checkout(checkout("a b")))
+        .isInstanceOfSatisfying(
+            ApiException.class, e -> assertThat(e.code).isEqualTo("account_not_found"));
+    assertThatThrownBy(() -> billing.checkout(new ProBilling.Checkout(null, " ")))
         .isInstanceOf(ApiException.class);
     assertThat(asaas.calls).isEmpty();
   }
@@ -222,13 +216,15 @@ class ProBillingTest {
             ApiException.class, e -> assertThat(e.code).isEqualTo("billing_unavailable"));
 
     asaas.configured = true;
-    asaas.failure = new AsaasApi.Failure(400, "O CPF informado é inválido.");
+    asaas.failure =
+        new AsaasApi.Failure(
+            400, "A criação do checkout está desabilitada. Regularize a situação cadastral.");
     assertThatThrownBy(() -> billing.checkout(checkout("conta-123")))
         .isInstanceOfSatisfying(
             ApiException.class,
             e -> {
               assertThat(e.code).isEqualTo("billing_failed");
-              assertThat(e.getMessage()).isEqualTo("O CPF informado é inválido.");
+              assertThat(e.getMessage()).startsWith("A criação do checkout está desabilitada");
             });
   }
 
@@ -260,11 +256,25 @@ class ProBillingTest {
   }
 
   @Test
-  void findsTheAccountThroughTheSubscriptionWhenThePaymentHasNoReference() throws Exception {
+  void findsTheAccountThroughTheCheckoutWhenThePaymentHasNoReference() throws Exception {
     billing.checkout(checkout("conta-123"));
+    // O checkout cria a assinatura; a cobrança traz o checkout de origem.
     billing.webhook(
         event(
-            "{'event':'PAYMENT_RECEIVED','payment':{'id':'pay_9','subscription':'sub_1',"
+            "{'event':'PAYMENT_CONFIRMED','payment':{'id':'pay_8','subscription':'sub_7',"
+                + "'checkoutSession':'chk-1','dueDate':'2026-12-18','value':12.9}}"));
+    assertThat(accounts.users.get("conta-123"))
+        .containsEntry("plan", Plans.PRO)
+        .containsEntry("asaasSubscriptionId", "sub_7");
+  }
+
+  @Test
+  void findsTheAccountThroughTheSubscriptionWhenThePaymentHasNeither() throws Exception {
+    billing.checkout(checkout("conta-123"));
+    asaas.subscriptions.put("sub_9", new AsaasApi.SubscriptionInfo(null, "chk-1"));
+    billing.webhook(
+        event(
+            "{'event':'PAYMENT_RECEIVED','payment':{'id':'pay_9','subscription':'sub_9',"
                 + "'dueDate':'2026-12-18','value':12.9}}"));
     assertThat(accounts.users.get("conta-123")).containsEntry("plan", Plans.PRO);
   }
@@ -294,8 +304,9 @@ class ProBillingTest {
   }
 
   @Test
-  void cancelStopsTheRenewal() {
+  void cancelStopsTheRenewal() throws Exception {
     billing.checkout(checkout("conta-123"));
+    billing.webhook(paid("PAYMENT_CONFIRMED", "pay_1", "2026-12-18", "12.90"));
     billing.cancel("conta-123");
 
     assertThat(asaas.calls).contains("cancel sub_1");
@@ -303,15 +314,6 @@ class ProBillingTest {
     assertThatThrownBy(() -> billing.cancel("conta-123"))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.code).isEqualTo("no_subscription"));
-  }
-
-  @Test
-  void validatesBrazilianDocuments() {
-    assertThat(ProBilling.validCpf("52998224725")).isTrue();
-    assertThat(ProBilling.validCpf("52998224724")).isFalse();
-    assertThat(ProBilling.validCpf("00000000000")).isFalse();
-    assertThat(ProBilling.validCnpj("11222333000181")).isTrue();
-    assertThat(ProBilling.validCnpj("11222333000182")).isFalse();
   }
 
   @Test
