@@ -360,22 +360,52 @@ public class ArticleAudio {
   /** Um bloco pronto: o texto narrado e o áudio dele (com a pausa no fim). */
   record Part(String script, byte[] pcm, int rate) {}
 
+  /** Roteiro de um bloco e os trechos de voz dele, já disparados. */
+  private record Pending(String script, List<Future<GeminiSpeech.Pcm>> voices) {}
+
   /**
-   * Adapta e narra os blocos em paralelo (até {@code parallel} de cada vez) e devolve na ordem do
-   * texto. Antes era um roteiro único e a voz bloco a bloco, em fila: a espera somava tudo.
+   * Adapta e narra os blocos como um pipeline e devolve na ordem do texto. Os roteiros de todos os
+   * blocos saem ao mesmo tempo (a IA de texto é rápida e barata); cada trecho de voz é uma tarefa
+   * própria, que começa assim que o roteiro do bloco fica pronto, e no máximo {@code parallel}
+   * vozes rodam juntas. Antes cada bloco narrava os seus trechos em fila e o bloco seguinte só
+   * começava quando um dos {@code parallel} primeiros acabava a voz inteira.
    */
   List<Part> narrate(ContentModels.Article article, List<String> blocks) {
-    if (blocks.size() == 1) return List.of(part(article, blocks, 0));
-    try (ExecutorService pool =
-        Executors.newFixedThreadPool(
-            Math.min(parallel, blocks.size()), Thread.ofVirtual().name("audio-", 0).factory())) {
-      List<Future<Part>> futures = new ArrayList<>(blocks.size());
+    var voices = new Semaphore(parallel, true);
+    var writers = new Semaphore(parallel * 2);
+    ExecutorService pool =
+        Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("audio-", 0).factory());
+    try {
+      List<Future<Pending>> pending = new ArrayList<>(blocks.size());
       for (int i = 0; i < blocks.size(); i++) {
         int index = i;
-        futures.add(pool.submit(() -> part(article, blocks, index)));
+        pending.add(
+            pool.submit(
+                () -> {
+                  String script = guarded(writers, () -> script(article, blocks, index));
+                  List<Future<GeminiSpeech.Pcm>> spoken = new ArrayList<>();
+                  for (String chunk : balancedChunks(script, MAX_CHUNK))
+                    spoken.add(pool.submit(() -> guarded(voices, () -> speak(chunk))));
+                  return new Pending(script, spoken);
+                }));
       }
       List<Part> parts = new ArrayList<>(blocks.size());
-      for (Future<Part> future : futures) parts.add(future.get());
+      for (Future<Pending> future : pending) {
+        Pending block = future.get();
+        var pcm = new ByteArrayOutputStream();
+        int rate = 0;
+        for (Future<GeminiSpeech.Pcm> voice : block.voices()) {
+          var spoken = voice.get();
+          if (rate != 0 && spoken.sampleRate() != rate)
+            throw new GeminiClient.Failure("tts_rate_mismatch");
+          rate = spoken.sampleRate();
+          pcm.writeBytes(spoken.data());
+          pcm.writeBytes(new byte[(rate / 4) * 2]); // 0,25 s de silêncio entre trechos
+        }
+        if (rate == 0) throw new GeminiClient.Failure("script_empty");
+        parts.add(new Part(block.script(), pcm.toByteArray(), rate));
+      }
+      pool.shutdown();
       return parts;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -383,23 +413,41 @@ public class ArticleAudio {
     } catch (ExecutionException e) {
       if (e.getCause() instanceof RuntimeException cause) throw cause;
       throw new GeminiClient.Failure("audio_block_failed");
+    } finally {
+      // Falhou um trecho: o áudio não sai, então para as vozes que ainda estão na fila.
+      if (!pool.isShutdown()) pool.shutdownNow();
     }
   }
 
-  private Part part(ContentModels.Article article, List<String> blocks, int index) {
-    String script = script(article, blocks.get(index), index, blocks.size());
-    var pcm = new ByteArrayOutputStream();
-    int rate = 0;
-    for (String chunk : chunks(script, MAX_CHUNK)) {
-      var spoken = speak(chunk);
-      if (rate != 0 && spoken.sampleRate() != rate)
-        throw new GeminiClient.Failure("tts_rate_mismatch");
-      rate = spoken.sampleRate();
-      pcm.writeBytes(spoken.data());
-      pcm.writeBytes(new byte[(rate / 4) * 2]); // 0,25 s de silêncio entre blocos
+  private String script(ContentModels.Article article, List<String> blocks, int index) {
+    return script(article, blocks.get(index), index, blocks.size());
+  }
+
+  /** Roda {@code work} ocupando uma vaga de {@code slots} (limita chamadas simultâneas). */
+  private static <T> T guarded(Semaphore slots, java.util.function.Supplier<T> work) {
+    try {
+      slots.acquire();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new GeminiClient.Failure("interrupted");
     }
-    if (rate == 0) throw new GeminiClient.Failure("script_empty");
-    return new Part(script, pcm.toByteArray(), rate);
+    try {
+      return work.get();
+    } finally {
+      slots.release();
+    }
+  }
+
+  /**
+   * Como {@link #chunks}, mas com trechos de tamanho parecido: um roteiro de 1.900 caracteres vira
+   * dois de ~950 (narrados juntos) em vez de 1.600 + 300, em que a espera é a do trecho maior.
+   */
+  static List<String> balancedChunks(String script, int max) {
+    int length = script.strip().length();
+    if (length <= max) return chunks(script, max);
+    int count = (length + max - 1) / max;
+    int target = Math.min(max, (int) Math.ceil(length / (double) count * 1.15));
+    return chunks(script, target);
   }
 
   /** A voz, tentando de novo quando o Gemini limita a taxa ou falha de passagem. */
