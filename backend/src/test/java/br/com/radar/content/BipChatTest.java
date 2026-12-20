@@ -174,14 +174,15 @@ class BipChatTest {
 
   @Test
   void refusedMessagesDoNotCount() {
+    // Pro: a cota do dia é maior que o limite por minuto, então quem recusa é o minuto.
     var bip = chat(new FakeGemini());
     for (int i = 0; i < BipChat.PER_MINUTE; i++)
-      bip.answer("u1", Plans.FREE, ask("oi"), "pt", List.of());
+      bip.answer("u1", Plans.PRO, ask("oi"), "pt", List.of());
     for (int i = 0; i < 3; i++) {
-      assertThatThrownBy(() -> bip.answer("u1", Plans.FREE, ask("oi"), "pt", List.of()))
+      assertThatThrownBy(() -> bip.answer("u1", Plans.PRO, ask("oi"), "pt", List.of()))
           .isInstanceOf(ApiException.class);
     }
-    assertThat(bip.usage("u1", Plans.FREE).used()).isEqualTo(BipChat.PER_MINUTE);
+    assertThat(bip.usage("u1", Plans.PRO).used()).isEqualTo(BipChat.PER_MINUTE);
   }
 
   static class MutableClock extends Clock {

@@ -14,6 +14,7 @@ import java.util.Set;
  *
  * <ul>
  *   <li>mais conversas com o Bip por dia ({@link #bipDailyLimit});
+ *   <li>mais áudio-notícias por dia ({@link #audioDailyLimit});
  *   <li>selo de verificação no perfil e nos comentários;
  *   <li>personalização completa do perfil ({@link #PRO_PROFILE_FIELDS}, {@link #FREE_ACCENTS});
  *   <li>roteiro de vídeo sobre as notícias feito pelo Bip.
@@ -24,9 +25,19 @@ public final class Plans {
   public static final String PRO = "pro";
 
   /** Mensagens ao Bip por dia (conversa e roteiros somam na mesma conta). */
-  public static final int BIP_DAILY_FREE = 15;
+  public static final int BIP_DAILY_FREE = 5;
 
-  public static final int BIP_DAILY_PRO = 150;
+  /** O Pro tem 30 mensagens a mais por dia que o grátis. */
+  public static final int BIP_DAILY_PRO = BIP_DAILY_FREE + 30;
+
+  /**
+   * Áudio-notícias por dia: cada matéria diferente conta uma vez (ouvir de novo a mesma não
+   * gasta).
+   */
+  public static final int AUDIO_DAILY_FREE = 3;
+
+  /** O Pro tem 20 áudio-notícias a mais por dia que o grátis. */
+  public static final int AUDIO_DAILY_PRO = AUDIO_DAILY_FREE + 20;
 
   /** Campos do perfil que só aparecem e só podem ser editados no Pro. */
   public static final Set<String> PRO_PROFILE_FIELDS = Set.of("headline", "location", "website");
@@ -58,6 +69,10 @@ public final class Plans {
 
   public static int bipDailyLimit(String plan) {
     return PRO.equals(plan) ? BIP_DAILY_PRO : BIP_DAILY_FREE;
+  }
+
+  public static int audioDailyLimit(String plan) {
+    return PRO.equals(plan) ? AUDIO_DAILY_PRO : AUDIO_DAILY_FREE;
   }
 
   /** Selo: quem já foi verificado à mão (donos) ou quem é Pro. */

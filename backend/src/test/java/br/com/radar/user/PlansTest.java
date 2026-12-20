@@ -41,6 +41,16 @@ class PlansTest {
   }
 
   @Test
+  void dailyLimitsOfEachPlan() {
+    // Grátis: 5 conversas com o Bip e 3 áudio-notícias por dia. Pro: +30 e +20.
+    assertThat(Plans.bipDailyLimit(Plans.FREE)).isEqualTo(5);
+    assertThat(Plans.bipDailyLimit(Plans.PRO)).isEqualTo(35);
+    assertThat(Plans.audioDailyLimit(Plans.FREE)).isEqualTo(3);
+    assertThat(Plans.audioDailyLimit(Plans.PRO)).isEqualTo(23);
+    assertThat(Plans.audioDailyLimit(null)).isEqualTo(3);
+  }
+
+  @Test
   void freeProfileRefusesProFieldsButAllowsClearingThem() {
     UserRepository.requireFree(update(null, null, null, "radar"));
     UserRepository.requireFree(update("", "", "", null));
@@ -60,6 +70,8 @@ class PlansTest {
     assertThat(free.get("accentColors")).isEqualTo(List.of("radar", "link", "purple"));
     var pro = UserRepository.planInfo(Map.of("planExpiresAt", "2027-01-01T00:00:00Z"), Plans.PRO);
     assertThat(pro.get("bipDailyLimit")).isEqualTo(Plans.BIP_DAILY_PRO);
+    assertThat(pro.get("audioDailyLimit")).isEqualTo(Plans.AUDIO_DAILY_PRO);
+    assertThat(free.get("audioDailyLimit")).isEqualTo(Plans.AUDIO_DAILY_FREE);
     assertThat(pro.get("expiresAt")).isEqualTo("2027-01-01T00:00:00Z");
     assertThat((List<?>) pro.get("accentColors")).hasSize(7);
   }

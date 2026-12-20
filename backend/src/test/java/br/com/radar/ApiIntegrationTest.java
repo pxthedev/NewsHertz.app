@@ -1906,6 +1906,36 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void audioNewsHasADailyQuotaPerPlanCountingEachArticleOnce() throws Exception {
+    var quota =
+        new br.com.radar.content.AudioQuota(
+            new org.springframework.jdbc.core.JdbcTemplate(dataSource));
+    String person = "quota-" + UUID.randomUUID();
+    for (int i = 1; i <= br.com.radar.user.Plans.AUDIO_DAILY_FREE; i++)
+      quota.charge(person, "free", "materia-" + i);
+    // A mesma matéria de novo não gasta.
+    quota.charge(person, "free", "materia-1");
+    var usage = quota.usage(person, "free");
+    assertThat(usage.used()).isEqualTo(br.com.radar.user.Plans.AUDIO_DAILY_FREE);
+    assertThat(usage.remaining()).isZero();
+    assertThatThrownBy(() -> quota.charge(person, "free", "materia-nova"))
+        .isInstanceOfSatisfying(
+            br.com.radar.common.ApiException.class,
+            e -> {
+              assertThat(e.code).isEqualTo("plan_limit");
+              assertThat(e.status.value()).isEqualTo(429);
+            });
+    // Virando Pro no mesmo dia, ganha as 20 a mais.
+    quota.charge(person, "pro", "materia-nova");
+    assertThat(quota.usage(person, "pro").remaining())
+        .isEqualTo(br.com.radar.user.Plans.AUDIO_DAILY_PRO - 4);
+
+    mvc.perform(get("/v1/audio/usage").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.limit").value(br.com.radar.user.Plans.AUDIO_DAILY_FREE));
+  }
+
+  @Test
   void webAppIsServedUnderAppWithoutSignIn() throws Exception {
     var dir = java.nio.file.Path.of("target/test-web");
     java.nio.file.Files.createDirectories(dir);

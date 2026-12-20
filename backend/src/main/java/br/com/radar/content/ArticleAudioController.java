@@ -25,10 +25,26 @@ public class ArticleAudioController {
 
   private final ContentRepository articles;
   private final ArticleAudio audio;
+  private final AudioQuota quota;
+  private final br.com.radar.user.UserRepository users;
 
-  public ArticleAudioController(ContentRepository articles, ArticleAudio audio) {
+  public ArticleAudioController(
+      ContentRepository articles,
+      ArticleAudio audio,
+      AudioQuota quota,
+      br.com.radar.user.UserRepository users) {
     this.articles = articles;
     this.audio = audio;
+    this.quota = quota;
+    this.users = users;
+  }
+
+  /** Quantas áudio-notícias a pessoa já usou hoje e o limite do plano dela. */
+  @GetMapping("/v1/audio/usage")
+  AudioQuota.Usage usage(
+      @org.springframework.security.core.annotation.AuthenticationPrincipal
+          org.springframework.security.oauth2.jwt.Jwt jwt) {
+    return quota.usage(jwt.getSubject(), users.plan(jwt.getSubject()));
   }
 
   @GetMapping("/v1/articles/{id}/audio")
@@ -39,13 +55,21 @@ public class ArticleAudioController {
   /** Texto completo que o app leu no site do veículo (opcional). */
   record AudioRequest(@jakarta.validation.constraints.Size(max = 60_000) String text) {}
 
+  /**
+   * Pede o áudio da matéria. Conta na cota diária do plano (cada matéria uma vez por dia); quando o
+   * áudio está desligado no servidor, não conta.
+   */
   @PostMapping("/v1/articles/{id}/audio")
   ArticleAudio.Status request(
+      @org.springframework.security.core.annotation.AuthenticationPrincipal
+          org.springframework.security.oauth2.jwt.Jwt jwt,
       @PathVariable String id,
       @org.springframework.web.bind.annotation.RequestBody(required = false)
           @jakarta.validation.Valid
           AudioRequest body) {
-    return audio.request(published(id), body == null ? null : body.text());
+    var article = published(id);
+    if (audio.enabled()) quota.charge(jwt.getSubject(), users.plan(jwt.getSubject()), article.id());
+    return audio.request(article, body == null ? null : body.text());
   }
 
   @GetMapping("/m/{id}/audio.wav")
