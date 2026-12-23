@@ -9,7 +9,7 @@ void main() {
   testWidgets('abre nas boas-vindas', (tester) async {
     await tester.pumpWidget(RadarApp(state: AppState()));
     expect(find.text('Tecnologia, antes de todo mundo.'), findsOneWidget);
-    expect(find.text('Começar'), findsOneWidget);
+    expect(find.text('Continuar com email'), findsOneWidget);
   });
 
   test('estimativa do onboarding bate com o design (IA + Segurança + Programação)', () {

@@ -19,6 +19,12 @@ enum BipMood {
 
   /// Olhar para cima e para o lado, boca de lado.
   thinking,
+
+  /// As duas barras viram mãos e tapam os olhos: a pessoa digita a senha.
+  covering,
+
+  /// Uma das mãos desce e ele espia: a senha está visível.
+  peeking,
 }
 
 /// Bip animado: pisca, flutua de leve e, quando [talking] muda, fala por
@@ -178,10 +184,13 @@ class _BipPainter extends CustomPainter {
       ..strokeWidth = 14
       ..strokeCap = StrokeCap.round;
     final wave = mouth;
-    canvas.drawLine(
-        const Offset(158, 86), Offset(186 + 12 * wave, 86), barPaint);
-    canvas.drawLine(
-        const Offset(158, 112), Offset(176 + 20 * wave, 112), barPaint);
+    final hands = mood == BipMood.covering || mood == BipMood.peeking;
+    if (!hands) {
+      canvas.drawLine(
+          const Offset(158, 86), Offset(186 + 12 * wave, 86), barPaint);
+      canvas.drawLine(
+          const Offset(158, 112), Offset(176 + 20 * wave, 112), barPaint);
+    }
     if (mood == BipMood.alert) {
       canvas.drawCircle(
           const Offset(198, 66), 9, Paint()..color = RColors.urgent);
@@ -216,6 +225,18 @@ class _BipPainter extends CustomPainter {
       }
     }
 
+    // Mãos: as barras saem do lado e vão para o rosto.
+    if (hands) {
+      final hand = Paint()
+        ..color = _bars
+        ..strokeWidth = 20
+        ..strokeCap = StrokeCap.round;
+      final (left, right) =
+          mood == BipMood.covering ? (91.0, 91.0) : (110.0, 80.0);
+      canvas.drawLine(Offset(57, left), Offset(73, left), hand);
+      canvas.drawLine(Offset(97, right), Offset(113, right), hand);
+    }
+
     // Boca.
     final stroke = Paint()
       ..color = _ink
@@ -230,7 +251,7 @@ class _BipPainter extends CustomPainter {
           ink);
     } else {
       switch (mood) {
-        case BipMood.neutral:
+        case BipMood.neutral || BipMood.covering:
           canvas.drawPath(
               Path()
                 ..moveTo(m.dx - 10, m.dy - 2)
@@ -246,7 +267,7 @@ class _BipPainter extends CustomPainter {
         case BipMood.alert:
           canvas.drawOval(
               Rect.fromCenter(center: m, width: 14, height: 18), ink);
-        case BipMood.thinking:
+        case BipMood.thinking || BipMood.peeking:
           canvas.drawLine(
               m + const Offset(-6, 2), m + const Offset(9, -3), stroke);
       }

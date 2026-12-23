@@ -1299,4 +1299,111 @@ const _translations = <String, (String, String)>{
     'Google sign-in wasn’t completed. Tap again to sign in with the browser.',
     'El acceso con Google no se completó. Toca de nuevo para entrar con el navegador.',
   ),
+  'Continuar com email': (
+    'Continue with email',
+    'Continuar con correo',
+  ),
+  'Crie sua conta e o Bip separa o que importa pra você.': (
+    'Create your account and Bip picks what matters to you.',
+    'Crea tu cuenta y Bip separa lo que te importa.',
+  ),
+  'Que bom te ver de novo': (
+    'Good to see you again',
+    'Qué bueno verte de nuevo',
+  ),
+  'Entre para continuar de onde parou.': (
+    'Sign in to pick up where you left off.',
+    'Inicia sesión para seguir donde lo dejaste.',
+  ),
+  'Qual é o seu email?': (
+    'What’s your email?',
+    '¿Cuál es tu correo?',
+  ),
+  'É com ele que você entra no app.': (
+    'You’ll use it to sign in.',
+    'Con él entras en la app.',
+  ),
+  'Crie uma senha': (
+    'Create a password',
+    'Crea una contraseña',
+  ),
+  'Crie uma nova senha': (
+    'Create a new password',
+    'Crea una nueva contraseña',
+  ),
+  'Pode digitar, eu não olho.': (
+    'Go ahead and type, I’m not looking.',
+    'Escribe tranquilo, no miro.',
+  ),
+  'Como posso te chamar?': (
+    'What should I call you?',
+    '¿Cómo te llamo?',
+  ),
+  'Seu nome aparece no perfil e na comunidade.': (
+    'Your name shows on your profile and in the community.',
+    'Tu nombre aparece en el perfil y en la comunidad.',
+  ),
+  'Vamos criar outra senha': (
+    'Let’s create another password',
+    'Vamos a crear otra contraseña',
+  ),
+  'Informe seu email e eu te mando um link.': (
+    'Enter your email and I’ll send you a link.',
+    'Ingresa tu correo y te envío un enlace.',
+  ),
+  'Confira seu email': (
+    'Check your email',
+    'Revisa tu correo',
+  ),
+  'Se houver uma conta com esse endereço, o link chega em alguns minutos. Olhe também o spam.': (
+    'If there’s an account with that address, the link will arrive in a few minutes. Check your spam too.',
+    'Si hay una cuenta con esa dirección, el enlace llegará en unos minutos. Revisa también el spam.',
+  ),
+  'Voltar para o login': (
+    'Back to sign in',
+    'Volver al inicio de sesión',
+  ),
+  'Passo {n} de 3': (
+    'Step {n} of 3',
+    'Paso {n} de 3',
+  ),
+  'Mostrar': (
+    'Show',
+    'Mostrar',
+  ),
+  'Ocultar': (
+    'Hide',
+    'Ocultar',
+  ),
+  'Tudo certo com a senha.': (
+    'Your password is good to go.',
+    'Tu contraseña está lista.',
+  ),
+  'Falta 1 caractere.': (
+    '1 more character.',
+    'Falta 1 carácter.',
+  ),
+  'Faltam {n} caracteres.': (
+    '{n} more characters.',
+    'Faltan {n} caracteres.',
+  ),
+  'Pronto!': (
+    'All set!',
+    '¡Listo!',
+  ),
+  'Pronto, {name}!': (
+    'All set, {name}!',
+    '¡Listo, {name}!',
+  ),
+  'Sua conta está pronta. Agora escolha os assuntos que você quer acompanhar.': (
+    'Your account is ready. Now choose the topics you want to follow.',
+    'Tu cuenta está lista. Ahora elige los temas que quieres seguir.',
+  ),
+  'Escolher meus tópicos': (
+    'Choose my topics',
+    'Elegir mis temas',
+  ),
+  'Enviar link': ('Send link', 'Enviar enlace'),
+  'Salvar nova senha': ('Save new password', 'Guardar nueva contraseña'),
+  'Aguarde…': ('Please wait…', 'Espera…'),
 };

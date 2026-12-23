@@ -1,26 +1,20 @@
-import '../l10n/app_copy.dart';
-
-import 'package:material_ui/material_ui.dart';
-import '../data/api/api_client.dart';
-import '../data/api/http_repository.dart';
-import '../data/repository.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import 'package:material_ui/material_ui.dart';
+
+import '../data/repository.dart';
+import '../l10n/app_copy.dart';
 import '../services/supabase_bridge.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
-import '../widgets/primitives.dart';
-import 'onboarding/topics_screen.dart';
-import 'root_shell.dart';
-import '../services/legal_links.dart';
-import '../services/platform_services.dart';
+import '../widgets/account_widgets.dart';
+import '../widgets/bip.dart';
 import '../widgets/delete_account_button.dart';
+import '../widgets/primitives.dart';
 import '../widgets/sign_out_button.dart';
+import 'account_auth.dart';
 
-enum _Mode { login, register, forgot, reset }
+/// O cadastro tem um passo por vez: email, senha e nome.
+enum _View { login, email, password, name, forgot, sent, reset }
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, this.resetToken, this.register = false});
@@ -30,28 +24,28 @@ class AccountScreen extends StatefulWidget {
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
-class _AccountScreenState extends State<AccountScreen> {
-  final _form = GlobalKey<FormState>();
+class _AccountScreenState extends State<AccountScreen>
+    with AccountAuth<AccountScreen> {
+  static const _minPassword = 8;
+  static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _confirmPassword = TextEditingController();
-  late _Mode _mode;
-  bool _busy = false;
+  late final _View _first = widget.resetToken != null
+      ? _View.reset
+      : widget.register
+          ? _View.email
+          : _View.login;
+  late _View _view = _first;
   bool _visible = false;
-  String? _error;
-  String? _message;
-  ApiClient? get _api => AppScope.read(context).repo is HttpRepository
-      ? (AppScope.read(context).repo as HttpRepository).api
-      : null;
+
   @override
   void initState() {
     super.initState();
-    _mode = widget.resetToken != null
-        ? _Mode.reset
-        : widget.register
-            ? _Mode.register
-            : _Mode.login;
+    for (final field in [_name, _email, _password]) {
+      field.addListener(_typed);
+    }
   }
 
   @override
@@ -59,171 +53,167 @@ class _AccountScreenState extends State<AccountScreen> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
-    _confirmPassword.dispose();
     super.dispose();
   }
 
-  void _change(_Mode mode) {
-    if (_busy) return;
+  /// O botão, a regra da senha e o Bip acompanham o que é digitado.
+  void _typed() => setState(() {});
+
+  bool get _emailOk => _emailPattern.hasMatch(_email.text.trim());
+  bool get _passwordOk => _password.text.length >= _minPassword;
+
+  bool get _canContinue => switch (_view) {
+        _View.email || _View.forgot => _emailOk,
+        _View.password || _View.reset => _passwordOk,
+        _View.name => _name.text.trim().isNotEmpty,
+        _View.login => _emailOk && _password.text.isNotEmpty,
+        _View.sent => true,
+      };
+
+  int get _step => switch (_view) {
+        _View.email => 1,
+        _View.password => 2,
+        _View.name => 3,
+        _ => 0,
+      };
+
+  BipMood get _mood {
+    if (error != null) return BipMood.alert;
+    final secret = _view == _View.password ||
+        _view == _View.reset ||
+        (_view == _View.login && _password.text.isNotEmpty);
+    if (!secret) return BipMood.neutral;
+    return _visible ? BipMood.peeking : BipMood.covering;
+  }
+
+  void _go(_View view) {
+    if (busy) return;
     setState(() {
-      _mode = mode;
-      _error = null;
-      _message = null;
-      _password.clear();
-      _confirmPassword.clear();
-      _form.currentState?.reset();
+      // A senha só acompanha a pessoa entre os passos do cadastro.
+      final registering = view == _View.password || view == _View.name;
+      if (!registering && view != _View.email) _password.clear();
+      _view = view;
+      _visible = false;
+      error = null;
+      message = null;
     });
   }
 
-  Future<void> _run(Future<void> Function() task) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-      _message = null;
-    });
-    try {
-      await task();
-    } on GoogleSignInException catch (e) {
-      if (mounted) {
-        setState(() => e.code == GoogleSignInExceptionCode.canceled
-            ? _message =
-                'O login com o Google não foi concluído. Toque de novo para entrar pelo navegador.'
-            : _error = 'Não foi possível entrar com Google. Tente novamente.');
-      }
-    } on SignInWithAppleAuthorizationException catch (e) {
-      if (mounted && e.code != AuthorizationErrorCode.canceled) {
-        setState(() =>
-            _error = 'Não foi possível entrar com a Apple. Tente novamente.');
-      }
-    } on AuthException catch (e) {
-      if (mounted && e.code != 'flow_state_not_found') {
-        setState(() =>
-            _error = 'Não foi possível autenticar sua conta. Tente novamente.');
-      }
-    } on RepoException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on Object {
-      if (mounted) {
-        setState(() => _error = 'Não foi possível concluir. Tente novamente.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  _View? get _previous => switch (_view) {
+        _View.password => _View.email,
+        _View.name => _View.password,
+        _View.forgot => _View.login,
+        _View.sent => _View.forgot,
+        _View.email when _first == _View.login => _View.login,
+        _View.login when _first == _View.email => _View.email,
+        _ => null,
+      };
 
-  Future<void> _finishAccount() async {
-    final state = AppScope.read(context);
-    await state.reloadIdentity();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-          builder: (_) =>
-              state.onboarded ? const RootShell() : const TopicsScreen()),
-      (_) => false,
-    );
-  }
-
-  void _requireApi() {
-    if (_api == null) {
-      throw const RepoException(
-          'O acesso à conta está indisponível nesta versão. Conecte o aplicativo ao servidor e tente novamente.');
-    }
+  void _back() {
+    final previous = _previous;
+    previous == null ? Navigator.of(context).maybePop() : _go(previous);
   }
 
   Future<void> _submit() async {
-    if (!(_form.currentState?.validate() ?? false)) return;
-    await _run(() async {
-      _requireApi();
-      switch (_mode) {
-        case _Mode.login:
-          await _api!.signIn(_email.text, _password.text);
-          _password.clear();
-          await _finishAccount();
-        case _Mode.register:
-          await _api!.signUp(_name.text, _email.text, _password.text);
-          _password.clear();
-          await _finishAccount();
-        case _Mode.forgot:
-          await _api!.forgotPassword(_email.text);
-          if (mounted) {
-            setState(() => _message =
-                'Se esse email tiver uma conta, você receberá um link para criar outra senha.');
+    if (busy || !_canContinue) return;
+    switch (_view) {
+      case _View.email:
+        _go(_View.password);
+      case _View.password:
+        _go(_View.name);
+      case _View.sent:
+        _go(_View.login);
+      case _View.login:
+        await runAccount(() async {
+          requireApi();
+          await api!.signIn(_email.text, _password.text);
+          await finishAccount();
+        });
+      case _View.name:
+        await runAccount(() async {
+          requireApi();
+          try {
+            await api!.signUp(_name.text, _email.text, _password.text);
+          } on RepoException catch (e) {
+            // Email que já tem conta: volta ao passo em que dá para trocar.
+            if (e.statusCode == 409 && mounted) {
+              setState(() => _view = _View.email);
+            }
+            rethrow;
           }
-        case _Mode.reset:
-          await _api!.resetPassword(widget.resetToken!, _password.text);
-          _password.clear();
-          if (mounted) {
-            setState(() {
-              _mode = _Mode.login;
-              _message = 'Senha alterada. Entre com sua nova senha.';
-            });
-          }
-      }
-    });
+          await finishAccount(ready: true);
+        });
+      case _View.forgot:
+        await runAccount(() async {
+          requireApi();
+          await api!.forgotPassword(_email.text);
+          if (mounted) setState(() => _view = _View.sent);
+        });
+      case _View.reset:
+        await runAccount(() async {
+          requireApi();
+          await api!.resetPassword(widget.resetToken!, _password.text);
+          if (!mounted) return;
+          setState(() {
+            _password.clear();
+            _visible = false;
+            _view = _View.login;
+            message = 'Senha alterada. Entre com sua nova senha.';
+          });
+        });
+    }
   }
 
-  /// "Continuar com Apple" aparece ao lado do Google (App Store, regra 4.8).
-  /// No iPhone usa a folha nativa; na web e no Android, o fluxo do Supabase.
-  /// Desligado até o Sign In with Apple estar configurado na Apple e no
-  /// Supabase: ligue com --dart-define=ENABLE_APPLE_SIGN_IN=true.
-  bool get _offersApple =>
-      SupabaseBridge.appleEnabled &&
-      (kIsWeb ||
-          defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android);
+  Future<void> _link(bool apple) => runAccount(() async {
+        requireApi();
+        if (!SupabaseBridge.ready) {
+          throw const RepoException(
+              'O login social ainda não está disponível nesta versão. Use email e senha.');
+        }
+        final token = await SupabaseBridge.socialToken(apple: apple);
+        await api!.linkSocial(token);
+        if (mounted) setState(() => message = 'Acesso vinculado à sua conta.');
+      });
 
-  Future<void> _social(bool apple) => _run(() async {
-        _requireApi();
-        if (!SupabaseBridge.ready) {
-          throw const RepoException(
-              'O login social ainda não está disponível nesta versão. Use email e senha.');
-        }
-        final token = await SupabaseBridge.socialToken(apple: apple);
-        await _api!.socialSignIn(token);
-        await _finishAccount();
-      });
-  Future<void> _link(bool apple) => _run(() async {
-        _requireApi();
-        if (!SupabaseBridge.ready) {
-          throw const RepoException(
-              'O login social ainda não está disponível nesta versão. Use email e senha.');
-        }
-        final token = await SupabaseBridge.socialToken(apple: apple);
-        await _api!.linkSocial(token);
-        if (mounted) setState(() => _message = 'Acesso vinculado à sua conta.');
-      });
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final account = state.isAccount &&
-        !(_api?.sessionExpired ?? false) &&
+        !(api?.sessionExpired ?? false) &&
         widget.resetToken == null;
     if (account) return _accountView(context, state);
-    final title = switch (_mode) {
-      _Mode.login => 'Entrar no NewsHertz',
-      _Mode.register => 'Criar sua conta',
-      _Mode.forgot => 'Recuperar senha',
-      _Mode.reset => 'Criar nova senha'
+    final canGoBack = _previous != null || Navigator.of(context).canPop();
+    final (title, subtitle) = switch (_view) {
+      _View.login => (
+          'Que bom te ver de novo',
+          'Entre para continuar de onde parou.'
+        ),
+      _View.email => (
+          'Qual é o seu email?',
+          'É com ele que você entra no app.'
+        ),
+      _View.password => ('Crie uma senha', 'Pode digitar, eu não olho.'),
+      _View.name => (
+          'Como posso te chamar?',
+          'Seu nome aparece no perfil e na comunidade.'
+        ),
+      _View.forgot => (
+          'Vamos criar outra senha',
+          'Informe seu email e eu te mando um link.'
+        ),
+      _View.sent => (
+          'Confira seu email',
+          'Se houver uma conta com esse endereço, o link chega em alguns minutos. Olhe também o spam.'
+        ),
+      _View.reset => ('Crie uma nova senha', 'Pode digitar, eu não olho.'),
     };
-    final subtitle = switch (_mode) {
-      _Mode.login =>
-        'Bom te ver de novo. Suas notícias continuam de onde você parou.',
-      _Mode.register =>
-        'Crie sua conta para escolher seus interesses e montar seu feed.',
-      _Mode.forgot =>
-        'Informe o email da sua conta. Enviamos um link para você criar uma nova senha.',
-      _Mode.reset => 'Escolha uma nova senha com pelo menos 8 caracteres.',
-    };
-    final social = _mode == _Mode.login || _mode == _Mode.register;
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0),
-      body: Stack(
-        children: [
+    return PopScope(
+      canPop: _previous == null && !busy,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Scaffold(
+        body: Stack(children: [
           const Positioned(
               top: 0,
               left: 0,
@@ -235,70 +225,252 @@ class _AccountScreenState extends State<AccountScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                  children: [
-                    const Align(
-                        alignment: Alignment.centerLeft,
-                        child: ExcludeSemantics(child: AppIcon(size: 52))),
-                    const SizedBox(height: 24),
-                    Semantics(
-                        header: true,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    // Teclado aberto ou tela baixa: os links rolam com o
+                    // conteúdo e só o botão fica fixo.
+                    final compact = box.maxHeight < 480;
+                    return Column(children: [
+                      _header(context, canGoBack),
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: BipAvatar(
+                                  size: compact ? 76 : 120,
+                                  mood: _mood,
+                                  idleLoops: 3),
+                            ),
+                            const SizedBox(height: 10),
+                            Semantics(
+                                header: true,
+                                child: Text(context.tr(title),
+                                    style: RText.title1)),
+                            const SizedBox(height: 6),
+                            Text(context.tr(subtitle),
+                                style: RText.callout
+                                    .withColor(RColors.textSecondary)),
+                            const SizedBox(height: 18),
+                            ..._content(context),
+                            if (error != null) ...[
+                              const SizedBox(height: 16),
+                              AccountNotice(text: error!, error: true),
+                            ],
+                            if (message != null) ...[
+                              const SizedBox(height: 16),
+                              AccountNotice(text: message!),
+                            ],
+                            if (compact) _links(context),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                         child:
-                            Text(context.tr(title), style: RText.largeTitle)),
-                    const SizedBox(height: 8),
-                    Text(context.tr(subtitle),
-                        style: RText.callout.withColor(RColors.textSecondary)),
-                    const SizedBox(height: 28),
-                    if (social) ...[
-                      if (_offersApple) ...[
-                        _AppleButton(
-                            onPressed: _busy ? null : () => _social(true)),
-                        const SizedBox(height: 10),
-                      ],
-                      _SocialButton(
-                          label: 'Continuar com Google',
-                          icon: TablerIcons.brand_google,
-                          onPressed: _busy ? null : () => _social(false)),
-                      const SizedBox(height: 24),
-                      _OrDivider(label: context.tr('ou com seu email')),
-                      const SizedBox(height: 24),
-                    ],
-                    _formFields(context),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      _Notice(text: _error!, error: true),
-                    ],
-                    if (_message != null) ...[
-                      const SizedBox(height: 16),
-                      _Notice(text: _message!),
-                    ],
-                    const SizedBox(height: 20),
-                    RButton(
-                        _busy
-                            ? 'Aguarde…'
-                            : switch (_mode) {
-                                _Mode.login => 'Entrar',
-                                _Mode.register => 'Criar conta',
-                                _Mode.forgot => 'Enviar link',
-                                _Mode.reset => 'Salvar nova senha'
-                              },
-                        onPressed: _busy ? null : _submit),
-                    const SizedBox(height: 20),
-                    _switchRow(context),
-                    if (social) ...[
-                      const SizedBox(height: 28),
-                      const _LegalNotice(),
-                    ],
-                  ],
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          _button(),
+                          if (!compact) _links(context),
+                        ]),
+                      ),
+                    ]);
+                  },
                 ),
               ),
             ),
           ),
-        ],
+        ]),
       ),
     );
   }
+
+  Widget _header(BuildContext context, bool canGoBack) => SizedBox(
+        height: 52,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(children: [
+            SizedBox(
+              width: RSize.minTap,
+              child: canGoBack
+                  ? CircleButton(
+                      icon: Icons.chevron_left,
+                      label: context.tr('Voltar'),
+                      onTap: busy ? null : _back)
+                  : null,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: _step == 0
+                  ? const SizedBox.shrink()
+                  : Semantics(
+                      label: context.tr('Passo {n} de 3', {'n': _step}),
+                      child: _Segments(filled: _step, total: 3, height: 4)),
+            ),
+            const SizedBox(width: 58),
+          ]),
+        ),
+      );
+
+  List<Widget> _content(BuildContext context) => switch (_view) {
+        _View.login => [
+            if (offersApple) ...[
+              AppleButton(onPressed: busy ? null : () => social(true)),
+              const SizedBox(height: 10),
+            ],
+            GoogleButton(onPressed: busy ? null : () => social(false)),
+            const SizedBox(height: 18),
+            OrDivider(label: context.tr('ou com seu email')),
+            const SizedBox(height: 14),
+            AutofillGroup(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _emailField(context, next: true),
+                    const SizedBox(height: 14),
+                    _passwordField(context),
+                  ]),
+            ),
+          ],
+        _View.email || _View.password => [
+            // O email continua montado no passo da senha para o gerenciador de
+            // senhas salvar os dois juntos.
+            AutofillGroup(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ExcludeFocus(
+                      excluding: _view != _View.email,
+                      child: Offstage(
+                          offstage: _view != _View.email,
+                          child: _emailField(context, autofocus: true)),
+                    ),
+                    if (_view == _View.password) ...[
+                      _passwordField(context, creating: true),
+                      const SizedBox(height: 12),
+                      _PasswordRule(
+                          length: _password.text.length, min: _minPassword),
+                    ],
+                  ]),
+            ),
+          ],
+        _View.name => [
+            const _FieldLabel('Nome'),
+            TextFormField(
+                key: const ValueKey('name'),
+                controller: _name,
+                autofocus: true,
+                decoration: _decoration(context, 'Seu nome'),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.name],
+                maxLength: 80,
+                enabled: !busy,
+                onEditingComplete: _submit),
+          ],
+        _View.forgot => [_emailField(context, autofocus: true)],
+        _View.sent => const [],
+        _View.reset => [
+            AutofillGroup(child: _passwordField(context, creating: true)),
+            const SizedBox(height: 12),
+            _PasswordRule(length: _password.text.length, min: _minPassword),
+          ],
+      };
+
+  Widget _emailField(BuildContext context,
+          {bool next = false, bool autofocus = false}) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const _FieldLabel('Email'),
+        TextFormField(
+            key: const ValueKey('email'),
+            controller: _email,
+            autofocus: autofocus,
+            decoration: _decoration(context, 'voce@email.com'),
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: next ? TextInputAction.next : TextInputAction.done,
+            autofillHints: const [AutofillHints.username, AutofillHints.email],
+            autocorrect: false,
+            maxLength: 254,
+            enabled: !busy,
+            // Sem isto, "concluído" fecha o teclado entre um passo e outro.
+            onEditingComplete: next ? null : _submit),
+      ]);
+
+  Widget _passwordField(BuildContext context, {bool creating = false}) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const _FieldLabel('Senha'),
+        TextFormField(
+            key: const ValueKey('password'),
+            controller: _password,
+            autofocus: creating,
+            decoration: _decoration(context, 'Sua senha',
+                suffix: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: TextButton(
+                    onPressed: () => setState(() => _visible = !_visible),
+                    child: Semantics(
+                      label: context
+                          .tr(_visible ? 'Ocultar senha' : 'Mostrar senha'),
+                      excludeSemantics: true,
+                      child: Text(context.tr(_visible ? 'Ocultar' : 'Mostrar'),
+                          style:
+                              RText.subheadlineEmph.withColor(RColors.radar)),
+                    ),
+                  ),
+                )),
+            obscureText: !_visible,
+            enableSuggestions: false,
+            autocorrect: false,
+            textInputAction: TextInputAction.done,
+            autofillHints: [
+              creating ? AutofillHints.newPassword : AutofillHints.password
+            ],
+            enabled: !busy,
+            onEditingComplete: _submit),
+      ]);
+
+  Widget _button() => RButton(
+      busy
+          ? 'Aguarde…'
+          : switch (_view) {
+              _View.login => 'Entrar',
+              _View.email || _View.password => 'Continuar',
+              _View.name => 'Criar conta',
+              _View.forgot => 'Enviar link',
+              _View.sent => 'Voltar para o login',
+              _View.reset => 'Salvar nova senha',
+            },
+      onPressed: busy || !_canContinue ? null : _submit);
+
+  Widget _links(BuildContext context) =>
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_view == _View.login)
+          _TextLink('Esqueci minha senha',
+              onTap: busy ? null : () => _go(_View.forgot)),
+        if (_view == _View.login || _view == _View.email)
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                  context.tr(_view == _View.login
+                      ? 'Ainda não tem conta?'
+                      : 'Já tem conta?'),
+                  style: RText.subheadline.withColor(RColors.textSecondary)),
+              _view == _View.login
+                  ? _TextLink('Criar conta',
+                      onTap: busy ? null : () => _go(_View.email),
+                      emphasized: true)
+                  : _TextLink('Entrar',
+                      onTap: busy ? null : () => _go(_View.login),
+                      emphasized: true),
+            ],
+          ),
+        if (_view == _View.login) ...[
+          const SizedBox(height: 4),
+          const LegalNotice(),
+        ],
+      ]);
 
   /// Conta já conectada: nome, email, vincular acessos, sair e excluir.
   Widget _accountView(BuildContext context, AppState state) => Scaffold(
@@ -318,29 +490,29 @@ class _AccountScreenState extends State<AccountScreen> {
                   ],
                   const SizedBox(height: 24),
                   if (SupabaseBridge.ready) ...[
-                    _SocialButton(
+                    SocialButton(
                         label: 'Vincular Google',
                         icon: TablerIcons.brand_google,
-                        onPressed: _busy ? null : () => _link(false)),
-                    if (_offersApple) ...[
+                        onPressed: busy ? null : () => _link(false)),
+                    if (offersApple) ...[
                       const SizedBox(height: 10),
-                      _SocialButton(
+                      SocialButton(
                           label: 'Vincular Apple',
                           icon: TablerIcons.brand_apple,
-                          onPressed: _busy ? null : () => _link(true)),
+                          onPressed: busy ? null : () => _link(true)),
                     ],
                     const SizedBox(height: 16),
                   ],
                   const SignOutButton(),
                   const SizedBox(height: 12),
                   const DeleteAccountButton(),
-                  if (_error != null) ...[
+                  if (error != null) ...[
                     const SizedBox(height: 16),
-                    _Notice(text: _error!, error: true),
+                    AccountNotice(text: error!, error: true),
                   ],
-                  if (_message != null) ...[
+                  if (message != null) ...[
                     const SizedBox(height: 16),
-                    _Notice(text: _message!),
+                    AccountNotice(text: message!),
                   ],
                 ],
               ),
@@ -348,169 +520,79 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ),
       );
-
-  Widget _formFields(BuildContext context) {
-    final newPassword = _mode == _Mode.register || _mode == _Mode.reset;
-    return Form(
-      key: _form,
-      child: AutofillGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_mode == _Mode.register) ...[
-              const _FieldLabel('Nome'),
-              TextFormField(
-                  controller: _name,
-                  decoration: _decoration(
-                      context, 'Como quer ser chamado', TablerIcons.user),
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.name],
-                  maxLength: 80,
-                  enabled: !_busy,
-                  validator: (value) => (value?.trim().isEmpty ?? true)
-                      ? context.tr('Informe seu nome.')
-                      : null),
-              const SizedBox(height: 16),
-            ],
-            if (_mode != _Mode.reset) ...[
-              const _FieldLabel('Email'),
-              TextFormField(
-                  controller: _email,
-                  decoration:
-                      _decoration(context, 'voce@email.com', TablerIcons.mail),
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: _mode == _Mode.forgot
-                      ? TextInputAction.done
-                      : TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  autocorrect: false,
-                  maxLength: 254,
-                  enabled: !_busy,
-                  validator: (value) => value != null &&
-                          RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                              .hasMatch(value.trim())
-                      ? null
-                      : context.tr('Informe um email válido.'),
-                  onFieldSubmitted:
-                      _mode == _Mode.forgot ? (_) => _submit() : null),
-              const SizedBox(height: 16),
-            ],
-            if (_mode != _Mode.forgot) ...[
-              Row(children: [
-                const Expanded(child: _FieldLabel('Senha')),
-                if (_mode == _Mode.login)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _TextLink('Esqueci minha senha',
-                        onTap: _busy ? null : () => _change(_Mode.forgot)),
-                  ),
-              ]),
-              TextFormField(
-                  controller: _password,
-                  decoration: _decoration(
-                      context,
-                      newPassword ? 'Pelo menos 8 caracteres' : 'Sua senha',
-                      TablerIcons.lock,
-                      suffix: IconButton(
-                          tooltip: context
-                              .tr(_visible ? 'Ocultar senha' : 'Mostrar senha'),
-                          onPressed: () => setState(() => _visible = !_visible),
-                          icon: Icon(
-                              _visible ? TablerIcons.eye_off : TablerIcons.eye,
-                              size: 20,
-                              color: RColors.textSecondary))),
-                  obscureText: !_visible,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  textInputAction:
-                      newPassword ? TextInputAction.next : TextInputAction.done,
-                  autofillHints: [
-                    _mode == _Mode.login
-                        ? AutofillHints.password
-                        : AutofillHints.newPassword
-                  ],
-                  enabled: !_busy,
-                  validator: (value) => value == null || value.isEmpty
-                      ? context.tr('Informe sua senha.')
-                      : _mode != _Mode.login && value.length < 8
-                          ? context.tr('Use pelo menos 8 caracteres.')
-                          : null,
-                  onFieldSubmitted: newPassword ? null : (_) => _submit()),
-            ],
-            if (newPassword) ...[
-              const SizedBox(height: 16),
-              const _FieldLabel('Confirmar senha'),
-              TextFormField(
-                controller: _confirmPassword,
-                decoration:
-                    _decoration(context, 'Repita a senha', TablerIcons.lock),
-                obscureText: !_visible,
-                enableSuggestions: false,
-                autocorrect: false,
-                textInputAction: TextInputAction.done,
-                enabled: !_busy,
-                validator: (value) => value == _password.text
-                    ? null
-                    : context.tr('As senhas precisam ser iguais.'),
-                onFieldSubmitted: (_) => _submit(),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Rodapé que alterna entre entrar, criar conta e recuperar a senha.
-  Widget _switchRow(BuildContext context) {
-    final (String? question, String? link, _Mode? target) = switch (_mode) {
-      _Mode.login => ('Ainda não tem conta?', 'Criar conta', _Mode.register),
-      _Mode.register => ('Já tem conta?', 'Entrar', _Mode.login),
-      _Mode.forgot => (null, 'Voltar para entrar', _Mode.login),
-      _Mode.reset => (null, null, null),
-    };
-    if (link == null || target == null) return const SizedBox.shrink();
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      children: [
-        if (question != null)
-          Text(context.tr(question),
-              style: RText.subheadline.withColor(RColors.textSecondary)),
-        _TextLink(link,
-            onTap: _busy ? null : () => _change(target), emphasized: true),
-      ],
-    );
-  }
 }
 
 /// Campo do formulário: fundo de cartão, cantos arredondados e foco em verde.
-InputDecoration _decoration(BuildContext context, String hint, IconData icon,
+InputDecoration _decoration(BuildContext context, String hint,
     {Widget? suffix}) {
   OutlineInputBorder border(Color color, [double width = 1]) =>
       OutlineInputBorder(
-          borderRadius: BorderRadius.circular(RRadius.field),
+          borderRadius: BorderRadius.circular(RRadius.thumb),
           borderSide: BorderSide(color: color, width: width));
   return InputDecoration(
     hintText: context.tr(hint),
     hintStyle: RText.body.withColor(RColors.textTertiary),
-    prefixIcon: Icon(icon, size: 20, color: RColors.textSecondary),
     suffixIcon: suffix,
     filled: true,
     fillColor: RColors.bgCard,
     counterText: '',
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-    border: border(Colors.white.withValues(alpha: 0.08)),
-    enabledBorder: border(Colors.white.withValues(alpha: 0.08)),
-    disabledBorder: border(Colors.white.withValues(alpha: 0.04)),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+    border: border(RColors.bgControl),
+    enabledBorder: border(RColors.bgControl),
+    disabledBorder: border(RColors.separator),
     focusedBorder: border(RColors.radar, 1.5),
-    errorBorder: border(RColors.urgent.withValues(alpha: 0.7)),
-    focusedErrorBorder: border(RColors.urgent, 1.5),
-    errorStyle: RText.footnote.withColor(RColors.urgent),
   );
+}
+
+/// Barrinhas que se acendem: passos do cadastro e caracteres da senha.
+class _Segments extends StatelessWidget {
+  const _Segments(
+      {required this.filled, required this.total, required this.height});
+  final int filled;
+  final int total;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = 0; i < total; i++) ...[
+          if (i > 0) const SizedBox(width: 5),
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: height,
+              decoration: BoxDecoration(
+                  color: i < filled ? RColors.radar : RColors.bgControl,
+                  borderRadius: BorderRadius.circular(height)),
+            ),
+          ),
+        ],
+      ]);
+}
+
+/// Quanto falta para a senha valer, contado enquanto a pessoa digita.
+class _PasswordRule extends StatelessWidget {
+  const _PasswordRule({required this.length, required this.min});
+  final int length;
+  final int min;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = min - length;
+    final text = switch (missing) {
+      <= 0 => context.tr('Tudo certo com a senha.'),
+      1 => context.tr('Falta 1 caractere.'),
+      _ when length == 0 => context.tr('Use pelo menos 8 caracteres.'),
+      _ => context.tr('Faltam {n} caracteres.', {'n': missing}),
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _Segments(filled: length, total: min, height: 5),
+      const SizedBox(height: 8),
+      Text(text,
+          style: RText.footnote
+              .withColor(missing <= 0 ? RColors.radar : RColors.textSecondary)),
+    ]);
+  }
 }
 
 class _FieldLabel extends StatelessWidget {
@@ -538,154 +620,11 @@ class _TextLink extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
             child: Text(context.tr(text),
                 style: (emphasized ? RText.subheadlineEmph : RText.footnoteEmph)
                     .withColor(RColors.radar)),
           ),
         ),
       );
-}
-
-/// "──── ou com seu email ────"
-class _OrDivider extends StatelessWidget {
-  const _OrDivider({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        const Expanded(child: Divider(color: RColors.separator, height: 1)),
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(label,
-                style: RText.footnote.withColor(RColors.textTertiary))),
-        const Expanded(child: Divider(color: RColors.separator, height: 1)),
-      ]);
-}
-
-/// Botão de login social: cartão escuro com borda e o logo do serviço.
-class _SocialButton extends StatelessWidget {
-  const _SocialButton(
-      {required this.label, required this.icon, required this.onPressed});
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Opacity(
-        opacity: onPressed == null ? 0.5 : 1,
-        child: Pressable(
-          onTap: onPressed,
-          child: Container(
-            height: RSize.button,
-            decoration: BoxDecoration(
-              color: RColors.bgCard,
-              borderRadius: BorderRadius.circular(RRadius.pill),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: RColors.textPrimary),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(context.tr(label),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: RText.headline),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-/// Aviso de erro (vermelho) ou de confirmação (verde) logo acima do botão.
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text, this.error = false});
-  final String text;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = error ? RColors.urgent : RColors.radar;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: RColors.tint(color, 0.12),
-          borderRadius: BorderRadius.circular(RRadius.field),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(error ? TablerIcons.alert_circle : TablerIcons.circle_check,
-                size: 20, color: color),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Text(context.tr(text),
-                    style: RText.subheadline.withColor(RColors.textPrimary))),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Botão no padrão da Apple (fundo branco no tema escuro, logo da Apple).
-class _AppleButton extends StatelessWidget {
-  const _AppleButton({required this.onPressed});
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Opacity(
-        opacity: onPressed == null ? 0.5 : 1,
-        child: SizedBox(
-          height: RSize.button,
-          child: SignInWithAppleButton(
-            onPressed: onPressed ?? () {},
-            text: context.tr('Continuar com Apple'),
-            height: RSize.button,
-            style: SignInWithAppleButtonStyle.white,
-            borderRadius: const BorderRadius.all(Radius.circular(RRadius.pill)),
-          ),
-        ),
-      );
-}
-
-/// Aviso de aceite com links para os termos e a política (regra 5.1.1(i)).
-class _LegalNotice extends StatelessWidget {
-  const _LegalNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = RText.caption1.withColor(RColors.textTertiary);
-    Widget link(String text, String url) => Semantics(
-          link: true,
-          child: GestureDetector(
-            onTap: () => PlatformServices.instance.openUrl(url),
-            child: Text(context.tr(text),
-                style: RText.caption1Emph
-                    .withColor(RColors.textSecondary)
-                    .copyWith(
-                        decoration: TextDecoration.underline,
-                        decorationColor: RColors.textTertiary)),
-          ),
-        );
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      runSpacing: 2,
-      children: [
-        Text(context.tr('Ao continuar, você concorda com os'), style: style),
-        link('Termos de Uso', LegalLinks.terms),
-        Text(context.tr('e a'), style: style),
-        link('Política de Privacidade', LegalLinks.privacy),
-      ],
-    );
-  }
 }

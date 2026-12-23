@@ -14,6 +14,7 @@ import 'package:radar/screens/account_screen.dart';
 import 'package:radar/screens/onboarding/topics_screen.dart';
 import 'package:radar/screens/root_shell.dart';
 import 'package:radar/state/app_state.dart';
+import 'package:radar/widgets/bip.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -30,24 +31,144 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
+  /// Preenche os três passos: email, senha e nome.
+  Future<void> registerWith(WidgetTester tester) async {
+    for (final (text, button) in [
+      ('ana@example.com', 'Continuar'),
+      ('Senha123', 'Continuar'),
+      ('Ana', 'Criar conta'),
+    ]) {
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.pump();
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Future<AppState> openAccount(WidgetTester tester,
+      {required bool register,
+      required Future<http.Response> Function(http.Request) server}) async {
+    final store = await LocalStore.open(vault: MemoryCredentialVault());
+    await store.setCredentials(token: 'anonymous');
+    final api = ApiClient(
+        baseUrl: 'https://example.test',
+        store: store,
+        client: MockClient(server));
+    final state = AppState(repo: HttpRepository(api, store));
+    await tester.pumpWidget(AppScope(
+        state: state,
+        child: MaterialApp(
+            locale: const Locale('pt', 'BR'),
+            supportedLocales: const [Locale('pt', 'BR')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: AccountScreen(register: register))));
+    return state;
+  }
+
+  BipMood mood(WidgetTester tester) =>
+      tester.widget<BipAvatar>(find.byType(BipAvatar)).mood;
+
+  testWidgets('cadastro só avança com dados válidos e o Bip tapa os olhos',
+      (tester) async {
+    // iPhone pequeno: o botão precisa estar visível sem rolar.
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = await openAccount(tester,
+        register: true, server: (_) async => http.Response('{}', 500));
+    await tester.enterText(find.byType(TextFormField), 'ana');
+    await tester.pump();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Qual é o seu email?'), findsOneWidget);
+    expect(mood(tester), BipMood.neutral);
+
+    await tester.enterText(find.byType(TextFormField), 'ana@example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Crie uma senha'), findsOneWidget);
+    expect(mood(tester), BipMood.covering);
+    await tester.enterText(find.byType(TextFormField), 'Senha12');
+    await tester.pump();
+    expect(find.text('Falta 1 caractere.'), findsOneWidget);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crie uma senha'), findsOneWidget);
+    await tester.tap(find.text('Mostrar'));
+    await tester.pump();
+    expect(mood(tester), BipMood.peeking);
+    await tester.enterText(find.byType(TextFormField), 'Senha123');
+    await tester.pump();
+    expect(find.text('Tudo certo com a senha.'), findsOneWidget);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Como posso te chamar?'), findsOneWidget);
+
+    // Voltar anda um passo e mantém o que foi digitado.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Tudo certo com a senha.'), findsOneWidget);
+    await clean(tester, state);
+  });
+
+  testWidgets('email que já tem conta volta ao passo do email com o aviso',
+      (tester) async {
+    prepare(tester);
+    final state = await openAccount(tester,
+        register: true,
+        server: (_) async => http.Response(
+            jsonEncode({
+              'error': {'message': 'Esse email já possui uma conta.'}
+            }),
+            409,
+            headers: {'content-type': 'application/json; charset=utf-8'}));
+    await registerWith(tester);
+    expect(find.text('Qual é o seu email?'), findsOneWidget);
+    expect(find.text('Esse email já possui uma conta.'), findsOneWidget);
+    expect(find.text('ana@example.com'), findsOneWidget);
+    expect(mood(tester), BipMood.alert);
+    await clean(tester, state);
+  });
+
+  testWidgets('esqueci a senha confirma o envio sem revelar se a conta existe',
+      (tester) async {
+    prepare(tester);
+    final calls = <String>[];
+    final state =
+        await openAccount(tester, register: false, server: (request) async {
+      calls.add(request.url.path);
+      return http.Response('', 204);
+    });
+    await tester.tap(find.text('Esqueci minha senha'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'ana@example.com');
+    await tester.pump();
+    await tester.tap(find.text('Enviar link'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('/v1/auth/forgot-password'));
+    expect(find.text('Confira seu email'), findsOneWidget);
+    await tester.tap(find.text('Voltar para o login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Que bom te ver de novo'), findsOneWidget);
+    await clean(tester, state);
+  });
+
   testWidgets(
-      'Começar exige cadastro antes dos interesses; Google aparece no cadastro e login',
+      'cadastro por email vem antes dos interesses; Google aparece na entrada e no login',
       (tester) async {
     prepare(tester);
     final state = AppState();
     await tester.pumpWidget(RadarApp(state: state));
-    await tester.ensureVisible(find.text('Começar'));
-    await tester.tap(find.text('Começar'));
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continuar com email'));
+    await tester.tap(find.text('Continuar com email'));
     await tester.pumpAndSettle();
     expect(find.byType(AccountScreen), findsOneWidget);
-    expect(find.text('Confirmar senha'), findsOneWidget);
-    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.text('Qual é o seu email?'), findsOneWidget);
     expect(find.text('O que te interessa?'), findsNothing);
-    await tester.ensureVisible(find.text('Entrar'));
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
-    expect(find.text('Entrar no NewsHertz'), findsOneWidget);
-    expect(find.text('Confirmar senha'), findsNothing);
+    expect(find.text('Que bom te ver de novo'), findsOneWidget);
     expect(find.text('Continuar com Google'), findsOneWidget);
     await clean(tester, state);
   });
@@ -58,10 +179,10 @@ void main() {
     prepare(tester);
     final state = AppState(onboarded: true);
     await tester.pumpWidget(RadarApp(state: state));
-    expect(find.text('Começar'), findsOneWidget);
+    expect(find.text('Continuar com email'), findsOneWidget);
     rootNavigatorKey.currentState!.pushNamed(Routes.editTopics);
     await tester.pumpAndSettle();
-    expect(find.text('Entrar no NewsHertz'), findsOneWidget);
+    expect(find.text('Que bom te ver de novo'), findsOneWidget);
     expect(find.text('Tópicos seguidos'), findsNothing);
     state.completeOnboarding();
     // O valor legado não concede acesso à conta.
@@ -119,13 +240,17 @@ void main() {
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: AccountScreen(register: register))));
       final fields = find.byType(TextFormField);
-      if (register) await tester.enterText(fields.at(0), 'Ana');
-      await tester.enterText(fields.at(register ? 1 : 0), 'ana@example.com');
-      await tester.enterText(fields.at(register ? 2 : 1), 'Senha123');
-      if (register) await tester.enterText(fields.at(3), 'Senha123');
-      final submit = find.text(register ? 'Criar conta' : 'Entrar');
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
+      if (register) {
+        await registerWith(tester);
+        expect(store.isAccount, isTrue);
+        expect(find.text('Pronto, Ana!'), findsOneWidget);
+        await tester.tap(find.text('Escolher meus tópicos'));
+      } else {
+        await tester.enterText(fields.at(0), 'ana@example.com');
+        await tester.enterText(fields.at(1), 'Senha123');
+        await tester.pump();
+        await tester.tap(find.text('Entrar'));
+      }
       await tester.pumpAndSettle();
       expect(store.isAccount, isTrue);
       if (register) {
@@ -165,7 +290,7 @@ void main() {
             home: AccountScreen())));
     await tester.enterText(find.byType(TextFormField).at(0), 'ana@example.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'senha-errada');
-    await tester.ensureVisible(find.text('Entrar'));
+    await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(store.isAccount, isFalse);

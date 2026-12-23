@@ -69,6 +69,11 @@ void main() {
       await tester.tap(find.text('Excluir conta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Excluir conta permanentemente'));
+      // O aviso some sozinho; a animação do Bip dura mais que ele.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final toast = state.toast.value?.message;
       await tester.pumpAndSettle();
       expect(calls, ['DELETE /v1/me']);
 
@@ -78,13 +83,13 @@ void main() {
         expect(state.savedIds, isEmpty);
         expect(state.userEmail, isNull);
         expect(find.byType(AccountScreen), findsOneWidget);
-        expect(state.toast.value?.message, 'Sua conta foi excluída.');
+        expect(toast, 'Sua conta foi excluída.');
       } else {
         expect(store.token, 'account');
         expect(store.isAccount, isTrue);
         expect(state.savedIds, ['private-article']);
         expect(find.byType(ProfileScreen), findsOneWidget);
-        expect(state.toast.value?.message, 'Servidor indisponível.');
+        expect(toast, 'Servidor indisponível.');
       }
       await tester.pumpWidget(const SizedBox());
       state.dispose();
