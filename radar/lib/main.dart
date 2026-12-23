@@ -16,6 +16,8 @@ import 'data/repository.dart';
 import 'services/news_alerts.dart';
 import 'services/platform_services.dart';
 import 'services/supabase_bridge.dart';
+import 'services/web_push_stub.dart'
+    if (dart.library.js_interop) 'services/web_push_web.dart';
 import 'state/app_state.dart';
 
 /// URL da API Java. Vazio = usa os dados mockados.
@@ -35,6 +37,7 @@ Future<void> main() async {
         HttpRepository(ApiClient(baseUrl: baseUrl, store: store), store);
   }
 
+  if (kIsWeb) PlatformServices.instance.push = const WebPushProvider();
   final state = AppState(repo: Repo.instance, store: store)..restore();
   final repo = Repo.instance;
   if (repo is HttpRepository) {
@@ -71,7 +74,30 @@ Future<void> main() async {
   }
   state.refreshRemote();
   PlatformServices.instance.listenDeepLinks();
-  await _startNewsAlerts(state);
+  kIsWeb ? await _startWebPush(state) : await _startNewsAlerts(state);
+}
+
+/// Notificações do PWA: abre a matéria tocada e renova a inscrição, que o
+/// navegador pode trocar sozinho.
+Future<void> _startWebPush(AppState state) async {
+  void open(String id) => PlatformServices.instance.openDeepLink(Uri(
+      scheme: 'radar', host: 'materia', path: '/$id', query: 'source=push'));
+  WebPush.listen(open);
+  final launched = WebPush.takeLaunchArticle();
+  if (launched != null) open(launched);
+  if (!state.pushGranted) return;
+  try {
+    if (WebPush.permitted && await PlatformServices.instance.registerPush()) {
+      return;
+    }
+  } on Object catch (e) {
+    // Sem rede: mantém ligado e tenta de novo na próxima abertura.
+    debugPrint('[web-push] não foi possível renovar: $e');
+    return;
+  }
+  // Permissão retirada nos ajustes ou servidor sem push: a chave do perfil
+  // mostra o que vale de verdade.
+  state.setPushGranted(false);
 }
 
 /// Notificações de notícias novas (checagem no próprio celular) e widgets.

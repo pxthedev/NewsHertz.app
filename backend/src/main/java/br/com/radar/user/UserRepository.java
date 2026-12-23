@@ -7,6 +7,7 @@ import br.com.radar.auth.IdentityRepository;
 import br.com.radar.common.*;
 import br.com.radar.common.PostgresStore.*;
 import br.com.radar.content.*;
+import br.com.radar.delivery.WebPushClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.*;
@@ -491,6 +492,16 @@ public class UserRepository {
   }
 
   public void push(String user, PushToken p) {
+    if ("webpush".equals(p.kind())) {
+      WebPushClient.Subscription subscription;
+      try {
+        subscription = json.read(p.token(), WebPushClient.Subscription.class);
+      } catch (RuntimeException e) {
+        throw ApiException.invalid("Inscrição de notificações inválida.");
+      }
+      if (subscription == null || !WebPushClient.allowed(subscription.endpoint()))
+        throw ApiException.invalid("Inscrição de notificações inválida.");
+    }
     await(
         store
             .doc("pushTokens", hash(p.token()))

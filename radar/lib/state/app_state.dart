@@ -12,6 +12,8 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../services/news_alerts.dart';
 import '../services/platform_services.dart';
+import '../services/web_push_stub.dart'
+    if (dart.library.js_interop) '../services/web_push_web.dart';
 import '../services/analytics.dart';
 import '../l10n/app_copy.dart';
 import '../theme/tokens.dart';
@@ -162,8 +164,10 @@ class AppState extends ChangeNotifier {
   // Conversas com o Bip, da mais recente para a mais antiga
   static const maxBipConversations = 30;
   final List<BipConversation> _bip = [];
-  List<BipConversation> get bipHistory =>
-      [for (final c in _bip) if (c.hasAnswer) c];
+  List<BipConversation> get bipHistory => [
+        for (final c in _bip)
+          if (c.hasAnswer) c
+      ];
   bool hasBip(BipConversation c) => _bip.contains(c);
 
   /// Guarda a conversa no aparelho. Só entra na lista com [start]: a resposta
@@ -578,14 +582,24 @@ class AppState extends ChangeNotifier {
   /// inicia a checagem em segundo plano; desligar cancela.
   Future<void> setNewsAlerts(bool on) async {
     if (!on) {
-      await NewsAlerts.disable();
       setPushGranted(false);
+      await PlatformServices.instance.disablePush();
       _schedulePersist();
       return;
     }
+    // No PWA a inscrição passa pela rede e pode levar segundos: a chave liga
+    // na hora e volta se não der certo.
+    if (kIsWeb) setPushGranted(true);
     final granted = await PlatformServices.instance.requestPushPermission();
     setPushGranted(granted);
     _schedulePersist();
+    if (!granted && kIsWeb) {
+      showToast(WebPush.permitted
+          ? 'Não deu para ativar as notificações agora. Tenta de novo mais tarde.'
+          : WebPush.supported
+              ? 'Permita as notificações do NewsHertz nos ajustes do aparelho.'
+              : 'No iPhone, adicione o NewsHertz à Tela de Início para receber notificações.');
+    }
   }
 
   void completeOnboarding() {

@@ -1,60 +1,131 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Trocado pelo valor de --base-href no flutter build. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta name="theme-color" content="#000000">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="theme-color" content="#09090B">
+  <meta name="color-scheme" content="dark">
   <meta name="description" content="NewsHertz — notícias de tecnologia.">
+  <!-- Números e datas não viram links de telefone no iPhone. -->
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
+  <!-- viewport-fit=cover: o app ocupa a tela toda, inclusive atrás do notch. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
-  <!-- iOS meta tags & icons -->
+  <!-- Instalado na Tela de Início do iPhone: sem barras do Safari. -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NewsHertz">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-180.png">
+  <!-- Geradas por scripts/generate-pwa-splash.ps1. -->
+  <link rel="apple-touch-startup-image" href="splash/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/2064x2752.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1668x2420.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="splash/1488x2266.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
   <title>NewsHertz</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #09090B;
+      /* Sem o "puxar para recarregar" e o elástico da página: quem rola é o app. */
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #09090B;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity .25s ease-out;
+    }
+    #splash.done { opacity: 0; }
+    #splash svg { width: 192px; height: 192px; }
+    #install[hidden] { display: none; }
+    #install {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      max-width: 440px;
+      margin: 0 auto;
+      box-sizing: border-box;
+      padding: 18px;
+      z-index: 20;
+      border-radius: 24px;
+      border: .5px solid rgba(255, 255, 255, .16);
+      background: rgba(28, 28, 32, .96);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+      color: #fff;
+      font: 400 15px/1.35 -apple-system, system-ui, sans-serif;
+    }
+    #install h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+    #install p { margin: 0 0 12px; color: #A1A1AA; }
+    #install ol { margin: 0 0 16px; padding-left: 20px; }
+    #install li { margin: 6px 0; }
+    #install svg { width: 18px; height: 18px; vertical-align: -3px; }
+    #install button {
+      width: 100%;
+      height: 44px;
+      border: 0;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .12);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <!-- Mesma marca das telas de abertura: a troca do iOS para a página não pisca. -->
+  <div id="splash" aria-hidden="true">
+    <svg viewBox="0 0 512 512" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M143 180 225 256 143 332" stroke="#D4FF3A" stroke-width="36"/>
+      <path d="M281 226H369M281 306H344" stroke="#F4F7FF" stroke-width="30"/>
+    </svg>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <section id="install" role="dialog" aria-labelledby="install-title" hidden>
+    <h2 id="install-title">Instale o NewsHertz</h2>
+    <p>Em tela cheia, com ícone próprio e notificações.</p>
+    <ol>
+      <li>Toque em <b>Compartilhar</b>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg></li>
+      <li>Escolha <b>Adicionar à Tela de Início</b></li>
+      <li>Abra pelo ícone do NewsHertz</li>
+    </ol>
+    <button type="button" id="install-later">Agora não</button>
+  </section>
+
+  <script src="pwa.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

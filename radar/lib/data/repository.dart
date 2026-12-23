@@ -187,6 +187,12 @@ abstract class RadarRepository {
   /// Token do APNs/FCM. Chamar depois que o usuário aceitar as notificações.
   Future<void> registerPushToken(String token,
       {required String platform, String kind = 'token'});
+
+  /// O aparelho não quer mais notificações.
+  Future<void> removePushToken(String token);
+
+  /// Chave pública do servidor para o Web Push do PWA (null se desligado).
+  Future<String?> webPushKey();
 }
 
 /// Ponto único de acesso. Trocado em `main.dart` conforme `--dart-define=RADAR_API_URL`.

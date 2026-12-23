@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
 import '../services/legal_links.dart';
 import '../services/platform_services.dart';
+import '../services/streak_reminder.dart';
 import '../l10n/app_copy.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../sheets/blocked_users_sheet.dart';
@@ -64,7 +65,9 @@ class ProfileScreen extends StatelessWidget {
         Row(children: [
           Expanded(
               child: _StatTile(
-                  label: 'Sequência', value: state.week.streakDays, fire: true)),
+                  label: 'Sequência',
+                  value: state.week.streakDays,
+                  fire: true)),
           const SizedBox(width: 10),
           Expanded(
               child: _StatTile(label: 'Salvos', value: state.savedIds.length)),
@@ -91,15 +94,17 @@ class ProfileScreen extends StatelessWidget {
                   label: 'Notícias novas',
                   onChanged: state.setNewsAlerts),
             ),
-            _SettingRow(
-              icon: Icons.local_fire_department_outlined,
-              label: 'Lembrete da sequência',
-              onTap: () => state.setStreakReminder(!state.streakReminder),
-              trailing: RToggle(
-                  value: state.streakReminder,
-                  label: 'Lembrete da sequência',
-                  onChanged: state.setStreakReminder),
-            ),
+            // Lembrete agendado no próprio celular: o navegador não tem isso.
+            if (StreakReminder.supported)
+              _SettingRow(
+                icon: Icons.local_fire_department_outlined,
+                label: 'Lembrete da sequência',
+                onTap: () => state.setStreakReminder(!state.streakReminder),
+                trailing: RToggle(
+                    value: state.streakReminder,
+                    label: 'Lembrete da sequência',
+                    onChanged: state.setStreakReminder),
+              ),
             _SettingRow(
               icon: Icons.notification_important_outlined,
               label: 'Urgentes',
@@ -323,8 +328,7 @@ class _ProfileHeader extends StatelessWidget {
                     child: Semantics(
                       header: true,
                       child: Text(state.userName,
-                          overflow: TextOverflow.ellipsis,
-                          style: RText.title1),
+                          overflow: TextOverflow.ellipsis, style: RText.title1),
                     ),
                   ),
                   if (state.isVerified) ...[

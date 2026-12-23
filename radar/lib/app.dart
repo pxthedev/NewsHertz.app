@@ -9,6 +9,7 @@ import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'theme/brand.dart';
 import 'widgets/system.dart';
+import 'widgets/web_safe_area.dart';
 
 class RadarApp extends StatelessWidget {
   const RadarApp({super.key, required this.state});
@@ -33,8 +34,8 @@ class RadarApp extends StatelessWidget {
                   ? (state.onboarded ? const RootShell() : const TopicsScreen())
                   : const WelcomeScreen(),
               onGenerateRoute: Routes.generate,
-              builder: (context, child) =>
-                  OverlayHost(child: child ?? const SizedBox.shrink()),
+              builder: (context, child) => WebSafeArea(
+                  child: OverlayHost(child: child ?? const SizedBox.shrink())),
             );
           }),
     );

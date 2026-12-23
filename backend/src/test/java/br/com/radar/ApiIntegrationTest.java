@@ -1135,6 +1135,97 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void webPushAnnouncesNewArticlesAndForgetsDeadSubscriptions() throws Exception {
+    // Sem as chaves o app recebe a chave vazia e não oferece as notificações.
+    mvc.perform(get("/v1/push/web-key").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.publicKey").value(""));
+    var prefs =
+        Map.of(
+            "topics",
+            List.of("chips"),
+            "alertLevel",
+            "balanced",
+            "digestTimes",
+            List.of(),
+            "showRumors",
+            false,
+            "urgentAlerts",
+            true,
+            "followedEntities",
+            List.of());
+    mvc.perform(
+            put("/v1/me/prefs")
+                .header("Authorization", "Bearer " + user)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(prefs)))
+        .andExpect(status().isNoContent());
+
+    // Endereço que não é servidor de push de navegador nunca é guardado.
+    for (String bad : List.of("{\"endpoint\":\"https://interno.test/x\"}", "nao-e-json", "null"))
+      registerWebPush(bad, 400);
+    String token =
+        json.writeValueAsString(
+            Map.of(
+                "endpoint",
+                "https://web.push.apple.com/" + UUID.randomUUID(),
+                "p256dh",
+                "p",
+                "auth",
+                "a"));
+    registerWebPush(token, 204);
+    var device = db.doc("pushTokens", br.com.radar.common.PostgresStore.hash(token));
+
+    var sent = new ArrayList<Map<String, ?>>();
+    var result =
+        new java.util.concurrent.atomic.AtomicReference<>(
+            br.com.radar.delivery.WebPushClient.Result.SENT);
+    var client =
+        new br.com.radar.delivery.WebPushClient(json, "", "", "") {
+          @Override
+          public boolean configured() {
+            return true;
+          }
+
+          @Override
+          public Result send(Subscription to, Map<String, ?> message) {
+            sent.add(message);
+            return result.get();
+          }
+        };
+    var news =
+        new br.com.radar.delivery.WebPushNews(
+            db, jsonStore, contentRepository, userRepository, client);
+
+    publish(article("push-antiga", true, "normal", 120));
+    news.run();
+    assertThat(sent).as("a primeira rodada só memoriza o feed").isEmpty();
+    publish(article("push-nova", true, "normal", 5));
+    news.run();
+    news.run();
+    assertThat(sent).hasSize(1);
+    assertThat(sent.getFirst().get("articleId")).isEqualTo("push-nova");
+
+    result.set(br.com.radar.delivery.WebPushClient.Result.GONE);
+    publish(article("push-outra", true, "normal", 1));
+    news.run();
+    assertThat(db.get(device).exists()).isFalse();
+  }
+
+  @Autowired br.com.radar.user.UserRepository userRepository;
+
+  void registerWebPush(String token, int status) throws Exception {
+    mvc.perform(
+            post("/v1/me/push-tokens")
+                .header("Authorization", "Bearer " + user)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsBytes(
+                        Map.of("token", token, "platform", "ios", "kind", "webpush"))))
+        .andExpect(status().is(status));
+  }
+
+  @Test
   void googleNewsCleanupRemovesOnlyOffTopicImports() {
     String suffix = UUID.randomUUID().toString().substring(0, 8);
     java.util.function.BiConsumer<String, String> imported =

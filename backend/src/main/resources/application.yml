@@ -106,6 +106,12 @@ radar:
   push:
     webhook-url: ${PUSH_WEBHOOK_URL:}
     webhook-secret: ${PUSH_WEBHOOK_SECRET:}
+    # Notificações do PWA (Web Push). Sem as chaves, fica desligado.
+    web-public-key: ${WEB_PUSH_PUBLIC_KEY:}
+    web-private-key: ${WEB_PUSH_PRIVATE_KEY:}
+    # Contato exigido pelos servidores de push (https: ou mailto:).
+    web-subject: ${WEB_PUSH_SUBJECT:https://appnewsai.discloud.app/suporte}
+    web-delay-ms: ${WEB_PUSH_DELAY_MS:300000}
   # Assinatura do NewsHertz Pro pela Asaas. Sem a chave, o checkout responde "indisponível".
   asaas:
     api-key: ${ASAAS_API_KEY:}

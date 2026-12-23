@@ -385,7 +385,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       if (_textFor != readOn.url.toString() && !kIsWeb)
                         _StartOnce(() => _loadPublisherText(readOn.url)),
                       const SizedBox(height: 16),
-                      if (_publisherText == null || _publisherText!.isNotEmpty)
+                      // O navegador não deixa o PWA ler a página de outro site:
+                      // ela abre por cima do app.
+                      if (kIsWeb)
+                        RButton(
+                          'Ler matéria completa',
+                          icon: Icons.arrow_forward,
+                          onPressed: () => _openReadingLink(readOn.url),
+                        )
+                      else if (_publisherText == null ||
+                          _publisherText!.isNotEmpty)
                         RButton(
                           context.tr(_publisherText == null
                               ? 'Carregando o texto…'

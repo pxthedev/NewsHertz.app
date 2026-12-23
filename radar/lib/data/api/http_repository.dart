@@ -501,4 +501,14 @@ class HttpRepository extends RadarRepository {
           {required String platform, String kind = 'token'}) =>
       api.post('/v1/me/push-tokens',
           body: {'token': token, 'platform': platform, 'kind': kind});
+
+  @override
+  Future<void> removePushToken(String token) =>
+      api.delete('/v1/me/push-tokens', body: {'token': token});
+
+  @override
+  Future<String?> webPushKey() async {
+    final key = (await _get('/v1/push/web-key')).str('publicKey');
+    return key.isEmpty ? null : key;
+  }
 }

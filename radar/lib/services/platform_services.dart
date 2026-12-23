@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/repository.dart';
 import 'news_alerts.dart';
+import 'web_push_stub.dart' if (dart.library.js_interop) 'web_push_web.dart';
 import '../routes.dart';
 
 /// Pontes com o sistema operacional.
@@ -29,7 +30,6 @@ class PlatformServices {
   /// Chama o prompt nativo. Só deve ser usado depois da tela de pré-permissão.
   /// Se o usuário aceitar, manda o token pro backend (POST /v1/me/push-tokens).
   Future<bool> requestPushPermission() async {
-    if (kIsWeb) return false;
     try {
       if (!await push.requestPermission()) return false;
     } on Object catch (e) {
@@ -37,19 +37,37 @@ class PlatformServices {
       return false;
     }
     try {
-      final token = await push.token();
-      if (token != null) {
-        await Repo.instance.registerPushToken(
-          token,
-          platform:
-              defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-          kind: push.identifierKind,
-        );
-      }
+      return await registerPush();
     } on Object catch (e) {
       debugPrint('[platform] falha ao registrar token de push: $e');
     }
+    // Sem servidor de push o celular segue avisando sozinho; no PWA, não.
+    return !push.needsServer;
+  }
+
+  /// Manda o identificador do aparelho para o backend. false quando o provedor
+  /// depende do servidor e não conseguiu um.
+  Future<bool> registerPush() async {
+    final token = await push.token();
+    if (token == null) return !push.needsServer;
+    await Repo.instance.registerPushToken(
+      token,
+      platform: switch (defaultTargetPlatform) {
+        TargetPlatform.iOS => 'ios',
+        TargetPlatform.android => 'android',
+        _ => 'other',
+      },
+      kind: push.identifierKind,
+    );
     return true;
+  }
+
+  Future<void> disablePush() async {
+    try {
+      await push.disable();
+    } on Object catch (e) {
+      debugPrint('[platform] falha ao desligar notificações: $e');
+    }
   }
 
   /// Abre no navegador do app (SFSafariViewController no iOS).
@@ -127,6 +145,39 @@ abstract class PushProvider {
 
   /// Token do aparelho pra mandar ao backend (null se ainda não tiver).
   Future<String?> token();
+
+  /// true quando as notificações vêm do backend: sem token não chega nada.
+  bool get needsServer => false;
+
+  /// Para de receber notificações neste aparelho.
+  Future<void> disable() async {}
+}
+
+/// Notificações do PWA: o backend envia por Web Push e o service worker mostra,
+/// mesmo com o app fechado.
+class WebPushProvider extends PushProvider {
+  const WebPushProvider();
+
+  @override
+  String get identifierKind => 'webpush';
+
+  @override
+  bool get needsServer => true;
+
+  @override
+  Future<bool> requestPermission() => WebPush.requestPermission();
+
+  @override
+  Future<String?> token() async {
+    final key = await Repo.instance.webPushKey();
+    return key == null ? null : WebPush.subscribe(key);
+  }
+
+  @override
+  Future<void> disable() async {
+    final token = await WebPush.unsubscribe();
+    if (token != null) await Repo.instance.removePushToken(token);
+  }
 }
 
 /// Notificações geradas no próprio celular (sem servidor de push): pede a
@@ -141,6 +192,9 @@ class NewsAlertsPushProvider extends PushProvider {
     if (granted) await NewsAlerts.enable();
     return granted;
   }
+
+  @override
+  Future<void> disable() => NewsAlerts.disable();
 
   @override
   Future<String?> token() async => null;

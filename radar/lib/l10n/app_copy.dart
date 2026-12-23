@@ -1093,6 +1093,19 @@ const _translations = <String, (String, String)>{
     'Version {version} available',
     'Versión {version} disponible',
   ),
+  'Não deu para ativar as notificações agora. Tenta de novo mais tarde.': (
+    'Couldn\'t turn on notifications right now. Try again later.',
+    'No se pudieron activar las notificaciones ahora. Inténtalo más tarde.',
+  ),
+  'Permita as notificações do NewsHertz nos ajustes do aparelho.': (
+    'Allow NewsHertz notifications in your device settings.',
+    'Permite las notificaciones de NewsHertz en los ajustes del dispositivo.',
+  ),
+  'No iPhone, adicione o NewsHertz à Tela de Início para receber notificações.':
+      (
+    'On iPhone, add NewsHertz to your Home Screen to get notifications.',
+    'En iPhone, añade NewsHertz a la pantalla de inicio para recibir notificaciones.',
+  ),
   'Tem novidade no NewsHertz. Atualiza aí!': (
     'There\'s something new in NewsHertz. Update now!',
     'Hay novedades en NewsHertz. ¡Actualiza!',

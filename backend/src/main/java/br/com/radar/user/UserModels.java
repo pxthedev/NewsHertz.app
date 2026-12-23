@@ -45,7 +45,7 @@ public final class UserModels {
   public record PushToken(
       @NotBlank @Size(max = 2048) String token,
       @NotNull @Pattern(regexp = "ios|android|other") String platform,
-      @Pattern(regexp = "token|fid") String kind) {}
+      @Pattern(regexp = "token|fid|webpush") String kind) {}
 
   public record AlertRequest(
       @NotBlank @Size(max = 36) String userId,

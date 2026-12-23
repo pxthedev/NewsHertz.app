@@ -511,4 +511,10 @@ class MockRepository extends RadarRepository {
   @override
   Future<void> registerPushToken(String token,
       {required String platform, String kind = 'token'}) async {}
+
+  @override
+  Future<void> removePushToken(String token) async {}
+
+  @override
+  Future<String?> webPushKey() async => null;
 }
