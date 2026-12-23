@@ -1,7 +1,7 @@
 name: radar
 description: NewsHertz — notícias de tecnologia.
 publish_to: "none"
-version: 0.7.17+30
+version: 0.7.18+31
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
