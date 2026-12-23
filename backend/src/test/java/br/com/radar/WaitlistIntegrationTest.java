@@ -86,6 +86,29 @@ class WaitlistIntegrationTest {
   }
 
   @Test
+  void onlyTheSiteCanUseTheListFromTheBrowser() throws Exception {
+    for (String origin :
+        List.of(
+            "https://www.newshertz.app",
+            "https://newshertz.app",
+            "https://newshertz.vercel.app",
+            "http://localhost:4173")) {
+      mvc.perform(get("/v1/waitlist").header("Origin", origin))
+          .andExpect(status().isOk())
+          .andExpect(header().string("Access-Control-Allow-Origin", origin));
+      mvc.perform(
+              options("/v1/waitlist")
+                  .header("Origin", origin)
+                  .header("Access-Control-Request-Method", "POST")
+                  .header("Access-Control-Request-Headers", "content-type"))
+          .andExpect(status().isOk())
+          .andExpect(header().string("Access-Control-Allow-Origin", origin));
+    }
+    mvc.perform(get("/v1/waitlist").header("Origin", "https://outro-site.example"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void accountWithTheSameEmailGetsTheFounderBadge() throws Exception {
     join(email("fundador"), 201);
     var founder = register(email("fundador"));

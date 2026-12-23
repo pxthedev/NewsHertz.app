@@ -577,6 +577,39 @@ const _translations = <String, (String, String)>{
   ),
   'Editar perfil': ('Edit profile', 'Editar perfil'),
   'Assinar o Pro': ('Get Pro', 'Suscribirse a Pro'),
+  'Cancelar assinatura do Pro': (
+    'Cancel Pro subscription',
+    'Cancelar suscripción a Pro',
+  ),
+  'Pro ativo até': ('Pro active until', 'Pro activo hasta'),
+  'Cancelar o NewsHertz Pro?': (
+    'Cancel NewsHertz Pro?',
+    '¿Cancelar NewsHertz Pro?',
+  ),
+  'Não haverá novas cobranças.': (
+    'You won’t be charged again.',
+    'No habrá nuevos cobros.',
+  ),
+  'Não haverá novas cobranças. Seu Pro continua até {date} e depois a conta volta ao plano grátis.':
+      (
+    'You won’t be charged again. Your Pro stays active until {date}, then your account returns to the free plan.',
+    'No habrá nuevos cobros. Tu Pro sigue activo hasta el {date} y después la cuenta vuelve al plan gratis.',
+  ),
+  'Cancelar assinatura': ('Cancel subscription', 'Cancelar suscripción'),
+  'Cancelando…': ('Canceling…', 'Cancelando…'),
+  'Manter assinatura': ('Keep subscription', 'Mantener suscripción'),
+  'Assinatura do Pro cancelada.': (
+    'Pro subscription canceled.',
+    'Suscripción a Pro cancelada.',
+  ),
+  'Não foi possível cancelar agora. Tente novamente.': (
+    'Couldn’t cancel right now. Try again.',
+    'No se pudo cancelar ahora. Inténtalo de nuevo.',
+  ),
+  'A assinatura do Pro também é cancelada, e você perde o Pro na hora.': (
+    'Your Pro subscription is also canceled, and you lose Pro right away.',
+    'La suscripción a Pro también se cancela y pierdes Pro de inmediato.',
+  ),
   'Mais conversas com o Bip, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.':
       (
     'More chats with Bip, a verified badge, a full profile and video scripts about the news.',
@@ -1123,7 +1156,8 @@ const _translations = <String, (String, String)>{
     'Couldn\'t download the update. Try again?',
     'No se pudo descargar la actualización. ¿Intentas de nuevo?',
   ),
-  'Ao bloquear, vocês deixam de ver as publicações e os comentários um do outro. Dá para desbloquear em Perfil > Usuários bloqueados.': (
+  'Ao bloquear, vocês deixam de ver as publicações e os comentários um do outro. Dá para desbloquear em Perfil > Usuários bloqueados.':
+      (
     'Blocking hides your posts and comments from each other. You can unblock in Profile > Blocked users.',
     'Al bloquear, dejan de ver las publicaciones y los comentarios del otro. Puedes desbloquear en Perfil > Usuarios bloqueados.',
   ),
@@ -1143,7 +1177,8 @@ const _translations = <String, (String, String)>{
     'Report post',
     'Denunciar publicación',
   ),
-  'Obrigado. A publicação foi ocultada para você e será analisada pela nossa equipe em até 24 horas.': (
+  'Obrigado. A publicação foi ocultada para você e será analisada pela nossa equipe em até 24 horas.':
+      (
     'Thank you. The post was hidden for you and our team will review it within 24 hours.',
     'Gracias. La publicación se ocultó para ti y nuestro equipo la revisará en un plazo de 24 horas.',
   ),
@@ -1295,7 +1330,8 @@ const _translations = <String, (String, String)>{
     'Post, comment and follow people who live and breathe tech.',
     'Publica, comenta y sigue a quienes viven de la tecnología.',
   ),
-  'O login com o Google não foi concluído. Toque de novo para entrar pelo navegador.': (
+  'O login com o Google não foi concluído. Toque de novo para entrar pelo navegador.':
+      (
     'Google sign-in wasn’t completed. Tap again to sign in with the browser.',
     'El acceso con Google no se completó. Toca de nuevo para entrar con el navegador.',
   ),
@@ -1355,7 +1391,8 @@ const _translations = <String, (String, String)>{
     'Check your email',
     'Revisa tu correo',
   ),
-  'Se houver uma conta com esse endereço, o link chega em alguns minutos. Olhe também o spam.': (
+  'Se houver uma conta com esse endereço, o link chega em alguns minutos. Olhe também o spam.':
+      (
     'If there’s an account with that address, the link will arrive in a few minutes. Check your spam too.',
     'Si hay una cuenta con esa dirección, el enlace llegará en unos minutos. Revisa también el spam.',
   ),
@@ -1395,7 +1432,8 @@ const _translations = <String, (String, String)>{
     'All set, {name}!',
     '¡Listo, {name}!',
   ),
-  'Sua conta está pronta. Agora escolha os assuntos que você quer acompanhar.': (
+  'Sua conta está pronta. Agora escolha os assuntos que você quer acompanhar.':
+      (
     'Your account is ready. Now choose the topics you want to follow.',
     'Tu cuenta está lista. Ahora elige los temas que quieres seguir.',
   ),

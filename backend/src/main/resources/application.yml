@@ -122,7 +122,7 @@ radar:
     pro-price: ${PRO_PRICE:12.90}
     # Site da página /pro/: a Asaas volta para cá depois do pagamento (ou do cancelamento).
     site-url: ${PRO_SITE_URL:https://www.newshertz.app}
-    # Sites que podem chamar POST /v1/pro/checkout (a página /pro/).
+    # Endereços do site: podem chamar /v1/pro/checkout (página /pro/) e /v1/waitlist (início).
     checkout-origins: ${PRO_CHECKOUT_ORIGINS:https://www.newshertz.app,https://newshertz.app,https://newshertz.vercel.app,http://localhost:[*],http://127.0.0.1:[*]}
   mail:
     from: ${MAIL_FROM:radar@localhost}

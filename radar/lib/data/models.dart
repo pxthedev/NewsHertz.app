@@ -977,6 +977,8 @@ class UserProfile {
     this.verified = false,
     this.founderNumber,
     this.pro = false,
+    this.proRenews = false,
+    this.proExpiresAt,
   });
   final String id;
   final String name;
@@ -1000,7 +1002,14 @@ class UserProfile {
   /// Assinante do NewsHertz Pro (`plan.id == "pro"`; admins também).
   final bool pro;
 
+  /// Há assinatura ativa: o Pro é cobrado de novo todo mês até a pessoa cancelar.
+  final bool proRenews;
+
+  /// Fim do Pro já pago; nulo no plano grátis ou sem data de fim.
+  final DateTime? proExpiresAt;
+
   factory UserProfile.fromJson(Json j) {
+    final plan = j['plan'] is Map ? j.obj('plan') : const <String, dynamic>{};
     final raw = j.strOrNull('avatarBase64');
     return UserProfile(
       id: j.str('id'),
@@ -1017,7 +1026,10 @@ class UserProfile {
       admin: j.boolean('admin'),
       verified: j.boolean('verified'),
       founderNumber: j.boolean('founder') ? j.intOrNull('founderNumber') : null,
-      pro: j['plan'] is Map && j.obj('plan').strOrNull('id') == 'pro',
+      pro: plan.strOrNull('id') == 'pro',
+      proRenews: plan.boolean('renews'),
+      proExpiresAt:
+          plan.strOrNull('expiresAt') == null ? null : plan.date('expiresAt'),
     );
   }
 }

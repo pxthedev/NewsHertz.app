@@ -61,6 +61,7 @@ class ProBillingTest {
 
     @Override
     public void cancelSubscription(String subscription) {
+      if (failure != null) throw failure;
       calls.add("cancel " + subscription);
     }
   }
@@ -314,6 +315,28 @@ class ProBillingTest {
     assertThatThrownBy(() -> billing.cancel("conta-123"))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.code).isEqualTo("no_subscription"));
+  }
+
+  @Test
+  void cancelIfActiveIgnoresAccountsWithoutSubscription() {
+    assertThat(billing.cancelIfActive("conta-123")).isFalse();
+    assertThat(billing.cancelIfActive("nao-existe")).isFalse();
+    assertThat(asaas.calls).isEmpty();
+  }
+
+  @Test
+  void cancelIfActiveKeepsTheSubscriptionWhenAsaasFails() {
+    accounts.users.get("conta-123").put("asaasSubscriptionId", "sub_1");
+    asaas.failure = new AsaasApi.Failure(503, "asaas_io");
+    assertThatThrownBy(() -> billing.cancelIfActive("conta-123"))
+        .isInstanceOfSatisfying(
+            ApiException.class, e -> assertThat(e.code).isEqualTo("billing_failed"));
+    assertThat(accounts.users.get("conta-123")).containsEntry("asaasSubscriptionId", "sub_1");
+
+    // Já cancelada do lado da Asaas: segue e esquece a assinatura.
+    asaas.failure = new AsaasApi.Failure(404, "asaas_http_404");
+    assertThat(billing.cancelIfActive("conta-123")).isTrue();
+    assertThat(accounts.users.get("conta-123")).doesNotContainKey("asaasSubscriptionId");
   }
 
   @Test

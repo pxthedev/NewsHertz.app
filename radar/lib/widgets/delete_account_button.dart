@@ -39,6 +39,14 @@ class _DeleteAccountButtonState extends State<DeleteAccountButton> {
                 'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas, comentários e publicações. Não dá para desfazer.'),
             style: RText.body.withColor(RColors.textSecondary),
           ),
+          if (AppScope.of(sheet).proRenews) ...[
+            const SizedBox(height: 10),
+            Text(
+              sheet.tr(
+                  'A assinatura do Pro também é cancelada, e você perde o Pro na hora.'),
+              style: RText.body.withColor(RColors.textSecondary),
+            ),
+          ],
           const SizedBox(height: 20),
           _DangerButton(
             label: sheet.tr('Excluir conta permanentemente'),

@@ -40,6 +40,9 @@ class ComplianceIntegrationTest {
   @MockitoBean SupabaseAdmin supabaseAdmin;
   @MockitoBean br.com.radar.ingestion.RssFetcher rssFetcher;
 
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  br.com.radar.billing.AsaasApi asaas;
+
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
   @Autowired JdbcTemplate jdbc;
@@ -149,6 +152,31 @@ class ComplianceIntegrationTest {
         .andExpect(status().isNoContent());
     mvc.perform(get("/v1/me").header("Authorization", "Bearer " + anonymous))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void deletingTheAccountCancelsTheProSubscriptionFirst() throws Exception {
+    String token = register("Assinante");
+    String me = id(token);
+    jdbc.update(
+        "update fionova.users set data = data || ?::jsonb where owner_id = '' and id = ?",
+        "{\"asaasSubscriptionId\":\"sub_del\"}",
+        me);
+
+    // Sem a confirmação da Asaas a conta fica: apagada, ninguém mais cancelaria a cobrança.
+    org.mockito.Mockito.doThrow(new br.com.radar.billing.AsaasApi.Failure(503, "asaas_io"))
+        .doNothing()
+        .when(asaas)
+        .cancelSubscription("sub_del");
+    mvc.perform(delete("/v1/me").header("Authorization", "Bearer " + token))
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.error.code").value("billing_failed"));
+    assertThat(id(token)).isEqualTo(me);
+
+    mvc.perform(delete("/v1/me").header("Authorization", "Bearer " + token))
+        .andExpect(status().isNoContent());
+    verify(asaas, org.mockito.Mockito.times(2)).cancelSubscription("sub_del");
+    assertThat(count("select count(*) from fionova.users where id = ?", me)).isZero();
   }
 
   @Test
