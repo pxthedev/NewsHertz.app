@@ -1406,4 +1406,8 @@ const _translations = <String, (String, String)>{
   'Enviar link': ('Send link', 'Enviar enlace'),
   'Salvar nova senha': ('Save new password', 'Guardar nueva contraseña'),
   'Aguarde…': ('Please wait…', 'Espera…'),
+  'Email ou senha não conferem. Tente de novo ou crie uma nova senha.': (
+    'Email or password doesn’t match. Try again or create a new password.',
+    'El correo o la contraseña no coinciden. Inténtalo de nuevo o crea una nueva contraseña.',
+  ),
 };

@@ -276,7 +276,7 @@ void main() {
         store: store,
         client: MockClient((_) async => http.Response(
             jsonEncode({
-              'error': {'message': 'Email ou senha inválidos.'}
+              'error': {'message': 'Entre novamente para continuar.'}
             }),
             401,
             headers: {'content-type': 'application/json'})));
@@ -295,7 +295,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.isAccount, isFalse);
     expect(find.byType(TopicsScreen), findsNothing);
-    expect(find.text('Email ou senha inválidos.'), findsOneWidget);
+    expect(
+        find.text(
+            'Email ou senha não conferem. Tente de novo ou crie uma nova senha.'),
+        findsOneWidget);
     await clean(tester, state);
   });
 }

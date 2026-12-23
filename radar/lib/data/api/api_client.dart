@@ -165,9 +165,18 @@ class ApiClient {
     } on RepoException catch (e) {
       if (e.statusCode != 401) rethrow;
       // Uma sessão expirada não pode impedir login com novas credenciais.
-      result = await _raw('POST', '/v1/auth/login',
-          body: {'email': email.trim(), 'password': password},
-          auth: false) as Json;
+      try {
+        result = await _raw('POST', '/v1/auth/login',
+            body: {'email': email.trim(), 'password': password},
+            auth: false) as Json;
+      } on RepoException catch (e) {
+        if (e.statusCode != 401) rethrow;
+        // O servidor responde o mesmo texto de sessão vencida, que não ajuda
+        // quem errou a senha.
+        throw const RepoException(
+            'Email ou senha não conferem. Tente de novo ou crie uma nova senha.',
+            statusCode: 401);
+      }
     }
     await _saveTokens(result, account: true);
   }

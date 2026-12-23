@@ -1,5 +1,5 @@
 /// Versão deste build. Mantenha igual ao `version:` do pubspec.yaml (o teste
 /// test/app_updates_test.dart confere). O atualizador compara [appBuild] com o
 /// build publicado no site (APK) ou no version.json do PWA.
-const appVersion = '0.7.20';
-const appBuild = 33;
+const appVersion = '0.7.21';
+const appBuild = 34;
