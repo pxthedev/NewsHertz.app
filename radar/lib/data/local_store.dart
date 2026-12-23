@@ -6,6 +6,7 @@ import 'bip_history.dart';
 import 'json.dart';
 import 'credential_vault.dart';
 import 'models.dart';
+import 'video_script.dart';
 
 /// Persistência local (shared_preferences): estado do app, token da API
 /// e cache offline (últimas 50 matérias do feed + matérias salvas).
@@ -46,6 +47,7 @@ class LocalStore {
   static const _kFeed = 'feed_cache.v1';
   static const _kSavedArticles = 'saved_articles.v1';
   static const _kBip = 'bip_history.v1';
+  static const _kScripts = 'video_scripts.v1';
 
   Json? _readJson(String key) {
     final raw = _p.getString(key);
@@ -84,6 +86,22 @@ class LocalStore {
   Future<void> writeBipHistory(List<BipConversation> items) => _writeJson(
       _kBip, {'items': [for (final c in items) if (c.hasAnswer) c.toJson()]});
 
+  // ---- Roteiros de vídeo (só neste aparelho)
+  List<VideoScript> videoScripts() {
+    try {
+      return _readJson(_kScripts)
+              ?.objects('items')
+              .map(VideoScript.fromJson)
+              .toList() ??
+          [];
+    } on Object {
+      return [];
+    }
+  }
+
+  Future<void> writeVideoScripts(List<VideoScript> items) =>
+      _writeJson(_kScripts, {'items': [for (final s in items) s.toJson()]});
+
   // ---- Token da API
   String? get token => _credentials['token'] as String?;
   String? get refreshToken => _credentials['refreshToken'] as String?;
@@ -111,7 +129,7 @@ class LocalStore {
   }
 
   Future<void> clearUserData() async {
-    for (final key in [_kState, _kFeed, _kSavedArticles, _kBip]) {
+    for (final key in [_kState, _kFeed, _kSavedArticles, _kBip, _kScripts]) {
       await _p.remove(key);
     }
   }

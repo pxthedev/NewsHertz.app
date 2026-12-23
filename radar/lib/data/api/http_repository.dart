@@ -6,6 +6,7 @@ import '../json.dart';
 import '../local_store.dart';
 import '../models.dart';
 import '../repository.dart';
+import '../video_script.dart';
 import 'api_client.dart';
 
 /// Implementação real, falando com a API em Java/Spring Boot. Endpoints e formatos em docs/API.md.
@@ -329,6 +330,24 @@ class HttpRepository extends RadarRepository {
     }) as Json);
     remember(reply.articles);
     return reply;
+  }
+
+  @override
+  Future<VideoScript> videoScript(List<String> articleIds,
+      {required ScriptFormat format,
+      required ScriptTone tone,
+      required String language}) async {
+    _checkOnline();
+    // O servidor espera a IA por até 20 s e pode tentar um segundo modelo. Desistir antes
+    // gastaria a cota da pessoa sem entregar o roteiro.
+    return VideoScript.fromJson(await api.post('/v1/bip/script',
+        body: {
+          'articleIds': articleIds,
+          'format': format.code,
+          'tone': tone.code,
+          'language': language,
+        },
+        timeout: const Duration(seconds: 50)) as Json);
   }
 
   @override

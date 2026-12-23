@@ -750,10 +750,10 @@ const _translations = <String, (String, String)>{
     'You haven’t blocked anyone.',
     'No has bloqueado a nadie.',
   ),
-  'Bate-papo com o Bip, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.':
+  'Bate-papo com o Bip, roteiros de vídeo, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.':
       (
-    'Chatting with Bip, audio narration and translation use Google Gemini. Only the public article text and what you write to Bip are sent, never your data.',
-    'El chat con Bip, la narración en audio y la traducción usan Google Gemini. Solo se envía el texto público de las noticias y lo que le escribes a Bip, nunca tus datos.',
+    'Chatting with Bip, video scripts, audio narration and translation use Google Gemini. Only the public article text and what you write to Bip are sent, never your data.',
+    'El chat con Bip, los guiones de video, la narración en audio y la traducción usan Google Gemini. Solo se envía el texto público de las noticias y lo que le escribes a Bip, nunca tus datos.',
   ),
   'Excluir conta': (
     'Delete account',
@@ -780,10 +780,10 @@ const _translations = <String, (String, String)>{
     'Use AI features?',
     '¿Usar funciones de IA?',
   ),
-  'O bate-papo com o Bip, a narração em áudio e a tradução das matérias são feitos pelo Google Gemini, um serviço de inteligência artificial.':
+  'O bate-papo com o Bip, os roteiros de vídeo, a narração em áudio e a tradução das matérias são feitos pelo Google Gemini, um serviço de inteligência artificial.':
       (
-    'Chatting with Bip, audio narration and article translation are done by Google Gemini, an artificial intelligence service.',
-    'El chat con Bip, la narración en audio y la traducción de las noticias los hace Google Gemini, un servicio de inteligencia artificial.',
+    'Chatting with Bip, video scripts, audio narration and article translation are done by Google Gemini, an artificial intelligence service.',
+    'El chat con Bip, los guiones de video, la narración en audio y la traducción de las noticias los hace Google Gemini, un servicio de inteligencia artificial.',
   ),
   'Enviamos só o texto público das matérias e o que você escreve para o Bip. Seu nome, email e histórico nunca são enviados.':
       (
@@ -1451,5 +1451,177 @@ const _translations = <String, (String, String)>{
   'Email ou senha não conferem. Tente de novo ou crie uma nova senha.': (
     'Email or password doesn’t match. Try again or create a new password.',
     'El correo o la contraseña no coinciden. Inténtalo de nuevo o crea una nueva contraseña.',
+  ),
+  'Roteiros de vídeo': (
+    'Video scripts',
+    'Guiones de video',
+  ),
+  'O Bip transforma notícias em vídeos seus.': (
+    'Bip turns the news into videos of your own.',
+    'Bip convierte las noticias en videos tuyos.',
+  ),
+  'Escolha as notícias e o Bip escreve um roteiro pronto para gravar.': (
+    'Pick the news and Bip writes a script ready to record.',
+    'Elige las noticias y Bip escribe un guion listo para grabar.',
+  ),
+  'Novo roteiro': (
+    'New script',
+    'Nuevo guion',
+  ),
+  'Meus roteiros': (
+    'My scripts',
+    'Mis guiones',
+  ),
+  'Formato': (
+    'Format',
+    'Formato',
+  ),
+  'Vídeo curto': (
+    'Short video',
+    'Video corto',
+  ),
+  'Vídeo longo': (
+    'Long video',
+    'Video largo',
+  ),
+  'Para Reels, TikTok e Shorts, com até 1 minuto.': (
+    'For Reels, TikTok and Shorts, up to 1 minute.',
+    'Para Reels, TikTok y Shorts, de hasta 1 minuto.',
+  ),
+  'Para o YouTube, com 3 a 5 minutos.': (
+    'For YouTube, 3 to 5 minutes.',
+    'Para YouTube, de 3 a 5 minutos.',
+  ),
+  'Tom': (
+    'Tone',
+    'Tono',
+  ),
+  'Descontraído': (
+    'Casual',
+    'Relajado',
+  ),
+  'Informativo': (
+    'Informative',
+    'Informativo',
+  ),
+  'Analítico': (
+    'Analytical',
+    'Analítico',
+  ),
+  'Recentes': (
+    'Recent',
+    'Recientes',
+  ),
+  'Buscar matérias': (
+    'Search stories',
+    'Buscar noticias',
+  ),
+  'Limpar busca': (
+    'Clear search',
+    'Borrar búsqueda',
+  ),
+  'Nenhuma matéria salva': (
+    'No saved stories',
+    'Ninguna noticia guardada',
+  ),
+  'Nenhuma matéria encontrada': (
+    'No stories found',
+    'No se encontraron noticias',
+  ),
+  'Escolha no máximo {n} matérias.': (
+    'Choose up to {n} stories.',
+    'Elige como máximo {n} noticias.',
+  ),
+  'Escolha de 1 a {n} matérias.': (
+    'Choose 1 to {n} stories.',
+    'Elige de 1 a {n} noticias.',
+  ),
+  '{n} de {max} matérias. Conta como uma conversa com o Bip.': (
+    '{n} of {max} stories. Counts as one chat with Bip.',
+    '{n} de {max} noticias. Cuenta como una conversación con Bip.',
+  ),
+  'Escrever roteiro': (
+    'Write script',
+    'Escribir guion',
+  ),
+  'O Bip está escrevendo seu roteiro': (
+    'Bip is writing your script',
+    'Bip está escribiendo tu guion',
+  ),
+  'Pode levar até um minuto. Se você sair desta tela, ele fica guardado em Meus roteiros.': (
+    'It can take up to a minute. If you leave this screen, it will be saved in My scripts.',
+    'Puede tardar hasta un minuto. Si sales de esta pantalla, quedará guardado en Mis guiones.',
+  ),
+  'Seu roteiro está pronto em Perfil > Roteiros.': (
+    'Your script is ready in Profile > Video scripts.',
+    'Tu guion está listo en Perfil > Guiones.',
+  ),
+  'Não consegui falar com o Bip. Confira a conexão e tente de novo.': (
+    'Couldn’t reach Bip. Check your connection and try again.',
+    'No pude hablar con Bip. Revisa la conexión e inténtalo de nuevo.',
+  ),
+  'Nenhum roteiro ainda': (
+    'No scripts yet',
+    'Aún no hay guiones',
+  ),
+  'Os roteiros que o Bip escrever ficam guardados neste aparelho.': (
+    'Scripts Bip writes are saved on this device.',
+    'Los guiones que escriba Bip se guardan en este dispositivo.',
+  ),
+  'Roteiros fazem parte do NewsHertz Pro': (
+    'Scripts are part of NewsHertz Pro',
+    'Los guiones son parte de NewsHertz Pro',
+  ),
+  'O Bip escreve a fala, sugere as imagens e prepara a legenda do seu vídeo.': (
+    'Bip writes the narration, suggests the visuals and prepares your video’s caption.',
+    'Bip escribe la narración, sugiere las imágenes y prepara el texto de tu video.',
+  ),
+  'Gancho': (
+    'Hook',
+    'Gancho',
+  ),
+  'Imagens': (
+    'Visuals',
+    'Imágenes',
+  ),
+  'Chamada final': (
+    'Call to action',
+    'Cierre',
+  ),
+  'Legenda do post': (
+    'Post caption',
+    'Texto de la publicación',
+  ),
+  'Baseado em': (
+    'Based on',
+    'Basado en',
+  ),
+  'Escrito por inteligência artificial. Confira os fatos nas matérias antes de publicar.': (
+    'Written by artificial intelligence. Check the facts in the stories before posting.',
+    'Escrito por inteligencia artificial. Verifica los datos en las noticias antes de publicar.',
+  ),
+  'Copiar roteiro': (
+    'Copy script',
+    'Copiar guion',
+  ),
+  'Excluir roteiro': (
+    'Delete script',
+    'Eliminar guion',
+  ),
+  'Roteiro copiado.': (
+    'Script copied.',
+    'Guion copiado.',
+  ),
+  'Legenda copiada.': (
+    'Caption copied.',
+    'Texto copiado.',
+  ),
+  'Roteiro excluído.': (
+    'Script deleted.',
+    'Guion eliminado.',
+  ),
+  'Roteiros de vídeo com o Bip fazem parte do NewsHertz Pro.': (
+    'Video scripts with Bip are part of NewsHertz Pro.',
+    'Los guiones de video con Bip son parte de NewsHertz Pro.',
   ),
 };

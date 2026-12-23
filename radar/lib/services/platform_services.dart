@@ -91,6 +91,9 @@ class PlatformServices {
     ));
   }
 
+  Future<void> shareText(String text) =>
+      SharePlus.instance.share(ShareParams(text: text));
+
   /// Atalhos do sheet de compartilhar. Sem o app instalado, cai na planilha do sistema.
   Future<void> shareTo(String channel, String url) async {
     final u = Uri.encodeComponent(url);

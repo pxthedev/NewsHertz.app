@@ -291,7 +291,7 @@ class RToast extends StatelessWidget {
                 onTap: onAction,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(data.actionLabel!,
+                  child: Text(context.tr(data.actionLabel!),
                       style: RText.subheadline.withColor(RColors.radar)),
                 ),
               ),

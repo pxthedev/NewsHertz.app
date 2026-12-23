@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../routes.dart';
 import '../services/legal_links.dart';
 import '../services/platform_services.dart';
+import '../services/pro_checkout.dart';
 import '../services/streak_reminder.dart';
 import '../l10n/app_copy.dart';
 import '../sheets/ai_consent_sheet.dart';
@@ -78,9 +79,13 @@ class ProfileScreen extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         _WeekCard(state: state),
+        if (state.isAccount) ...[
+          const SizedBox(height: 10),
+          _ScriptsCard(pro: state.isPro),
+        ],
         if (state.isAccount && !state.isPro) ...[
           const SizedBox(height: 10),
-          _ProCard(userId: state.userId),
+          const _ProCard(),
         ],
         const SizedBox(height: 28),
         const GroupLabel('NOTIFICAÇÕES'),
@@ -264,7 +269,7 @@ class ProfileScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
             context.tr(
-                'Bate-papo com o Bip, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.'),
+                'Bate-papo com o Bip, roteiros de vídeo, narração em áudio e tradução usam o Google Gemini. Só o texto público das matérias e o que você escreve para o Bip são enviados, nunca seus dados.'),
             style: RText.caption1.withColor(RColors.textTertiary),
           ),
         ),
@@ -457,11 +462,52 @@ class _StatTile extends StatelessWidget {
       );
 }
 
+/// Entrada dos roteiros de vídeo. No plano grátis, a tela explica que é do Pro.
+class _ScriptsCard extends StatelessWidget {
+  const _ScriptsCard({required this.pro});
+  final bool pro;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Pressable(
+          pressedScale: 0.98,
+          onTap: () => Routes.push(Routes.scripts),
+          child: RCard(
+            radius: RRadius.cardLg,
+            child: Row(children: [
+              const Icon(Icons.movie_creation_outlined,
+                  color: RColors.radar, size: 24),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('Roteiros de vídeo'),
+                        style: RText.headline),
+                    const SizedBox(height: 2),
+                    Text(
+                        context
+                            .tr('O Bip transforma notícias em vídeos seus.'),
+                        style:
+                            RText.footnote.withColor(RColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (!pro)
+                Text('Pro',
+                    style: RText.footnoteEmph.withColor(RColors.radar)),
+              const Icon(Icons.chevron_right, color: RColors.textTertiary),
+            ]),
+          ),
+        ),
+      );
+}
+
 /// Convite para o NewsHertz Pro, só para contas no plano grátis. Abre a página de assinatura
 /// do site com o id da conta.
 class _ProCard extends StatelessWidget {
-  const _ProCard({required this.userId});
-  final String? userId;
+  const _ProCard();
 
   @override
   Widget build(BuildContext context) {
@@ -488,10 +534,7 @@ class _ProCard extends StatelessWidget {
           RButton(
             'Assinar o Pro',
             height: 46,
-            onPressed: () {
-              AppScope.read(context).waitForPro();
-              PlatformServices.instance.openUrl(ProLinks.checkout(userId));
-            },
+            onPressed: () => openProCheckout(context),
           ),
         ],
       ),

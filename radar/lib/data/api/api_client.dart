@@ -46,8 +46,8 @@ class ApiClient {
 
   Future<dynamic> get(String path, {Map<String, Object?> query = const {}}) =>
       _send('GET', path, query: query);
-  Future<dynamic> post(String path, {Object? body}) =>
-      _send('POST', path, body: body);
+  Future<dynamic> post(String path, {Object? body, Duration? timeout}) =>
+      _send('POST', path, body: body, timeout: timeout);
   Future<dynamic> put(String path, {Object? body}) =>
       _send('PUT', path, body: body);
   Future<dynamic> delete(String path, {Object? body}) =>
@@ -79,18 +79,21 @@ class ApiClient {
   Future<dynamic> _send(String method, String path,
       {Map<String, Object?> query = const {},
       Object? body,
+      Duration? timeout,
       bool retried = false}) async {
     await _ensureToken();
     final sentToken = store.token;
     try {
-      return await _raw(method, path, query: query, body: body);
+      return await _raw(method, path,
+          query: query, body: body, timeout: timeout);
     } on RepoException catch (e) {
       if (e.statusCode == 401 && !retried) {
         final attemptedToken = sentToken;
         _refreshInFlight ??=
             _renew(attemptedToken).whenComplete(() => _refreshInFlight = null);
         await _refreshInFlight;
-        return _send(method, path, query: query, body: body, retried: true);
+        return _send(method, path,
+            query: query, body: body, timeout: timeout, retried: true);
       }
       rethrow;
     }
@@ -256,6 +259,7 @@ class ApiClient {
   Future<dynamic> _raw(String method, String path,
       {Map<String, Object?> query = const {},
       Object? body,
+      Duration? timeout,
       bool auth = true}) async {
     final req = http.Request(method, _uri(path, query))
       ..headers.addAll({
@@ -271,8 +275,10 @@ class ApiClient {
 
     final http.Response res;
     try {
-      res =
-          await _http.send(req).then(http.Response.fromStream).timeout(timeout);
+      res = await _http
+          .send(req)
+          .then(http.Response.fromStream)
+          .timeout(timeout ?? this.timeout);
     } on TimeoutException {
       throw const RepoException(
           'A conexão está lenta. Tente de novo em instantes.',

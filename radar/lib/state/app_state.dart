@@ -10,6 +10,7 @@ import '../data/local_store.dart';
 import '../data/mock_data.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../data/video_script.dart';
 import '../services/news_alerts.dart';
 import '../services/platform_services.dart';
 import '../services/web_push_stub.dart'
@@ -202,6 +203,57 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Roteiros de vídeo (Pro), do mais recente para o mais antigo
+  static const maxScripts = 20;
+  final List<VideoScript> _scripts = [];
+  List<VideoScript> get scripts => List.unmodifiable(_scripts);
+
+  /// Um roteiro está sendo escrito agora (continua mesmo se a tela for fechada).
+  bool get writingScript => _scriptJob != null;
+  Object? _scriptJob;
+
+  /// Pede o roteiro ao Bip e guarda no aparelho assim que chega: ele já contou na cota do
+  /// dia. Devolve null se a pessoa saiu da conta nesse meio-tempo.
+  Future<VideoScript?> writeScript(List<String> articleIds,
+      {required ScriptFormat format, required ScriptTone tone}) async {
+    final job = _scriptJob = Object();
+    notifyListeners();
+    try {
+      final script = await repo.videoScript(articleIds,
+          format: format, tone: tone, language: language.code);
+      if (_disposed || _scriptJob != job) return null;
+      _scripts.insert(0, script);
+      if (_scripts.length > maxScripts) _scripts.removeLast();
+      unawaited(store?.writeVideoScripts(_scripts));
+      return script;
+    } on RepoException catch (e) {
+      // O Pro venceu ou foi retirado: a tela passa a mostrar o convite.
+      if (e.statusCode == 403) unawaited(refreshPlan());
+      rethrow;
+    } finally {
+      if (_scriptJob == job) {
+        _scriptJob = null;
+        if (!_disposed) notifyListeners();
+      }
+    }
+  }
+
+  void deleteScript(VideoScript script) {
+    final at = _scripts.indexOf(script);
+    if (at < 0) return;
+    _scripts.removeAt(at);
+    _scriptsChanged();
+    showToast('Roteiro excluído.', actionLabel: 'Desfazer', onAction: () {
+      _scripts.insert(at.clamp(0, _scripts.length), script);
+      _scriptsChanged();
+    });
+  }
+
+  void _scriptsChanged() {
+    unawaited(store?.writeVideoScripts(_scripts));
+    notifyListeners();
+  }
+
   // Overlays globais (toast, banner urgente e fogo da sequência)
   final toast = ValueNotifier<ToastData?>(null);
   final banner = ValueNotifier<Article?>(null);
@@ -351,6 +403,9 @@ class AppState extends ChangeNotifier {
     _bip
       ..clear()
       ..addAll(store?.bipHistory() ?? const []);
+    _scripts
+      ..clear()
+      ..addAll(store?.videoScripts() ?? const []);
     final j = store?.readState();
     if (j == null) return;
     try {
@@ -443,6 +498,8 @@ class AppState extends ChangeNotifier {
     followedEntities.clear();
     recentSearches.clear();
     _bip.clear();
+    _scripts.clear();
+    _scriptJob = null;
     _streakFireDay = null;
     streakFire.value = null;
     topics

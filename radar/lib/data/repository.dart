@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../utils/format.dart';
 import 'mock_repository.dart';
 import 'models.dart';
+import 'video_script.dart';
 
 /// Filtro do feed da home. No query string: `for-you` | `urgent` | `following`.
 enum FeedFilter {
@@ -150,6 +151,15 @@ abstract class RadarRepository {
           Set<NewsCategory> topics = const {},
           String? articleId}) async =>
       throw const RepoException('O Bip não pode conversar agora.');
+
+  /// Roteiro de vídeo sobre 1 a [maxScriptArticles] matérias (plano Pro). Conta como uma
+  /// conversa com o Bip na cota do dia.
+  static const maxScriptArticles = 5;
+  Future<VideoScript> videoScript(List<String> articleIds,
+          {required ScriptFormat format,
+          required ScriptTone tone,
+          required String language}) async =>
+      throw const RepoException('Roteiros indisponíveis agora.');
 
   /// Várias matérias de uma vez (salvos, ranking). Ids inexistentes são ignorados.
   Future<List<Article>> articles(List<String> ids);
