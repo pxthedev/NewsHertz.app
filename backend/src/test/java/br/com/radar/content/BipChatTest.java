@@ -37,6 +37,16 @@ class BipChatTest {
         throw new GeminiClient.Failure("invalid_json");
       }
     }
+
+    @Override
+    public JsonNode generate(
+        String instructions,
+        Object input,
+        Map<String, Object> schema,
+        java.time.Duration timeout,
+        Thinking thinking) {
+      return generate(instructions, input, schema);
+    }
   }
 
   private static BipChat chat(FakeGemini gemini) {

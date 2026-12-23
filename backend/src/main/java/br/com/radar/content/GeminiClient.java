@@ -79,10 +79,32 @@ public class GeminiClient {
 
   public JsonNode generate(
       String instructions, Object input, Map<String, Object> schema, Duration timeout) {
+    return generate(instructions, input, schema, timeout, Thinking.MINIMAL);
+  }
+
+  /**
+   * Quanto o modelo raciocina antes de responder: mais raciocínio, mais qualidade e mais espera.
+   */
+  public enum Thinking {
+    MINIMAL,
+    LOW,
+    MEDIUM
+  }
+
+  public JsonNode generate(
+      String instructions,
+      Object input,
+      Map<String, Object> schema,
+      Duration timeout,
+      Thinking thinking) {
     if (!configured()) throw new Failure("not_configured");
     try {
       return send(
-          instructions, List.of(Map.of("text", json.writeValueAsString(input))), schema, timeout);
+          instructions,
+          List.of(Map.of("text", json.writeValueAsString(input))),
+          schema,
+          timeout,
+          thinking);
     } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
       throw new Failure("io");
     }
@@ -109,7 +131,8 @@ public class GeminiClient {
                     "data",
                     java.util.Base64.getEncoder().encodeToString(image)))),
         schema,
-        timeout);
+        timeout,
+        Thinking.MINIMAL);
   }
 
   /** Pausas antes da 2ª e da 3ª tentativa. */
@@ -124,14 +147,15 @@ public class GeminiClient {
       String instructions,
       List<Map<String, Object>> contentParts,
       Map<String, Object> schema,
-      Duration timeout) {
+      Duration timeout,
+      Thinking thinking) {
     var plan =
         fallback == null ? List.of(endpoint, endpoint) : List.of(endpoint, fallback, endpoint);
     Failure last = null;
     for (int i = 0; i < plan.size(); i++) {
       if (i > 0) pause(PAUSES_MS[i - 1]);
       try {
-        return sendTo(plan.get(i), instructions, contentParts, schema, timeout);
+        return sendTo(plan.get(i), instructions, contentParts, schema, timeout, thinking);
       } catch (Failure e) {
         if (!transientFailure(String.valueOf(e.getMessage()))) throw e;
         last = e;
@@ -167,7 +191,8 @@ public class GeminiClient {
       String instructions,
       List<Map<String, Object>> contentParts,
       Map<String, Object> schema,
-      Duration timeout) {
+      Duration timeout,
+      Thinking thinking) {
     try {
       var requestBody =
           Map.of(
@@ -180,7 +205,7 @@ public class GeminiClient {
                       "responseJsonSchema",
                       schema,
                       "thinkingConfig",
-                      Map.of("thinkingLevel", "MINIMAL")));
+                      Map.of("thinkingLevel", thinking.name())));
       var response = post(target, json.writeValueAsString(requestBody), timeout);
       if (response.statusCode() != 200) {
         LOG.warn("Gemini returned HTTP {} ({})", response.statusCode(), model(target));
