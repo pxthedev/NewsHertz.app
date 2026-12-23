@@ -50,7 +50,8 @@ public class WebPushNews {
 
   @Scheduled(
       initialDelayString = "${radar.push.web-delay-ms:300000}",
-      fixedDelayString = "${radar.push.web-delay-ms:300000}")
+      fixedDelayString = "${radar.push.web-delay-ms:300000}",
+      scheduler = br.com.radar.config.SchedulingConfig.DELIVERY)
   public void run() {
     if (!client.configured()) return;
     for (var device : store.query(store.collection("pushTokens").whereEqualTo("kind", "webpush"))) {

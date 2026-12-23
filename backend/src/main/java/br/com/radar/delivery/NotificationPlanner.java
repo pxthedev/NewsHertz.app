@@ -25,7 +25,9 @@ public class NotificationPlanner {
     this.content = content;
   }
 
-  @Scheduled(fixedDelayString = "${radar.delivery.planner-delay-ms:60000}")
+  @Scheduled(
+      fixedDelayString = "${radar.delivery.planner-delay-ms:60000}",
+      scheduler = br.com.radar.config.SchedulingConfig.DELIVERY)
   public void run() {
     Instant now = Instant.now();
     var recent =

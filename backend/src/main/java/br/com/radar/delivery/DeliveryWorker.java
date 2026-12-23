@@ -41,7 +41,9 @@ public class DeliveryWorker {
     this.resend = resend;
   }
 
-  @Scheduled(fixedDelayString = "${radar.delivery.delay-ms:15000}")
+  @Scheduled(
+      fixedDelayString = "${radar.delivery.delay-ms:15000}",
+      scheduler = br.com.radar.config.SchedulingConfig.DELIVERY)
   public void run() {
     for (String state : List.of("pending", "sending"))
       for (var doc :

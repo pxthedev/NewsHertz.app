@@ -6,11 +6,6 @@ spring:
       # Uma virtual thread por requisição (Java 21): esperar banco, Gemini ou RSS não prende
       # thread do sistema, então muito mais leitores simultâneos cabem na mesma RAM.
       enabled: ${VIRTUAL_THREADS:true}
-  task:
-    scheduling:
-      # Coleta RSS, sinopses e Google News rodam em paralelo; com 1 thread uma trava as outras.
-      pool:
-        size: ${SCHEDULER_THREADS:4}
   datasource:
     url: ${SUPABASE_DB_URL:jdbc:postgresql://localhost:5432/postgres}
     username: ${SUPABASE_DB_USER:postgres}
@@ -83,6 +78,9 @@ springdoc:
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
 radar:
+  scheduling:
+    # Coletas ao mesmo tempo; as notificações têm fila própria (SchedulingConfig).
+    threads: ${SCHEDULER_THREADS:2}
   share:
     android-fingerprints: "${SHARE_ANDROID_FINGERPRINTS:CF:32:61:FC:32:FC:75:1A:B9:3D:2C:5C:C4:1B:4C:7E:A2:4C:62:BA:29:58:9A:81:0E:7D:3B:A1:88:CC:CA:D7}"
   translation:
