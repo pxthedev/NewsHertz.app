@@ -39,8 +39,14 @@ void main() {
         find.textContaining('confirma nova fábrica da Nvidia'), findsWidgets);
     expect(find.text('14 furos desde ontem à noite'), findsOneWidget);
     expect(find.text('#ransomware'), findsOneWidget);
-    // Explorar e Salvos ficam montados no IndexedStack.
-    expect(find.text('Em alta agora', skipOffstage: false), findsOneWidget);
+    // Explorar mora na tela Agora; "Ver tudo" abre a página completa.
+    expect(find.text('Explorar', skipOffstage: false), findsOneWidget);
+    unawaited(Routes.push(Routes.explore));
+    await tester.pumpAndSettle();
+    expect(find.text('Em alta agora'), findsOneWidget);
+    expect(find.text('Comunidade'), findsNothing);
+    await tester.tap(find.byIcon(Icons.chevron_left).last);
+    await tester.pumpAndSettle();
 
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 900);
@@ -71,7 +77,7 @@ void main() {
     expect(find.text(article.body.split('\n\n').first.trim()), findsOneWidget);
     expect(synopsis, findsNothing);
     expect(find.text('Fontes'), findsNothing);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byIcon(Icons.chevron_left).last);
     await tester.pumpAndSettle();
     expect(find.textContaining(article.summary.first), findsOneWidget);
     expect(find.textContaining('Ouvir '), findsNothing);
@@ -92,7 +98,7 @@ void main() {
     expect(find.text('Translated title'), findsOneWidget);
     expect(find.text('Translated full story.'), findsOneWidget);
     expect(find.text('Full article'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byIcon(Icons.chevron_left).last);
     await tester.pumpAndSettle();
     state.setLanguage(AppLanguage.portuguese);
     await tester.pumpAndSettle();

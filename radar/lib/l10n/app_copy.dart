@@ -908,6 +908,18 @@ const _translations = <String, (String, String)>{
     'Which one matters most?',
     '¿Cuál es la más importante?',
   ),
+  'Continue lendo': (
+    'Keep reading',
+    'Sigue leyendo',
+  ),
+  'Sequência': (
+    'Streak',
+    'Racha',
+  ),
+  'Você soube antes da imprensa BR': (
+    'You knew before the Brazilian press',
+    'Lo supiste antes que la prensa brasileña',
+  ),
   'Pergunte ao Bip': (
     'Ask Bip',
     'Pregúntale a Bip',

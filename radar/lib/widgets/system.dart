@@ -36,11 +36,12 @@ Widget _bipGlyph(Color color, double size) =>
 /// Posições das abas usadas fora da barra.
 const bipTab = 0;
 const homeTab = 1;
+const communityTab = 2;
 
 const radarTabs = [
   TabItem(Icons.smart_toy_outlined, 'Bip', glyph: _bipGlyph),
   TabItem(Icons.bolt, 'Agora'),
-  TabItem(Icons.explore_outlined, 'Explorar'),
+  TabItem(Icons.forum_outlined, 'Comunidade'),
   TabItem(Icons.bookmark_border, 'Salvos'),
   TabItem(Icons.person_outline, 'Perfil'),
 ];

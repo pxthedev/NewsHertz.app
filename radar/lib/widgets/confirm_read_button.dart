@@ -9,8 +9,12 @@ import 'primitives.dart';
 /// Botão "Li esta notícia". Só a leitura confirmada conta para a sequência de
 /// dias e para os furos do leitor.
 class ConfirmReadButton extends StatefulWidget {
-  const ConfirmReadButton({super.key, required this.articleId});
+  const ConfirmReadButton(
+      {super.key, required this.articleId, this.kind = RButtonKind.primary});
   final String articleId;
+
+  /// Secundário quando outra ação da tela já é a principal.
+  final RButtonKind kind;
 
   @override
   State<ConfirmReadButton> createState() => _ConfirmReadButtonState();
@@ -87,6 +91,7 @@ class _ConfirmReadButtonState extends State<ConfirmReadButton> {
         RButton(
           _busy ? 'Confirmando…' : 'Li esta notícia',
           icon: Icons.check_circle_outline,
+          kind: widget.kind,
           onPressed: _busy ? null : _confirm,
         ),
         const SizedBox(height: 6),

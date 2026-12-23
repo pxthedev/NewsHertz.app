@@ -1,5 +1,6 @@
 import '../l10n/app_copy.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show Icons, Scaffold;
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 
 import '../data/models.dart';
@@ -9,7 +10,7 @@ import '../theme/tokens.dart';
 import '../widgets/conversation.dart';
 import '../widgets/primitives.dart';
 
-/// 07 · Explorar
+/// 07 · Explorar: abre pela tela Agora.
 ///
 /// Busca no topo, "Em alta agora" como lista editorial (número grande, sem
 /// cartão por item), tópicos agrupados num cartão só, com o ícone Tabler de
@@ -53,17 +54,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final data = _data;
-    final padding = EdgeInsets.fromLTRB(RSpace.screen, top + RSpace.s, RSpace.screen, RSize.tabClearance(context));
+    final padding = EdgeInsets.fromLTRB(RSpace.screen, top + RSpace.s, RSpace.screen, MediaQuery.paddingOf(context).bottom + 40);
     final header = [
-      Semantics(header: true, child: Text(context.tr('Explorar'), style: RText.largeTitle)),
+      Row(
+        children: [
+          Transform.translate(
+            offset: const Offset(-2, 0),
+            child: CircleButton(
+                icon: Icons.chevron_left,
+                label: context.tr('Voltar'),
+                onTap: () => Navigator.of(context).pop()),
+          ),
+          const SizedBox(width: RSpace.s),
+          Expanded(
+              child: Semantics(
+                  header: true,
+                  child: Text(context.tr('Explorar'), style: RText.title1))),
+        ],
+      ),
       const SizedBox(height: 14),
       const _SearchFieldButton(),
-      const SizedBox(height: RSpace.l),
-      const _CommunityCard(),
       const SizedBox(height: _sectionGap),
     ];
     if (data == null) {
-      return ListView(
+      return _page(ListView(
         padding: padding,
         children: [
           ...header,
@@ -78,11 +92,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
           else
             const Padding(padding: EdgeInsets.all(RSpace.xl), child: CupertinoActivityIndicator()),
         ],
-      );
+      ));
     }
     final trending = data.trending;
     final topics = data.topics;
-    return ListView(
+    return _page(ListView(
       padding: padding,
       children: [
         ...header,
@@ -133,8 +147,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ],
       ],
-    );
+    ));
   }
+
+  Widget _page(Widget list) => Scaffold(
+        body: Center(
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120), child: list),
+        ),
+      );
 }
 
 /// Campo de busca: abre a tela de busca. Mesma forma do RTextField
@@ -173,35 +194,110 @@ class _SearchFieldButton extends StatelessWidget {
   }
 }
 
-/// Entrada da Comunidade.
-class _CommunityCard extends StatelessWidget {
-  const _CommunityCard();
+/// Explorar dentro da tela Agora: os tópicos com o movimento do dia, em uma
+/// fileira que desliza. "Ver tudo" abre a página completa.
+class ExploreStrip extends StatefulWidget {
+  const ExploreStrip({super.key, required this.refreshedAt});
+
+  /// Muda a cada atualização da tela Agora; os números acompanham.
+  final DateTime refreshedAt;
 
   @override
-  Widget build(BuildContext context) => Pressable(
-        pressedScale: 0.98,
-        onTap: () => Routes.push(Routes.community),
-        child: RCard(
-          child: Row(
-            children: [
-              const IconTile(icon: TablerIcons.messages, color: RColors.radar, size: 44),
-              const SizedBox(width: RSpace.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  State<ExploreStrip> createState() => _ExploreStripState();
+}
+
+class _ExploreStripState extends State<ExploreStrip> {
+  List<TopicStat>? _topics;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(ExploreStrip old) {
+    super.didUpdateWidget(old);
+    if (old.refreshedAt != widget.refreshedAt) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await Repo.instance.explore();
+      if (mounted) setState(() => _topics = data.topics);
+    } on RepoException {
+      // Sem conexão ficam os últimos números; "Ver tudo" mostra o erro.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topics = _topics ?? const <TopicStat>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader('Explorar',
+            action: 'Ver tudo', onAction: () => Routes.push(Routes.explore)),
+        if (topics.isNotEmpty) ...[
+          const SizedBox(height: RSpace.xs),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                for (final (i, t) in topics.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  _TopicTile(stat: t),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TopicTile extends StatelessWidget {
+  const _TopicTile({required this.stat});
+  final TopicStat stat;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = stat.category;
+    final today = context.tr('{n} hoje', {'n': stat.today});
+    return Pressable(
+      onTap: () => Routes.openTopic(c),
+      semanticLabel: '${c.label}, $today, ${stat.delta}',
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: 132,
+          child: RCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(context.tr('Comunidade'), style: RText.headline),
-                    const SizedBox(height: 2),
-                    Text(context.tr('Publique, comente e siga quem vive de tecnologia.'),
-                        style: RText.footnote.withColor(RColors.textSecondary)),
+                    Icon(c.icon, size: 22, color: c.color),
+                    const Spacer(),
+                    _Delta(stat.delta),
                   ],
                 ),
-              ),
-              const Icon(TablerIcons.chevron_right, size: 20, color: RColors.textTertiary),
-            ],
+                const SizedBox(height: 14),
+                Text(c.label,
+                    style: RText.subheadlineEmph,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                Text(today,
+                    style: RText.footnote.withColor(RColors.textSecondary)),
+              ],
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Linha do ranking: número grande à esquerda (o 1º em limão), título e

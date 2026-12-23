@@ -15,12 +15,12 @@ import '../widgets/update_banner.dart';
 import '../state/app_state.dart';
 import 'account_screen.dart';
 import 'bip_screen.dart';
-import 'explore_screen.dart';
+import 'community_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'saved_screen.dart';
 
-/// Estrutura do app: 5 abas (o Bip no meio) + tab bar flutuante com fade atrás.
+/// Estrutura do app: 5 abas + tab bar flutuante de vidro.
 class RootShell extends StatefulWidget {
   const RootShell({super.key, this.initialIndex = homeTab});
   final int initialIndex;
@@ -31,6 +31,9 @@ class RootShell extends StatefulWidget {
 
 class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   late int _index = widget.initialIndex;
+
+  /// A Comunidade só carrega (e conta como visitada) na primeira visita.
+  late bool _communityOpened = _index == communityTab;
 
   @override
   void initState() {
@@ -56,6 +59,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     HapticFeedback.selectionClick();
     setState(() {
       _index = i;
+      if (i == communityTab) _communityOpened = true;
       _askVisible = true;
     });
   }
@@ -89,12 +93,14 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
                 onNotification: _onScroll,
                 child: _TabSwitcher(
                   index: _index,
-                  children: const [
-                    BipScreen(),
-                    HomeScreen(),
-                    ExploreScreen(),
-                    SavedScreen(),
-                    ProfileScreen(),
+                  children: [
+                    const BipScreen(),
+                    const HomeScreen(),
+                    _communityOpened
+                        ? const CommunityScreen(tab: true)
+                        : const SizedBox.shrink(),
+                    const SavedScreen(),
+                    const ProfileScreen(),
                   ],
                 ),
               ),

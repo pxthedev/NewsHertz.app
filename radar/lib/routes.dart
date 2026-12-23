@@ -8,6 +8,7 @@ import 'screens/article_list_screen.dart';
 import 'screens/community_post_screen.dart';
 import 'screens/community_profile_screen.dart';
 import 'screens/community_screen.dart';
+import 'screens/explore_screen.dart';
 import 'screens/onboarding/topics_screen.dart';
 import 'screens/previews/dynamic_island_preview.dart';
 import 'screens/previews/home_widgets_preview.dart';
@@ -42,6 +43,7 @@ abstract final class Routes {
   static const topic = '/topico';
   static const alerts = '/alertas';
   static const search = '/busca';
+  static const explore = '/explorar';
   static const list = '/lista';
   static const editTopics = '/topicos';
   static const community = '/comunidade';
@@ -66,6 +68,7 @@ abstract final class Routes {
               : NewsCategory.fromSlug(args as String)),
       Routes.alerts => const AlertsScreen(),
       Routes.search => SearchScreen(initialQuery: args is String ? args : ''),
+      Routes.explore => const ExploreScreen(),
       Routes.list => ArticleListScreen(args: args as ListArgs),
       Routes.editTopics => const TopicsScreen(editing: true),
       Routes.community => const CommunityScreen(),

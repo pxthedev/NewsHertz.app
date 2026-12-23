@@ -40,7 +40,7 @@ void main() {
     ));
     await tester.tap(find.byIcon(Icons.bookmark_border));
     await tester.pumpAndSettle();
-    // Bip, Agora, Explorar, Salvos, Perfil.
+    // Bip, Agora, Comunidade, Salvos, Perfil.
     expect(selected, 3);
   });
 

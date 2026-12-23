@@ -18,6 +18,7 @@ import '../theme/tokens.dart';
 import '../widgets/charts.dart';
 import '../widgets/news.dart';
 import '../widgets/primitives.dart';
+import 'explore_screen.dart' show ExploreStrip;
 
 /// 05 · Agora (home)
 class HomeScreen extends StatefulWidget {
@@ -266,12 +267,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: EdgeInsets.fromLTRB(20, wide ? 28 : 18, 20, 0),
                 sliver: SliverList.list(
                   children: [
-                    Semantics(
-                        header: true,
-                        child: Text(context.newsGreeting(state.firstName),
-                            style: wide
-                                ? RText.title1.copyWith(fontSize: 44)
-                                : RText.title1)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                              header: true,
+                              child: Text(context.newsGreeting(state.firstName),
+                                  style: wide
+                                      ? RText.title1.copyWith(fontSize: 44)
+                                      : RText.title1)),
+                        ),
+                        CircleButton(
+                            icon: Icons.search,
+                            label: context
+                                .tr('Buscar empresas, pessoas e tópicos'),
+                            onTap: Routes.openSearch),
+                      ],
+                    ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -318,6 +330,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         insights,
                       ],
                     ],
+                    const SizedBox(height: 22),
+                    ExploreStrip(refreshedAt: _loadedAt),
                     const SizedBox(height: 24),
                     SectionHeader(
                       'Últimas',

@@ -60,31 +60,30 @@ class ProfileScreen extends StatelessWidget {
           EdgeInsets.fromLTRB(20, top + 8, 20, RSize.tabClearance(context)),
       children: [
         _ProfileHeader(state: state, onMore: () => _more(context, state)),
-        if (state.isAccount) ...[
-          const SizedBox(height: 12),
-          RButton(
-            'Editar perfil',
-            icon: Icons.edit_outlined,
-            kind: RButtonKind.secondary,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                  builder: (_) => const EditProfileScreen()),
-            ),
-          ),
-        ],
+        const SizedBox(height: 22),
+        Row(children: [
+          Expanded(
+              child: _StatTile(
+                  label: 'Sequência', value: state.week.streakDays, fire: true)),
+          const SizedBox(width: 10),
+          Expanded(
+              child: _StatTile(label: 'Salvos', value: state.savedIds.length)),
+          const SizedBox(width: 10),
+          Expanded(
+              child: _StatTile(label: 'Tópicos', value: state.topics.length)),
+        ]),
+        const SizedBox(height: 10),
+        _WeekCard(state: state),
         if (state.isAccount && !state.isPro) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _ProCard(userId: state.userId),
         ],
-        const SizedBox(height: 18),
-        _WeekCard(state: state),
-        const SizedBox(height: 24),
+        const SizedBox(height: 28),
         const GroupLabel('NOTIFICAÇÕES'),
         _SettingsGroup(
           children: [
             _SettingRow(
               icon: Icons.notifications_active_outlined,
-              color: RColors.radar,
               label: 'Notícias novas',
               onTap: () => state.setNewsAlerts(!state.pushGranted),
               trailing: RToggle(
@@ -94,7 +93,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             _SettingRow(
               icon: Icons.local_fire_department_outlined,
-              color: RColors.orange,
               label: 'Lembrete da sequência',
               onTap: () => state.setStreakReminder(!state.streakReminder),
               trailing: RToggle(
@@ -104,7 +102,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             _SettingRow(
               icon: Icons.notification_important_outlined,
-              color: RColors.urgent,
               label: 'Urgentes',
               onTap: () => state.setUrgentAlerts(!state.urgentAlerts),
               trailing: RToggle(
@@ -114,7 +111,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             _SettingRow(
               icon: Icons.schedule,
-              color: RColors.link,
               label: 'Resumo 8h e 19h',
               onTap: () => state.setDigest(!state.digest),
               trailing: RToggle(
@@ -124,7 +120,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             _SettingRow(
               icon: Icons.campaign_outlined,
-              color: RColors.orange,
               label: 'Rumores não confirmados',
               onTap: () => state.setShowRumors(!state.showRumors),
               trailing: RToggle(
@@ -149,7 +144,6 @@ class ProfileScreen extends StatelessWidget {
           children: [
             _SettingRow(
               icon: Icons.language,
-              color: RColors.radar,
               label: 'Idioma',
               onTap: () async {
                 final language = await showRSheet<AppLanguage>(
@@ -186,7 +180,6 @@ class ProfileScreen extends StatelessWidget {
           children: [
             _SettingRow(
               icon: Icons.person_outline,
-              color: RColors.link,
               label:
                   state.isAccount ? 'Gerenciar conta' : 'Entrar ou criar conta',
               onTap: () => Routes.push(Routes.account),
@@ -195,7 +188,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             _SettingRow(
               icon: Icons.auto_awesome,
-              color: RColors.radar,
               label: 'Tópicos seguidos',
               onTap: () => Routes.push(Routes.editTopics),
               trailing: Row(
@@ -207,14 +199,6 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-            _SettingRow(
-              icon: Icons.group_outlined,
-              color: RColors.purple,
-              label: 'Comunidade',
-              onTap: () => Routes.push(Routes.community),
-              trailing: const Icon(Icons.chevron_right,
-                  color: RColors.textTertiary),
-            ),
           ],
         ),
         const SizedBox(height: 24),
@@ -223,7 +207,6 @@ class ProfileScreen extends StatelessWidget {
           children: [
             _SettingRow(
               icon: Icons.auto_awesome_outlined,
-              color: RColors.radar,
               label: 'Recursos de IA',
               onTap: () => state.setAiConsent(!state.aiConsent),
               trailing: RToggle(
@@ -234,7 +217,6 @@ class ProfileScreen extends StatelessWidget {
             if (state.isAccount)
               _SettingRow(
                 icon: Icons.block,
-                color: RColors.textSecondary,
                 label: 'Usuários bloqueados',
                 onTap: () => showBlockedUsersSheet(context),
                 trailing: const Icon(Icons.chevron_right,
@@ -275,7 +257,6 @@ class ProfileScreen extends StatelessWidget {
             children: [
               _SettingRow(
                 icon: Icons.dashboard_outlined,
-                color: RColors.link,
                 label: 'Telas fora do app e pop-ups',
                 onTap: () => Routes.push(Routes.previews),
                 trailing: const Icon(Icons.chevron_right,
@@ -289,7 +270,8 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-/// Cabeçalho personalizável: faixa na cor de destaque, foto, selo e detalhes.
+/// Cabeçalho personalizável: foto no centro com um brilho na cor de destaque,
+/// nome, selo e detalhes.
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({required this.state, required this.onMore});
   final AppState state;
@@ -301,118 +283,157 @@ class _ProfileHeader extends StatelessWidget {
     final details = [
       if (state.userPronouns.isNotEmpty) state.userPronouns,
       if (state.userLocation.isNotEmpty) state.userLocation,
+      context.tr('Leitor desde {date}', {
+        'date': MaterialLocalizations.of(context)
+            .formatMonthYear(state.memberSince ?? DateTime.now())
+      }),
     ];
     final website = state.userWebsite;
-    return RCard(
-      radius: RRadius.cardLg,
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            height: 72,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(RRadius.cardLg)),
-              gradient: LinearGradient(
-                colors: [accent.color.withValues(alpha: 0.28), accent.color.withValues(alpha: 0.04)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+    return Stack(
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: -90,
+          child: IgnorePointer(
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                gradient: RadialGradient(colors: [
+                  accent.color.withValues(alpha: 0.16),
+                  accent.color.withValues(alpha: 0),
+                ]),
               ),
             ),
-            alignment: Alignment.topRight,
-            padding: const EdgeInsets.all(10),
-            child: CircleButton(
-                icon: Icons.more_horiz, label: 'Mais opções', onTap: onMore),
           ),
-          Transform.translate(
-            offset: const Offset(0, -32),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              InitialsAvatar(state.initials,
+                  size: 96, color: accent.color, photo: state.userAvatar),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                        color: RColors.bgCard, shape: BoxShape.circle),
-                    child: InitialsAvatar(state.initials,
-                        size: 66, color: accent.color, photo: state.userAvatar),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Semantics(
-                          header: true,
-                          child: Text(state.userName,
-                              overflow: TextOverflow.ellipsis,
-                              style: RText.title3),
-                        ),
-                      ),
-                      if (state.isVerified) ...[
-                        const SizedBox(width: 6),
-                        const VerifiedBadge(size: 20),
-                      ],
-                    ],
-                  ),
-                  if (state.founderNumber != null) ...[
-                    const SizedBox(height: 6),
-                    FounderBadge(number: state.founderNumber!),
-                  ],
-                  if (state.userHeadline.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(state.userHeadline,
-                        style: RText.subheadline.withColor(accent.color)),
-                  ],
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(details.join(' · '),
-                        style: RText.footnote.withColor(RColors.textSecondary)),
-                  ],
-                  if (website.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Pressable(
-                      onTap: () => PlatformServices.instance.openUrl(website),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.link, size: 16, color: RColors.link),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                                website.replaceFirst(RegExp(r'^https?://'), ''),
-                                overflow: TextOverflow.ellipsis,
-                                style: RText.footnote.withColor(RColors.link)),
-                          ),
-                        ],
-                      ),
+                  Flexible(
+                    child: Semantics(
+                      header: true,
+                      child: Text(state.userName,
+                          overflow: TextOverflow.ellipsis,
+                          style: RText.title1),
                     ),
-                  ],
-                  const SizedBox(height: 4),
-                  Text(
-                      context.tr('Leitor desde {date}', {
-                        'date': MaterialLocalizations.of(context)
-                            .formatMonthYear(
-                                state.memberSince ?? DateTime.now())
-                      }),
-                      style: RText.caption1.withColor(RColors.textTertiary)),
-                  if (state.userBio.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(state.userBio,
-                        style: RText.body.withColor(RColors.textSecondary)),
+                  ),
+                  if (state.isVerified) ...[
+                    const SizedBox(width: 6),
+                    const VerifiedBadge(size: 22),
                   ],
                 ],
               ),
-            ),
+              if (state.userHeadline.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(state.userHeadline,
+                    textAlign: TextAlign.center, style: RText.subheadline),
+              ],
+              const SizedBox(height: 4),
+              Text(details.join(' · '),
+                  textAlign: TextAlign.center,
+                  style: RText.footnote.withColor(RColors.textSecondary)),
+              if (state.founderNumber != null) ...[
+                const SizedBox(height: 10),
+                FounderBadge(number: state.founderNumber!),
+              ],
+              if (state.userBio.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(state.userBio,
+                    textAlign: TextAlign.center,
+                    style: RText.subheadline.withColor(RColors.textSecondary)),
+              ],
+              if (website.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Pressable(
+                  onTap: () => PlatformServices.instance.openUrl(website),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.link,
+                          size: 16, color: RColors.textPrimary),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                            website.replaceFirst(RegExp(r'^https?://'), ''),
+                            overflow: TextOverflow.ellipsis,
+                            style: RText.footnoteEmph),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (state.isAccount) ...[
+                const SizedBox(height: 16),
+                RButton(
+                  'Editar perfil',
+                  icon: Icons.edit_outlined,
+                  kind: RButtonKind.secondary,
+                  expand: false,
+                  height: RSize.minTap,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const EditProfileScreen()),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
-      ),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: CircleButton(
+              icon: Icons.more_horiz, label: 'Mais opções', onTap: onMore),
+        ),
+      ],
     );
   }
 }
 
-/// Card da semana (índigo): furos, sequência e barras S T Q Q S S D.
+/// Um número do leitor: sequência, salvos ou tópicos.
+class _StatTile extends StatelessWidget {
+  const _StatTile(
+      {required this.label, required this.value, this.fire = false});
+  final String label;
+  final int value;
+  final bool fire;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: RCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.tr(label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: RText.footnote.withColor(RColors.textSecondary)),
+              const SizedBox(height: 4),
+              Row(children: [
+                Text('$value', style: RText.title1),
+                if (fire) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.local_fire_department_outlined,
+                      size: 20, color: RColors.orange),
+                ],
+              ]),
+            ],
+          ),
+        ),
+      );
+}
+
 /// Convite para o NewsHertz Pro, só para contas no plano grátis. Abre a página de assinatura
 /// do site com o id da conta.
 class _ProCard extends StatelessWidget {
@@ -432,8 +453,6 @@ class _ProCard extends StatelessWidget {
                   color: RColors.radar, size: 22),
               const SizedBox(width: 8),
               Text('NewsHertz Pro', style: RText.headline),
-              const SizedBox(width: 6),
-              const VerifiedBadge(size: 16),
             ],
           ),
           const SizedBox(height: 6),
@@ -445,7 +464,7 @@ class _ProCard extends StatelessWidget {
           const SizedBox(height: 12),
           RButton(
             'Assinar o Pro',
-            icon: Icons.workspace_premium_outlined,
+            height: 46,
             onPressed: () =>
                 PlatformServices.instance.openUrl(ProLinks.checkout(userId)),
           ),
@@ -455,13 +474,13 @@ class _ProCard extends StatelessWidget {
   }
 }
 
+/// Card da semana: furos e barras S T Q Q S S D.
 class _WeekCard extends StatelessWidget {
   const _WeekCard({required this.state});
   final AppState state;
 
   @override
   Widget build(BuildContext context) {
-    const dark = RColors.textPrimary;
     final w = state.week;
     final today = DateTime.now().weekday - 1;
     return Semantics(
@@ -477,49 +496,38 @@ class _WeekCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(context.tr('Sua semana'),
+                  style: RText.footnote.withColor(RColors.textSecondary)),
+              const SizedBox(height: 6),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(context.tr('Sua semana'),
-                      style: RText.footnoteEmph.withColor(dark)),
-                  const Spacer(),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                        color: RColors.bgElevated,
-                        borderRadius: BorderRadius.circular(RRadius.pill)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.local_fire_department_outlined,
-                            size: 14, color: RColors.orange),
-                        const SizedBox(width: 4),
-                        Text(context.tr('{n} dias', {'n': w.streakDays}),
-                            style: RText.caption1Emph),
+                        Text('${w.scoops}', style: RText.display),
+                        Text(context.tr('furos antes de todo mundo'),
+                            style: RText.footnote
+                                .withColor(RColors.textSecondary)),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 16),
+                  SizedBox(
+                    width: 164,
+                    child: MiniBars(
+                      values: w.perDay,
+                      highlight: today,
+                      height: 56,
+                      color: RColors.bgControl,
+                      highlightColor: RColors.radar,
+                      labels: const ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'],
+                      labelColor: RColors.textSecondary,
+                      gap: 7,
+                    ),
+                  ),
                 ],
-              ),
-              Row(
-                children: [
-                  Text('${w.scoops}', style: RText.display.withColor(dark)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: Text(context.tr('furos antes de todo mundo'),
-                          style: RText.subheadline.withColor(dark))),
-                ],
-              ),
-              const SizedBox(height: 10),
-              MiniBars(
-                values: w.perDay,
-                highlight: today,
-                height: 56,
-                color: RColors.bgControl,
-                highlightColor: RColors.radar,
-                labels: const ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'],
-                labelColor: RColors.textSecondary,
-                gap: 10,
               ),
             ],
           ),
@@ -536,13 +544,13 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RCard(
-      radius: 20,
+      radius: RRadius.cardLg,
       padding: EdgeInsets.zero,
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
             children[i],
-            if (i < children.length - 1) const HairlineDivider(indent: 56),
+            if (i < children.length - 1) const HairlineDivider(indent: 51),
           ],
         ],
       ),
@@ -559,7 +567,6 @@ class _LinkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _SettingRow(
         icon: icon,
-        color: RColors.textSecondary,
         label: label,
         onTap: () => PlatformServices.instance.openUrl(url),
         trailing: const Icon(Icons.open_in_new,
@@ -570,14 +577,12 @@ class _LinkRow extends StatelessWidget {
 class _SettingRow extends StatelessWidget {
   const _SettingRow({
     required this.icon,
-    required this.color,
     required this.label,
     required this.trailing,
     this.onTap,
   });
 
   final IconData icon;
-  final Color color;
   final String label;
   final Widget trailing;
   final VoidCallback? onTap;
@@ -590,11 +595,11 @@ class _SettingRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             children: [
-              IconTile(icon: icon, color: color, size: 30),
-              const SizedBox(width: 12),
+              Icon(icon, size: 21, color: RColors.textSecondary),
+              const SizedBox(width: 14),
               Expanded(child: Text(context.tr(label), style: RText.body)),
               trailing,
             ],

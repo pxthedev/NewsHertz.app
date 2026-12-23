@@ -286,13 +286,21 @@ class _TabLabel extends StatelessWidget {
       children: [
         item.iconWidget(color, 22),
         const SizedBox(height: 2),
-        Text(
-          context.tr(item.label),
-          maxLines: 1,
-          overflow: TextOverflow.fade,
-          softWrap: false,
-          style: RText.caption2.copyWith(
-              color: color, fontWeight: FontWeight.w600, letterSpacing: 0.1),
+        // Rótulos longos ("Comunidade") encolhem para caber na lente.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              context.tr(item.label),
+              maxLines: 1,
+              softWrap: false,
+              style: RText.caption2.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.1),
+            ),
+          ),
         ),
       ],
     );

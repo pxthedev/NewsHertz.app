@@ -270,51 +270,18 @@ class _ArticleScreenState extends State<ArticleScreen> {
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(child: SizedBox(height: top + 2)),
+              // A foto vai até as bordas e se dissolve no fundo.
+              SliverToBoxAdapter(
+                child: _HeroImage(
+                  article: article,
+                  height: top + 300,
+                  gutter: gutter,
+                ),
+              ),
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: gutter),
                 sliver: SliverList.list(
                   children: [
-                    Row(
-                      children: [
-                        Transform.translate(
-                          offset: const Offset(-2, 0),
-                          child: CircleButton(
-                            icon: Icons.chevron_left,
-                            label: 'Voltar',
-                            onTap: () => Navigator.of(context).pop(),
-                          ),
-                        ),
-                        const Spacer(),
-                        CircleButton(
-                          icon: Icons.headphones,
-                          iconColor:
-                              _listening ? RColors.radar : RColors.textPrimary,
-                          label: _listening ? 'Fechar áudio' : 'Ouvir',
-                          onTap: () async {
-                            if (_listening) {
-                              setState(() => _listening = false);
-                            } else if (await ensureAiConsent(context) &&
-                                mounted) {
-                              setState(() => _listening = true);
-                            }
-                          },
-                        ),
-                        CircleButton(
-                          icon: saved ? Icons.bookmark : Icons.bookmark_border,
-                          iconColor:
-                              saved ? RColors.radar : RColors.textPrimary,
-                          label: saved ? 'Remover dos salvos' : 'Salvar',
-                          onTap: () => _toggleSave(article),
-                        ),
-                        CircleButton(
-                          icon: Icons.ios_share,
-                          label: 'Compartilhar',
-                          onTap: () => showShareSheet(context, article),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
                     if (_listening) ...[
                       ArticleAudioPlayer(
                         key: ValueKey('audio-${article.id}'),
@@ -332,28 +299,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       ),
                       const SizedBox(height: 12),
                     ],
-                    _HeroImage(article: article),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: RColors.bgElevated,
-                            borderRadius: BorderRadius.circular(RRadius.pill),
-                          ),
-                          child: Text(context.tr(article.kickerLabel),
-                              style: RText.caption1Emph),
-                        ),
-                        if (article.firstInBrazil) const FirstBadge(),
-                        if (article.possibleScoop) const PossibleScoopPill(),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
                     Semantics(
                         header: true,
                         child: Text(translation?.title ?? article.title,
@@ -386,18 +331,15 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       ),
                     if (article.firstInBrazil &&
                         article.leadMinutes != null) ...[
-                      const SizedBox(height: 6),
-                      _MetaLine(
-                        icon: Icons.bolt,
-                        color: RColors.radar,
-                        text: context.tr(
-                            'Você soube {n} min antes da imprensa BR',
-                            {'n': article.leadMinutes}),
-                        emphasize: true,
-                      ),
+                      const SizedBox(height: 20),
+                      _LeadCard(minutes: article.leadMinutes!),
                     ],
                     if (synopsis.isNotEmpty) ...[
-                      const SizedBox(height: 24),
+                      SizedBox(
+                          height: article.firstInBrazil &&
+                                  article.leadMinutes != null
+                              ? 10
+                              : 20),
                       _SynopsisCard(text: synopsis),
                     ],
                     if (translating || translationFailed) ...[
@@ -470,8 +412,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           onResult: (p) => _onHiddenReader(hidden, p),
                         ),
                     ],
-                    const SizedBox(height: 20),
-                    ConfirmReadButton(articleId: article.id),
+                    const SizedBox(height: 10),
+                    ConfirmReadButton(
+                        articleId: article.id, kind: RButtonKind.secondary),
                     if (article.sources.isNotEmpty) ...[
                       const SizedBox(height: RSpace.xl + RSpace.s),
                       _SourcesCard(article: article, onOpen: _openReadingLink),
@@ -485,6 +428,51 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 ),
               ),
             ],
+          ),
+          // Os botões ficam sempre à mão, por cima da foto e do texto.
+          Positioned(
+            top: top + 2,
+            left: gutter,
+            right: gutter,
+            child: Row(
+              children: [
+                Transform.translate(
+                  offset: const Offset(-2, 0),
+                  child: CircleButton(
+                    icon: Icons.chevron_left,
+                    label: 'Voltar',
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                ),
+                const Spacer(),
+                CircleButton(
+                  icon: Icons.headphones,
+                  iconColor:
+                      _listening ? RColors.radar : RColors.textPrimary,
+                  label: _listening ? 'Fechar áudio' : 'Ouvir',
+                  onTap: () async {
+                    if (_listening) {
+                      setState(() => _listening = false);
+                    } else if (await ensureAiConsent(context) &&
+                        mounted) {
+                      setState(() => _listening = true);
+                    }
+                  },
+                ),
+                CircleButton(
+                  icon: saved ? Icons.bookmark : Icons.bookmark_border,
+                  iconColor:
+                      saved ? RColors.radar : RColors.textPrimary,
+                  label: saved ? 'Remover dos salvos' : 'Salvar',
+                  onTap: () => _toggleSave(article),
+                ),
+                CircleButton(
+                  icon: Icons.ios_share,
+                  label: 'Compartilhar',
+                  onTap: () => showShareSheet(context, article),
+                ),
+              ],
+            ),
           ),
           Positioned(
             right: 16,
@@ -519,47 +507,114 @@ String _synopsis(List<String> summary, List<String> paragraphs) {
 }
 
 class _HeroImage extends StatelessWidget {
-  const _HeroImage({required this.article});
+  const _HeroImage(
+      {required this.article, required this.height, required this.gutter});
   final Article article;
+  final double height;
+  final double gutter;
 
   @override
   Widget build(BuildContext context) {
     final c = article.category;
-    return Semantics(
-      image: true,
-      label: 'Ilustração de ${c.label}',
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(RRadius.hero),
-        child: SizedBox(
-          height: 220,
-          width: double.infinity,
-          // A foto, a segunda opção se ela falhar e, sem nenhuma, o ícone.
-          child: CoverImage(
-            urls: article.imageUrls,
-            // Decodifica na largura da tela, não no tamanho original da foto.
-            cacheWidth: (MediaQuery.sizeOf(context).width *
-                    MediaQuery.devicePixelRatioOf(context))
-                .round(),
-            loading: CategoryArt(category: c, fadeTo: RColors.bgBase),
-            fallback:
-                CategoryArt(category: c, iconSize: 72, fadeTo: RColors.bgBase),
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            image: true,
+            label: 'Ilustração de ${c.label}',
+            // A foto, a segunda opção se ela falhar e, sem nenhuma, o ícone.
+            child: CoverImage(
+              urls: article.imageUrls,
+              // Decodifica na largura da tela, não no tamanho original da foto.
+              cacheWidth: (MediaQuery.sizeOf(context).width *
+                      MediaQuery.devicePixelRatioOf(context))
+                  .round(),
+              loading: CategoryArt(category: c, fadeTo: RColors.bgBase),
+              fallback: CategoryArt(
+                  category: c, iconSize: 72, fadeTo: RColors.bgBase),
+            ),
           ),
-        ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, 0.3, 0.55, 1],
+                colors: [
+                  Color(0x6609090B),
+                  Color(0x0009090B),
+                  Color(0x3309090B),
+                  RColors.bgBase,
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: gutter,
+            right: gutter,
+            bottom: 12,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: RColors.bgElevated,
+                    borderRadius: BorderRadius.circular(RRadius.pill),
+                  ),
+                  child: Text(context.tr(article.kickerLabel),
+                      style: RText.caption1Emph),
+                ),
+                if (article.firstInBrazil) const FirstBadge(),
+                if (article.possibleScoop) const PossibleScoopPill(),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Quanto tempo antes da imprensa brasileira o leitor ficou sabendo.
+class _LeadCard extends StatelessWidget {
+  const _LeadCard({required this.minutes});
+  final int minutes;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: context
+            .tr('Você soube {n} min antes da imprensa BR', {'n': minutes}),
+        excludeSemantics: true,
+        child: RCard(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+          child: Row(children: [
+            Text('$minutes', style: RText.bigNumber.withColor(RColors.radar)),
+            const SizedBox(width: 6),
+            Text('min', style: RText.headline.withColor(RColors.textSecondary)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(context.tr('Você soube antes da imprensa BR'),
+                  style: RText.subheadline.withColor(RColors.textSecondary)),
+            ),
+          ]),
+        ),
+      );
 }
 
 class _MetaLine extends StatelessWidget {
   const _MetaLine(
       {required this.icon,
       required this.color,
-      required this.text,
-      this.emphasize = false});
+      required this.text});
   final IconData icon;
   final Color color;
   final String text;
-  final bool emphasize;
 
   @override
   Widget build(BuildContext context) {
@@ -573,9 +628,7 @@ class _MetaLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: emphasize
-                ? RText.footnoteEmph.withColor(color)
-                : RText.footnote.withColor(RColors.textSecondary),
+            style: RText.footnote.withColor(RColors.textSecondary),
           ),
         ),
       ],
@@ -589,27 +642,17 @@ class _SynopsisCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return RCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: RColors.bgCard,
-        borderRadius: BorderRadius.circular(RRadius.card),
-        border: Border.all(color: RColors.tint(RColors.radar, 0.28)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.subject, size: 20, color: RColors.radar),
-              const SizedBox(width: 8),
-              Semantics(
-                header: true,
-                child: Text(context.tr('Sinopse'), style: RText.headline),
-              ),
-            ],
+          Semantics(
+            header: true,
+            child: Text(context.tr('Sinopse'),
+                style: RText.footnote.withColor(RColors.textSecondary)),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(text, style: RText.body.copyWith(height: 1.5)),
         ],
       ),

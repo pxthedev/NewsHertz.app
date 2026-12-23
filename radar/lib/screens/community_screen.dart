@@ -12,7 +12,10 @@ import '../widgets/system.dart' show showRSheet;
 
 /// Comunidade: publicações de todo mundo ou só de quem a pessoa segue.
 class CommunityScreen extends StatefulWidget {
-  const CommunityScreen({super.key});
+  const CommunityScreen({super.key, this.tab = false});
+
+  /// Aba da barra: sem botão de voltar e com espaço para a barra flutuante.
+  final bool tab;
 
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
@@ -22,8 +25,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
   late final AppState _state = AppScope.read(context);
   late final _all =
       CommunityPosts((cursor) => _state.repo.communityFeed(before: cursor));
-  late final _following = CommunityPosts((cursor) =>
-      _state.repo.communityFeed(following: true, before: cursor));
+  late final _following = CommunityPosts(
+      (cursor) => _state.repo.communityFeed(following: true, before: cursor));
   int _tab = 0;
 
   CommunityPosts get _posts => _tab == 0 ? _all : _following;
@@ -60,26 +63,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     return Scaffold(
-      floatingActionButton: Pressable(
-        onTap: _compose,
-        pressedScale: 0.92,
-        haptic: true,
-        semanticLabel: context.tr('Nova publicação'),
-        child: Container(
-          width: 58,
-          height: 58,
-          decoration: const BoxDecoration(
-            color: RColors.radar,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                  color: Color(0x80000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 6)),
-            ],
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: widget.tab ? RSize.tabBar + 4 : 0),
+        child: Pressable(
+          onTap: _compose,
+          pressedScale: 0.92,
+          haptic: true,
+          semanticLabel: context.tr('Nova publicação'),
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: const BoxDecoration(
+              color: RColors.radar,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                    color: Color(0x80000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 6)),
+              ],
+            ),
+            child: const Icon(Icons.edit_outlined,
+                size: 24, color: RColors.onRadar),
           ),
-          child: const Icon(Icons.edit_outlined,
-              size: 24, color: RColors.onRadar),
         ),
       ),
       body: SafeArea(
@@ -90,21 +96,26 @@ class _CommunityScreenState extends State<CommunityScreen> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 20, 10),
+                  padding: EdgeInsets.fromLTRB(
+                      widget.tab ? 20 : 18, widget.tab ? 8 : 4, 20, 12),
                   child: Row(
                     children: [
-                      CircleButton(
-                          icon: Icons.chevron_left,
-                          label: context.tr('Voltar'),
-                          onTap: () => Navigator.of(context).pop()),
-                      const SizedBox(width: RSpace.s),
+                      if (!widget.tab) ...[
+                        CircleButton(
+                            icon: Icons.chevron_left,
+                            label: context.tr('Voltar'),
+                            onTap: () => Navigator.of(context).pop()),
+                        const SizedBox(width: RSpace.s),
+                      ],
                       Expanded(
                         child: Semantics(
                             header: true,
                             child: Text(context.tr('Comunidade'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: RText.title2)),
+                                style: widget.tab
+                                    ? RText.largeTitle
+                                    : RText.title2)),
                       ),
                       if (state.userId case final id?)
                         Pressable(
@@ -119,10 +130,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     ],
                   ),
                 ),
-                SegmentedPill(
-                    segments: const ['Pra você', 'Seguindo'],
-                    index: _tab,
-                    onChanged: _select),
+                Padding(
+                  padding: RSize.screenPadding,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SegmentedPill(
+                        segments: const ['Pra você', 'Seguindo'],
+                        index: _tab,
+                        onChanged: _select),
+                  ),
+                ),
                 const SizedBox(height: RSpace.xs),
                 Expanded(
                   child: RefreshIndicator(
@@ -134,8 +151,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
                         SliverPadding(
-                          padding: EdgeInsets.fromLTRB(20, 0, 20,
-                              MediaQuery.paddingOf(context).bottom + 90),
+                          padding: EdgeInsets.fromLTRB(
+                              20,
+                              0,
+                              20,
+                              MediaQuery.paddingOf(context).bottom +
+                                  (widget.tab ? RSize.tabBar + 100 : 90)),
                           sliver: CommunityPostsSliver(
                             posts: _posts,
                             empty: _tab == 0

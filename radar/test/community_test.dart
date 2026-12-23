@@ -59,6 +59,34 @@ Finder _in(Type screen, Finder what) =>
     find.descendant(of: find.byType(screen), matching: what);
 
 void main() {
+  testWidgets('a aba Comunidade só carrega quando é aberta', (tester) async {
+    tester.view.physicalSize = const Size(320, 640) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    // A fonte de teste é mais larga que a do app: ignora só overflow de texto.
+    final onError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (!d.toString().contains('overflowed')) onError?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+    final r = MockRepository(latency: false);
+    Repo.instance = r;
+    final state = _Account(r);
+    await tester.pumpWidget(RadarApp(state: state));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(CommunityScreen, skipOffstage: false), findsNothing);
+    expect(state.communityJoined, isFalse);
+
+    await tester.tap(find.byIcon(Icons.forum_outlined));
+    await _settle(tester);
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(state.communityJoined, isTrue);
+    expect(find.textContaining('Testei o novo modelo'), findsOneWidget);
+    // É uma aba: não há para onde voltar.
+    expect(_in(CommunityScreen, find.byIcon(Icons.chevron_left)), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('publica, responde, curte e exclui', (tester) async {
     final state = await _open(tester);
     expect(state.canShowCommunityTeaser, isFalse);

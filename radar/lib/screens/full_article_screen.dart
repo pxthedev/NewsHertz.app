@@ -13,6 +13,7 @@ import '../sheets/rating_dialog.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/confirm_read_button.dart';
+import '../widgets/primitives.dart';
 
 class FullArticleScreen extends StatefulWidget {
   const FullArticleScreen({
@@ -94,7 +95,15 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
     final firstText = blocks.indexWhere((b) => !ArticleText.isHeading(b));
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('Matéria completa')),
+        leadingWidth: 64,
+        leading: Center(
+          child: CircleButton(
+              icon: Icons.chevron_left,
+              label: 'Voltar',
+              onTap: () => Navigator.of(context).pop()),
+        ),
+        title: Text(context.tr('Matéria completa'),
+            style: RText.footnote.withColor(RColors.textSecondary)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(2),
           child: _ReadingProgress(controller: _scroll),
