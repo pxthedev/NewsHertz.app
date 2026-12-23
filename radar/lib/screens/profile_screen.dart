@@ -9,6 +9,7 @@ import '../services/streak_reminder.dart';
 import '../l10n/app_copy.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../sheets/blocked_users_sheet.dart';
+import '../sheets/cancel_pro_sheet.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/charts.dart';
@@ -191,6 +192,24 @@ class ProfileScreen extends StatelessWidget {
               trailing:
                   const Icon(Icons.chevron_right, color: RColors.textTertiary),
             ),
+            // Também aparece com o Pro vencido ou estornado: o que importa é ainda haver cobrança.
+            if (state.isAccount && state.proRenews)
+              _SettingRow(
+                icon: Icons.workspace_premium_outlined,
+                label: 'Cancelar assinatura do Pro',
+                onTap: () => showCancelProSheet(context),
+                trailing: const Icon(Icons.chevron_right,
+                    color: RColors.textTertiary),
+              )
+            else if (state.isPro && state.proExpiresAt != null)
+              _SettingRow(
+                icon: Icons.workspace_premium_outlined,
+                label: 'Pro ativo até',
+                trailing: Text(
+                    MaterialLocalizations.of(context)
+                        .formatShortDate(state.proExpiresAt!),
+                    style: RText.subheadline.withColor(RColors.textSecondary)),
+              ),
             _SettingRow(
               icon: Icons.auto_awesome,
               label: 'Tópicos seguidos',

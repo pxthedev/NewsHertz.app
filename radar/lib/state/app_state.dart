@@ -73,6 +73,10 @@ class AppState extends ChangeNotifier {
   /// Id da conta (vai na página de assinatura para o pagamento cair nela).
   String? userId;
   bool isPro = false;
+
+  /// Assinatura do Pro que ainda renova (dá para cancelar) e fim do período pago.
+  bool proRenews = false;
+  DateTime? proExpiresAt;
   int _profileRevision = 0;
   String? userEmail;
   bool get isAccount =>
@@ -228,6 +232,27 @@ class AppState extends ChangeNotifier {
     founderNumber = profile.founderNumber;
     userId = profile.id;
     isPro = profile.pro;
+    proRenews = profile.proRenews;
+    proExpiresAt = profile.proExpiresAt;
+  }
+
+  /// Cancela a renovação do Pro; o que já foi pago continua valendo.
+  Future<void> cancelPro() async {
+    final repository = repo;
+    if (repository is! HttpRepository || !isAccount) {
+      throw const RepoException('Entre na conta para cancelar o Pro.');
+    }
+    final revision = ++_profileRevision;
+    try {
+      await repository.api.delete('/v1/me/pro');
+    } on RepoException catch (e) {
+      // 404: já não havia assinatura (cancelada em outro aparelho).
+      if (e.statusCode != 404) rethrow;
+    }
+    if (_disposed || revision != _profileRevision) return;
+    proRenews = false;
+    _schedulePersist();
+    notifyListeners();
   }
 
   Future<void> updateProfile(
@@ -355,6 +380,8 @@ class AppState extends ChangeNotifier {
     founderNumber = null;
     userId = null;
     isPro = false;
+    proRenews = false;
+    proExpiresAt = null;
     memberSince = null;
     week = const WeeklyStats(
         scoops: 0,
@@ -469,6 +496,8 @@ class AppState extends ChangeNotifier {
         'founderNumber': founderNumber,
         'userId': userId,
         'isPro': isPro,
+        'proRenews': proRenews,
+        'proExpiresAt': proExpiresAt?.toUtc().toIso8601String(),
         'memberSince': memberSince?.toUtc().toIso8601String(),
         'week': week.toJson(),
         'prefs': prefs.toJson(),
@@ -502,6 +531,8 @@ class AppState extends ChangeNotifier {
     founderNumber = j.intOrNull('founderNumber');
     userId = j.strOrNull('userId');
     isPro = j.boolean('isPro');
+    proRenews = j.boolean('proRenews');
+    proExpiresAt = j['proExpiresAt'] == null ? null : j.date('proExpiresAt');
     memberSince = j['memberSince'] == null ? null : j.date('memberSince');
     streakReminder = j.boolean('streakReminder', fallback: true);
     if (j['week'] is Map) week = WeeklyStats.fromJson(j.obj('week'));
