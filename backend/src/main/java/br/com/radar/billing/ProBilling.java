@@ -241,12 +241,20 @@ public class ProBilling {
 
   /** Cancela a renovação do Pro da pessoa; o que já foi pago continua valendo. */
   public synchronized void cancel(String user) {
-    var data = accounts.find(user);
-    String subscription = data == null ? null : text(data.get("asaasSubscriptionId"));
-    if (subscription == null) {
+    if (!cancelIfActive(user)) {
       throw new ApiException(
           HttpStatus.NOT_FOUND, "no_subscription", "Não há assinatura do Pro para cancelar.");
     }
+  }
+
+  /**
+   * Cancela a renovação, se houver uma, e diz se havia. Sem a confirmação da Asaas lança erro: quem
+   * chama (a exclusão de conta) não pode seguir e deixar a pessoa sendo cobrada.
+   */
+  public synchronized boolean cancelIfActive(String user) {
+    var data = accounts.find(user);
+    String subscription = data == null ? null : text(data.get("asaasSubscriptionId"));
+    if (subscription == null) return false;
     try {
       asaas.cancelSubscription(subscription);
     } catch (AsaasApi.Failure e) {
@@ -254,10 +262,12 @@ public class ProBilling {
         throw new ApiException(
             HttpStatus.BAD_GATEWAY,
             "billing_failed",
-            "Não foi possível cancelar agora. Tente de novo em instantes.");
+            "Não foi possível cancelar a assinatura do Pro agora. Tente de novo em instantes.");
       }
     }
     accounts.update(user, Map.of("asaasSubscriptionId", FieldValue.delete()));
+    log.info("Pro: renovação da conta {} cancelada (assinatura {})", user, subscription);
+    return true;
   }
 
   /** Novo fim do Pro: um mês depois do vencimento pago, mais a folga; nunca encurta o atual. */

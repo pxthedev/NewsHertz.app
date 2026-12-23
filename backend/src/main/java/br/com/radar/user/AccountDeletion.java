@@ -3,6 +3,7 @@ package br.com.radar.user;
 import br.com.radar.auth.AuthService;
 import br.com.radar.auth.IdentityRepository;
 import br.com.radar.auth.SupabaseAdmin;
+import br.com.radar.billing.ProBilling;
 import br.com.radar.common.ApiException;
 import br.com.radar.common.PostgresStore;
 import java.util.List;
@@ -24,6 +25,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ela fez, bloqueios feitos ou recebidos, publicações e seguidores da Comunidade e a inscrição na
  * lista de espera.
  *
+ * <p>Antes de apagar, cancela a assinatura do Pro na Asaas. Se a Asaas não confirmar, a exclusão
+ * para com erro: sem a conta, ninguém mais conseguiria cancelar a cobrança pelo app.
+ *
  * <p>Depois do commit, se a conta usava login Google/Apple e {@code SUPABASE_SERVICE_ROLE_KEY}
  * estiver configurada, apaga também o usuário no Supabase Auth. Falha ali só é registrada.
  */
@@ -35,20 +39,24 @@ public class AccountDeletion {
   private final TransactionTemplate transactions;
   private final IdentityRepository identities;
   private final SupabaseAdmin supabase;
+  private final ProBilling billing;
 
   public AccountDeletion(
       JdbcTemplate jdbc,
       PlatformTransactionManager manager,
       IdentityRepository identities,
-      SupabaseAdmin supabase) {
+      SupabaseAdmin supabase,
+      ProBilling billing) {
     this.jdbc = jdbc;
     this.identities = identities;
     this.supabase = supabase;
+    this.billing = billing;
     transactions = new TransactionTemplate(manager);
     transactions.setTimeout(60);
   }
 
   public void delete(String user) {
+    billing.cancelIfActive(user);
     List<String> social = transactions.execute(status -> purge(user));
     // Sem a linha em users, a conferência de sessão falha; o cache não pode segurar o acesso.
     identities.forgetUser(user);

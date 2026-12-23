@@ -235,6 +235,10 @@ public class SecurityConfig {
     checkout.setAllowedMethods(List.of("POST", "OPTIONS"));
     checkout.setAllowCredentials(false);
     source.registerCorsConfiguration("/v1/pro/checkout", checkout);
+    // O mesmo site mostra as vagas e recebe inscrições da lista de espera.
+    var waitlist = new CorsConfiguration(checkout);
+    waitlist.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+    source.registerCorsConfiguration("/v1/waitlist", waitlist);
     source.registerCorsConfiguration("/**", c);
     return source;
   }
