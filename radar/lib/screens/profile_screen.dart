@@ -488,8 +488,10 @@ class _ProCard extends StatelessWidget {
           RButton(
             'Assinar o Pro',
             height: 46,
-            onPressed: () =>
-                PlatformServices.instance.openUrl(ProLinks.checkout(userId)),
+            onPressed: () {
+              AppScope.read(context).waitForPro();
+              PlatformServices.instance.openUrl(ProLinks.checkout(userId));
+            },
           ),
         ],
       ),

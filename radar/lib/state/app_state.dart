@@ -236,6 +236,52 @@ class AppState extends ChangeNotifier {
     proExpiresAt = profile.proExpiresAt;
   }
 
+  Timer? _proTimer;
+  bool _checkingPlan = false;
+
+  /// Consulta o plano de novo (volta ao app, Perfil aberto, pagamento em andamento) e avisa
+  /// quando o Pro acabou de ser liberado. Sem internet, fica o que já estava na tela.
+  Future<void> refreshPlan() async {
+    if (!isAccount || _checkingPlan || _disposed) return;
+    _checkingPlan = true;
+    final revision = _profileRevision;
+    try {
+      final me = await repo.me();
+      if (_disposed || revision != _profileRevision) return;
+      if (me.pro == isPro &&
+          me.proRenews == proRenews &&
+          me.proExpiresAt == proExpiresAt) {
+        return;
+      }
+      final unlocked = me.pro && !isPro;
+      _applyProfile(me);
+      _schedulePersist();
+      notifyListeners();
+      if (unlocked) showToast('NewsHertz Pro liberado!');
+    } on Object catch (e) {
+      debugPrint('[state] plano não atualizado: $e');
+    } finally {
+      _checkingPlan = false;
+      if (isPro) _stopWaitingForPro();
+    }
+  }
+
+  /// Depois de abrir o pagamento, confere o plano de tempos em tempos até o Pro chegar. No
+  /// iPhone a página abre por cima do app, e fechá-la não conta como voltar para ele.
+  void waitForPro() {
+    _stopWaitingForPro();
+    if (!isAccount || isPro) return;
+    _proTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      if (timer.tick >= 90) _stopWaitingForPro(); // 15 minutos
+      unawaited(refreshPlan());
+    });
+  }
+
+  void _stopWaitingForPro() {
+    _proTimer?.cancel();
+    _proTimer = null;
+  }
+
   /// Cancela a renovação do Pro; o que já foi pago continua valendo.
   Future<void> cancelPro() async {
     final repository = repo;
@@ -365,6 +411,7 @@ class AppState extends ChangeNotifier {
     _prefsTimer?.cancel();
     _persistTimer?.cancel();
     onboarded = false;
+    _stopWaitingForPro();
     _profileRevision++;
     userName = 'Leitor';
     userEmail = null;
@@ -889,6 +936,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _language.dispose();
     _disposed = true;
+    _stopWaitingForPro();
     _toastTimer?.cancel();
     _bannerTimer?.cancel();
     _persistTimer?.cancel();

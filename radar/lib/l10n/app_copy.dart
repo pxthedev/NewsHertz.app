@@ -598,6 +598,10 @@ const _translations = <String, (String, String)>{
   'Cancelar assinatura': ('Cancel subscription', 'Cancelar suscripción'),
   'Cancelando…': ('Canceling…', 'Cancelando…'),
   'Manter assinatura': ('Keep subscription', 'Mantener suscripción'),
+  'NewsHertz Pro liberado!': (
+    'NewsHertz Pro unlocked!',
+    '¡NewsHertz Pro activado!',
+  ),
   'Assinatura do Pro cancelada.': (
     'Pro subscription canceled.',
     'Suscripción a Pro cancelada.',

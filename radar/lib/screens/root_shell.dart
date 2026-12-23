@@ -51,12 +51,16 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) AppUpdater.instance.check();
+    if (state != AppLifecycleState.resumed) return;
+    AppUpdater.instance.check();
+    // Quem voltou do pagamento já encontra o Pro liberado.
+    AppScope.read(context).refreshPlan();
   }
 
   void _select(int i) {
     if (i == _index) return;
     HapticFeedback.selectionClick();
+    if (i == profileTab) AppScope.read(context).refreshPlan();
     setState(() {
       _index = i;
       if (i == communityTab) _communityOpened = true;

@@ -37,6 +37,7 @@ Widget _bipGlyph(Color color, double size) =>
 const bipTab = 0;
 const homeTab = 1;
 const communityTab = 2;
+const profileTab = 4;
 
 const radarTabs = [
   TabItem(Icons.smart_toy_outlined, 'Bip', glyph: _bipGlyph),
@@ -281,7 +282,9 @@ class RToast extends StatelessWidget {
               child: const Icon(Icons.check, size: 15, color: RColors.onRadar),
             ),
             const SizedBox(width: 8),
-            Flexible(child: Text(data.message, style: RText.subheadlineEmph)),
+            Flexible(
+                child: Text(context.tr(data.message),
+                    style: RText.subheadlineEmph)),
             if (data.actionLabel != null) ...[
               const SizedBox(width: 10),
               Pressable(
