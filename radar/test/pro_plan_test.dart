@@ -19,7 +19,7 @@ void main() {
 
   test('o link do Pro leva a conta para o site', () {
     expect(ProLinks.checkout('conta-123'),
-        'https://newshertz.vercel.app/pro/?conta=conta-123');
+        'https://www.newshertz.app/pro/?conta=conta-123');
     expect(ProLinks.checkout(null), ProLinks.page);
   });
 }

@@ -115,9 +115,9 @@ radar:
     webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
     pro-price: ${PRO_PRICE:12.90}
     # Site da página /pro/: a Asaas volta para cá depois do pagamento (ou do cancelamento).
-    site-url: ${PRO_SITE_URL:https://newshertz.vercel.app}
+    site-url: ${PRO_SITE_URL:https://www.newshertz.app}
     # Sites que podem chamar POST /v1/pro/checkout (a página /pro/).
-    checkout-origins: ${PRO_CHECKOUT_ORIGINS:https://newshertz.vercel.app,http://localhost:[*],http://127.0.0.1:[*]}
+    checkout-origins: ${PRO_CHECKOUT_ORIGINS:https://www.newshertz.app,https://newshertz.app,https://newshertz.vercel.app,http://localhost:[*],http://127.0.0.1:[*]}
   mail:
     from: ${MAIL_FROM:radar@localhost}
     # Com a chave do Resend, os emails saem pela API do Resend em vez do SMTP.

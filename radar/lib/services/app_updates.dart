@@ -56,7 +56,7 @@ class AppUpdater extends ChangeNotifier {
 
   /// Manifesto publicado junto com o APK no site.
   static final manifestUrl =
-      Uri.parse('https://newshertz.vercel.app/downloads/app.json');
+      Uri.parse('https://www.newshertz.app/downloads/app.json');
 
   /// Builds de loja (Play Store / App Store) atualizam pela própria loja.
   static const storeBuild = bool.fromEnvironment('STORE_BUILD');

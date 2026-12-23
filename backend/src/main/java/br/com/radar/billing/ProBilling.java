@@ -67,7 +67,7 @@ public class ProBilling {
       AsaasApi asaas,
       ProAccounts accounts,
       @Value("${radar.asaas.pro-price:12.90}") BigDecimal price,
-      @Value("${radar.asaas.site-url:https://newshertz.vercel.app}") String site) {
+      @Value("${radar.asaas.site-url:https://www.newshertz.app}") String site) {
     this(asaas, accounts, price, site, Clock.systemUTC());
   }
 

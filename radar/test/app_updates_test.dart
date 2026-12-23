@@ -91,8 +91,8 @@ void main() {
     expect(updater.stage, UpdateStage.available);
     expect(updater.update!.version, '0.7.13');
     expect(updater.update!.apkUrl.toString(),
-        'https://newshertz.vercel.app/downloads/NewsHertz.apk?v=26-${_sha.substring(0, 12)}');
-    expect(seen.single.host, 'newshertz.vercel.app');
+        'https://www.newshertz.app/downloads/NewsHertz.apk?v=26-${_sha.substring(0, 12)}');
+    expect(seen.single.host, 'www.newshertz.app');
   });
 
   test('não avisa quando o build é o mesmo ou o manifesto é inválido',
