@@ -7,7 +7,7 @@ import '../l10n/app_copy.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import 'bip.dart';
-import 'conversation.dart';
+import 'liquid_glass.dart';
 import 'primitives.dart';
 
 /// Quantas falas vão junto para o servidor (o limite dele é 12).
@@ -31,8 +31,11 @@ List<BipChatMessage> bipMessages(
   final all = <BipChatMessage>[
     for (final (i, e) in done.indexed) ...[
       BipChatMessage(ask(i, e.fromAsk ? context.tr(e.question) : e.question)),
-      BipChatMessage(
-          _clip(e.translate ? context.tr(e.text, e.values) : e.text),
+      BipChatMessage(_clip([
+          e.translate ? context.tr(e.text, e.values) : e.text,
+          // Os títulos vão junto para o Bip saber qual é "a primeira".
+          for (final (n, a) in e.articles.indexed) '${n + 1}. ${a.title}',
+        ].join('\n')),
           fromBip: true),
     ],
     BipChatMessage(ask(done.length, text)),
@@ -74,60 +77,115 @@ Future<void> answerWithBip(AppState state, BipConversation conversation,
   state.saveBip(conversation);
 }
 
-/// Campo de conversa do Bip, com o botão de enviar dentro.
+/// Campo de conversa do Bip: vidro, texto em cima e botões embaixo.
 class BipComposer extends StatelessWidget {
   const BipComposer(
       {super.key,
       required this.controller,
       required this.sending,
-      required this.onSend});
+      required this.onSend,
+      this.onShortcuts,
+      this.shortcutsOpen = false});
   final TextEditingController controller;
   final bool sending;
   final VoidCallback onSend;
 
+  /// Mostra ou esconde as sugestões; sem ele, o botão não aparece.
+  final VoidCallback? onShortcuts;
+  final bool shortcutsOpen;
+
+  /// Altura com uma linha de texto.
+  static const height = 98.0;
+
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(RRadius.card),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 8)),
-        ],
-      ),
-      child: RTextField(
-        controller: controller,
-        hint: 'Converse com o Bip…',
-        maxLines: 4,
-        maxLength: bipMaxText,
-        color: RColors.bgElevated,
-        onSubmitted: onSend,
-        trailing: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) {
-            final ready = value.text.trim().isNotEmpty && !sending;
-            return Semantics(
-              button: true,
-              label: context.tr('Enviar para o Bip'),
-              child: Pressable(
-                onTap: ready ? onSend : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: ready ? RColors.radar : RColors.bgControl,
-                  ),
-                  child: Icon(Icons.arrow_upward_rounded,
-                      size: 20,
-                      color: ready ? RColors.onRadar : RColors.textTertiary),
+    return LiquidGlass(
+      borderRadius: BorderRadius.circular(26),
+      blur: barGlassBlur,
+      tint: barGlassTint,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: bipMaxText,
+                textCapitalization: TextCapitalization.sentences,
+                keyboardAppearance: Brightness.dark,
+                style: RText.callout,
+                cursorColor: RColors.radar,
+                onSubmitted: (_) => onSend(),
+                decoration: InputDecoration(
+                  hintText: context.tr('Converse com o Bip…'),
+                  hintStyle: RText.callout.withColor(RColors.textSecondary),
+                  border: InputBorder.none,
+                  isDense: true,
+                  counterText: '',
+                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
                 ),
               ),
-            );
-          },
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                final ready = value.text.trim().isNotEmpty && !sending;
+                final left = bipMaxText - value.text.characters.length;
+                return Row(children: [
+                  if (onShortcuts != null)
+                    _tool(context,
+                        icon: shortcutsOpen
+                            ? Icons.close_rounded
+                            : Icons.auto_awesome_outlined,
+                        label: 'Sugestões',
+                        onTap: onShortcuts),
+                  const Spacer(),
+                  if (left <= 100)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text('$left',
+                          style: RText.caption1.withColor(left <= 20
+                              ? RColors.urgent
+                              : RColors.textSecondary)),
+                    ),
+                  _tool(context,
+                      icon: Icons.arrow_upward_rounded,
+                      label: 'Enviar para o Bip',
+                      color: ready ? RColors.radar : const Color(0x24FFFFFF),
+                      iconColor:
+                          ready ? RColors.onRadar : RColors.textSecondary,
+                      onTap: ready ? onSend : null),
+                ]);
+              },
+            ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _tool(BuildContext context,
+          {required IconData icon,
+          required String label,
+          Color color = const Color(0x14FFFFFF),
+          Color iconColor = const Color(0xFFD4D4D8),
+          VoidCallback? onTap}) =>
+      Semantics(
+        button: true,
+        label: context.tr(label),
+        child: Pressable(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+            child: Icon(icon, size: 20, color: iconColor),
+          ),
+        ),
+      );
 }

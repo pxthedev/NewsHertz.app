@@ -57,9 +57,19 @@ class CategoryMeta extends StatelessWidget {
     final label = context.tr(article.kickerLabel).toUpperCase();
     final text =
         showTime ? '$label · ${context.newsTime(article.publishedAt)}' : label;
-    return Text(text,
-        style: RText.caption1Emph.withColor(article.category.color),
-        maxLines: 1);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+              color: article.category.color, shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Flexible(
+          child: Text(text,
+              style: RText.caption1Emph.withColor(RColors.textSecondary),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1)),
+    ]);
   }
 }
 

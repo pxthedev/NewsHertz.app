@@ -4,14 +4,14 @@ import 'package:material_ui/material_ui.dart';
 /// Espelha a seção 3 do PROMPT_RADAR.md e as variáveis do Figma.
 
 abstract final class RColors {
-  static const bgBase = Color(0xFF000000);
-  static const bgCard = Color(0xFF1C1C1E);
-  static const bgElevated = Color(0xFF2C2C2E);
-  static const bgControl = Color(0xFF3A3A3C);
+  static const bgBase = Color(0xFF09090B);
+  static const bgCard = Color(0xFF151518);
+  static const bgElevated = Color(0xFF232327);
+  static const bgControl = Color(0xFF34343A);
 
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFF8E8E93);
-  static const textTertiary = Color(0xFF636366);
+  static const textPrimary = Color(0xFFFAFAFA);
+  static const textSecondary = Color(0xFFA1A1AA);
+  static const textTertiary = Color(0xFF71717A);
 
   static const radar = Color(0xFFD4FF3A);
   static const onRadar = Color(0xFF0D1400);
@@ -24,7 +24,7 @@ abstract final class RColors {
   static const teal = Color(0xFF40C8E0);
   static const pink = Color(0xFFFF375F);
 
-  static const separator = Color(0xFF38383A);
+  static const separator = Color(0xFF27272A);
 
   /// Fundo de ícones: cor da categoria com 16–18% de opacidade.
   static Color tint(Color c, [double alpha = 0.17]) =>
@@ -67,13 +67,13 @@ abstract final class RText {
         leadingDistribution: TextLeadingDistribution.even,
       );
 
-  static final display = _s(48, 52, FontWeight.w700, tracking: -0.02);
-  static final largeTitle = _s(34, 41, FontWeight.w700, tracking: -0.02);
-  static final title1 = _s(28, 34, FontWeight.w700, tracking: -0.02);
-  static final title2 = _s(22, 28, FontWeight.w700, tracking: -0.02);
-  static final title3 = _s(20, 25, FontWeight.w600, tracking: -0.02);
-  static final bigNumber = _s(36, 40, FontWeight.w600, tracking: -0.02);
-  static final headline = _s(17, 22, FontWeight.w600);
+  static final display = _s(48, 52, FontWeight.w500, tracking: -0.04);
+  static final largeTitle = _s(32, 38, FontWeight.w500, tracking: -0.035);
+  static final title1 = _s(28, 34, FontWeight.w500, tracking: -0.035);
+  static final title2 = _s(22, 28, FontWeight.w500, tracking: -0.03);
+  static final title3 = _s(20, 25, FontWeight.w500, tracking: -0.03);
+  static final bigNumber = _s(36, 40, FontWeight.w500, tracking: -0.04);
+  static final headline = _s(17, 22, FontWeight.w500, tracking: -0.02);
   static final body = _s(17, 22, FontWeight.w400);
   static final callout = _s(16, 21, FontWeight.w400);
   static final subheadline = _s(15, 20, FontWeight.w400);
@@ -112,7 +112,6 @@ abstract final class RSize {
   static const circleButton = 40.0;
   static const thumb = 72.0;
   static const minTap = 44.0;
-  static const tabFade = 170.0;
   static const screenPadding = EdgeInsets.symmetric(horizontal: RSpace.screen);
 
   /// Espaço no fim das listas pra o conteúdo não ficar atrás da tab bar.

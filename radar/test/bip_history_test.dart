@@ -14,6 +14,7 @@ import 'package:radar/screens/bip_screen.dart';
 import 'package:radar/state/app_state.dart';
 import 'package:radar/widgets/bip.dart';
 import 'package:radar/widgets/bip_chat.dart';
+import 'package:radar/widgets/system.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Vault implements CredentialVault {
@@ -123,6 +124,23 @@ void main() {
     state.dispose();
   });
 
+  testWidgets('a pergunta seguinte leva os títulos que o Bip mostrou',
+      (tester) async {
+    final article = (await _Repo().feed()).items.first;
+    final c = BipConversation(exchanges: [
+      BipExchange('Novidades?')
+        ..answer(BipMood.happy, 'Olha só:',
+            articles: [article], translate: false)
+    ]);
+    late List<BipChatMessage> sent;
+    await tester.pumpWidget(Builder(builder: (context) {
+      sent = bipMessages(context, c, 'Resume a primeira');
+      return const SizedBox();
+    }));
+    expect(sent[1].text, 'Olha só:\n1. ${article.title}');
+    expect(sent.last.text, 'Resume a primeira');
+  });
+
   testWidgets('do histórico volta para a conversa salva e continua dela',
       (tester) async {
     tester.view.physicalSize = const Size(393, 852) * 3;
@@ -143,7 +161,8 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     state.dismissBanner();
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.byType(BipGlyph));
+    await tester.tap(find.descendant(
+        of: find.byType(FloatingTabBar), matching: find.byType(BipGlyph)));
     await tester.pump(const Duration(milliseconds: 500));
 
     // Conversa nova.
@@ -171,7 +190,7 @@ void main() {
     expect(find.byType(BipHistoryScreen), findsNothing);
     expect(find.text('Resposta de Sobre o Pix'), findsOneWidget);
     expect(find.text('Título da matéria'), findsOneWidget);
-    expect(find.text('Pergunte ao Bip'), findsNothing);
+    expect(find.text('Como posso te ajudar?'), findsNothing);
 
     // Continua a mesma conversa, ainda ligada à matéria.
     await tester.enterText(find.byType(TextField), 'E depois?');
@@ -215,7 +234,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Outro assunto'), findsNothing);
-    expect(find.text('Pergunte ao Bip'), findsOneWidget);
+    expect(find.text('Como posso te ajudar?'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

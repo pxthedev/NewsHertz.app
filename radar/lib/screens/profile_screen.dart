@@ -315,7 +315,7 @@ class _ProfileHeader extends StatelessWidget {
               borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(RRadius.cardLg)),
               gradient: LinearGradient(
-                colors: [accent.color, accent.color.withValues(alpha: 0.35)],
+                colors: [accent.color.withValues(alpha: 0.28), accent.color.withValues(alpha: 0.04)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -461,7 +461,7 @@ class _WeekCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const dark = RColors.onRadar;
+    const dark = RColors.textPrimary;
     final w = state.week;
     final today = DateTime.now().weekday - 1;
     return Semantics(
@@ -471,7 +471,8 @@ class _WeekCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-              color: RColors.radar,
+              color: RColors.bgCard,
+              border: Border.all(color: const Color(0x14FFFFFF)),
               borderRadius: BorderRadius.circular(RRadius.cardLg)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,16 +486,16 @@ class _WeekCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                        color: dark,
+                        color: RColors.bgElevated,
                         borderRadius: BorderRadius.circular(RRadius.pill)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.local_fire_department_outlined,
-                            size: 14, color: RColors.radar),
+                            size: 14, color: RColors.orange),
                         const SizedBox(width: 4),
                         Text(context.tr('{n} dias', {'n': w.streakDays}),
-                            style: RText.caption1Emph.withColor(RColors.radar)),
+                            style: RText.caption1Emph),
                       ],
                     ),
                   ),
@@ -514,10 +515,10 @@ class _WeekCard extends StatelessWidget {
                 values: w.perDay,
                 highlight: today,
                 height: 56,
-                color: dark.withValues(alpha: 0.16),
-                highlightColor: dark,
+                color: RColors.bgControl,
+                highlightColor: RColors.radar,
                 labels: const ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'],
-                labelColor: dark,
+                labelColor: RColors.textSecondary,
                 gap: 10,
               ),
             ],

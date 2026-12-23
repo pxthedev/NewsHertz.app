@@ -1,11 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import '../services/app_updates.dart';
+import '../l10n/app_copy.dart';
 import '../theme/tokens.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/bip.dart';
+import '../widgets/primitives.dart';
 import '../widgets/system.dart';
 import '../widgets/update_banner.dart';
 import '../state/app_state.dart';
@@ -18,7 +22,7 @@ import 'saved_screen.dart';
 
 /// Estrutura do app: 5 abas (o Bip no meio) + tab bar flutuante com fade atrás.
 class RootShell extends StatefulWidget {
-  const RootShell({super.key, this.initialIndex = 0});
+  const RootShell({super.key, this.initialIndex = homeTab});
   final int initialIndex;
 
   @override
@@ -50,7 +54,22 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   void _select(int i) {
     if (i == _index) return;
     HapticFeedback.selectionClick();
-    setState(() => _index = i);
+    setState(() {
+      _index = i;
+      _askVisible = true;
+    });
+  }
+
+  /// "Pergunte ao Bip" sai da frente ao descer a lista e volta ao subir.
+  bool _askVisible = true;
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical ||
+        n.direction == ScrollDirection.idle) {
+      return false;
+    }
+    final show = n.direction == ScrollDirection.forward;
+    if (show != _askVisible) setState(() => _askVisible = show);
+    return false;
   }
 
   @override
@@ -66,22 +85,21 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
-              child: _TabSwitcher(
-                index: _index,
-                children: const [
-                  HomeScreen(),
-                  ExploreScreen(),
-                  BipScreen(),
-                  SavedScreen(),
-                  ProfileScreen(),
-                ],
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: _onScroll,
+                child: _TabSwitcher(
+                  index: _index,
+                  children: const [
+                    BipScreen(),
+                    HomeScreen(),
+                    ExploreScreen(),
+                    SavedScreen(),
+                    ProfileScreen(),
+                  ],
+                ),
               ),
             ),
           ),
-          // No iPhone o conteúdo passa por baixo da barra de vidro; nos outros
-          // sistemas um degradê esconde o conteúdo atrás da barra sólida.
-          if (!useLiquidGlass(context) && !keyboard)
-            const Positioned(left: 0, right: 0, bottom: 0, child: BottomFade()),
           if (!keyboard)
             Positioned(
               left: RSpace.screen,
@@ -91,6 +109,62 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: FloatingTabBar(index: _index, onTap: _select),
+                ),
+              ),
+            ),
+          if (!keyboard && _index == homeTab)
+            Positioned(
+              left: RSpace.screen,
+              right: RSpace.screen,
+              bottom: math.max(bottom - 6, 12) + RSize.tabBar + 8,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: IgnorePointer(
+                    ignoring: !_askVisible,
+                    child: AnimatedSlide(
+                      offset: Offset(0, _askVisible ? 0 : 1.6),
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: _askVisible ? 1 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Pressable(
+                          onTap: () => _select(bipTab),
+                          child: SizedBox(
+                            height: 50,
+                            child: LiquidGlass(
+                              borderRadius: BorderRadius.circular(RRadius.pill),
+                              blur: barGlassBlur,
+                              tint: barGlassTint,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 0, 7, 0),
+                                child: Row(children: [
+                                  const BipGlyph(
+                                      size: 24, color: RColors.radar),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                      child: Text(context.tr('Pergunte ao Bip'),
+                                          style: RText.subheadline.withColor(
+                                              const Color(0xFFD4D4D8)))),
+                                  Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: const BoxDecoration(
+                                          color: Color(0x24FFFFFF),
+                                          shape: BoxShape.circle),
+                                      child: const Icon(
+                                          Icons.arrow_upward_rounded,
+                                          size: 19,
+                                          color: RColors.textPrimary)),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -215,8 +289,8 @@ class _TabSwitcherState extends State<_TabSwitcher>
                 ..translateByDouble(dx, 0, 0, 1)
                 ..scaleByDouble(scale, scale, 1, 1),
               // Cada aba na sua camada: a transição só move o que já está pintado.
-              child: RepaintBoundary(
-                  key: ValueKey(i), child: widget.children[i]),
+              child:
+                  RepaintBoundary(key: ValueKey(i), child: widget.children[i]),
             ),
           ),
         ),

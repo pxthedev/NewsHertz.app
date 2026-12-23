@@ -132,7 +132,7 @@ class RButton extends StatelessWidget {
   }
 }
 
-/// Chip pílula. Ativo = índigo com texto escuro; inativo = bg/card.
+/// Chip pílula. Ativo = cinza com contorno verde; inativo = bg/card.
 /// Com [icon] e [bordered] vira o chip de tópico do onboarding.
 class RChip extends StatelessWidget {
   const RChip(
@@ -156,7 +156,7 @@ class RChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = active ? RColors.onRadar : RColors.textPrimary;
+    const fg = RColors.textPrimary;
     return Pressable(
       onTap: onTap,
       selected: active,
@@ -165,11 +165,12 @@ class RChip extends StatelessWidget {
         padding: EdgeInsets.symmetric(
             horizontal: large ? 16 : 14, vertical: large ? 12 : 8),
         decoration: BoxDecoration(
-          color: active ? RColors.radar : RColors.bgCard,
+          color: active ? RColors.bgControl : RColors.bgCard,
           borderRadius: BorderRadius.circular(RRadius.pill),
           border: bordered
               ? Border.all(color: active ? RColors.radar : RColors.separator)
-              : null,
+              : Border.all(
+                  color: active ? RColors.radar : const Color(0x00000000)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -181,7 +182,7 @@ class RChip extends StatelessWidget {
             Text(context.tr(label), style: RText.subheadlineEmph.withColor(fg)),
             if (showCheck && active) ...[
               const SizedBox(width: 6),
-              Icon(Icons.check, size: 16, color: fg)
+              const Icon(Icons.check, size: 16, color: fg)
             ],
           ],
         ),
@@ -204,44 +205,46 @@ class SegmentedPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-          color: RColors.bgCard,
-          borderRadius: BorderRadius.circular(RRadius.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < segments.length; i++)
-            Pressable(
-              pressedScale: 0.95,
-              selected: i == index,
-              onTap: () {
-                if (i != index) {
-                  HapticFeedback.selectionClick();
-                  onChanged(i);
-                }
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                decoration: BoxDecoration(
-                  color: i == index
-                      ? RColors.bgControl
-                      : RColors.bgControl.withValues(alpha: 0),
-                  borderRadius: BorderRadius.circular(RRadius.pill),
-                ),
-                child: Text(
-                  context.tr(segments[i]),
-                  style: i == index
-                      ? RText.footnoteEmph
-                      : RText.footnote.withColor(RColors.textSecondary),
+    return LiquidGlass(
+      borderRadius: BorderRadius.circular(RRadius.pill),
+      blur: barGlassBlur,
+      tint: barGlassTint,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < segments.length; i++)
+              Pressable(
+                pressedScale: 0.95,
+                selected: i == index,
+                onTap: () {
+                  if (i != index) {
+                    HapticFeedback.selectionClick();
+                    onChanged(i);
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: i == index
+                        ? const Color(0x24FFFFFF)
+                        : const Color(0x00FFFFFF),
+                    borderRadius: BorderRadius.circular(RRadius.pill),
+                  ),
+                  child: Text(
+                    context.tr(segments[i]),
+                    style: i == index
+                        ? RText.footnoteEmph
+                        : RText.footnote.withColor(const Color(0xFFD4D4D8)),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -365,16 +368,17 @@ class CircleButton extends StatelessWidget {
     );
   }
 
-  /// No iPhone, o botão padrão é de vidro (Liquid Glass); botões com cor
+  /// O botão padrão é de vidro (Liquid Glass); botões com cor
   /// própria continuam sólidos.
   Widget _circle(BuildContext context, Widget child) {
-    if (color == RColors.bgCard && useLiquidGlass(context)) {
+    if (color == RColors.bgCard) {
       return SizedBox(
         width: size,
         height: size,
         child: LiquidGlass(
           borderRadius: BorderRadius.circular(size / 2),
-          blur: 14,
+          blur: barGlassBlur,
+          tint: barGlassTint,
           shadow: false,
           child: child,
         ),
@@ -848,7 +852,9 @@ class RCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: padding,
         decoration: BoxDecoration(
-            color: color, borderRadius: BorderRadius.circular(radius)),
+            color: color,
+            border: Border.all(color: const Color(0x14FFFFFF)),
+            borderRadius: BorderRadius.circular(radius)),
         child: child,
       );
 }

@@ -10,6 +10,11 @@ import 'package:material_ui/material_ui.dart';
 bool useLiquidGlass(BuildContext context) =>
     Theme.of(context).platform == TargetPlatform.iOS;
 
+/// Vidro das barras flutuantes: escuro o bastante para o texto continuar
+/// legível sobre fotos.
+const barGlassTint = Color(0x8C151518);
+const barGlassBlur = 16.0;
+
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,

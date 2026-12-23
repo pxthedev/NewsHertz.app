@@ -191,6 +191,8 @@ class _GlassTabBarState extends State<GlassTabBar>
             Positioned.fill(
               child: LiquidGlass(
                 borderRadius: BorderRadius.circular(RRadius.pill),
+                blur: barGlassBlur,
+                tint: barGlassTint,
                 child: Stack(
                   children: [
                     // Pílula parada da aba ativa; some quando vira lente.
@@ -260,7 +262,9 @@ class _GlassTabBarState extends State<GlassTabBar>
                   item: widget.items[i],
                   color: i == selected
                       ? RColors.radar
-                      : (bright ? RColors.textPrimary : RColors.textSecondary),
+                      : (bright
+                          ? RColors.textPrimary
+                          : const Color(0xFFD4D4D8)),
                 ),
               ),
             ),

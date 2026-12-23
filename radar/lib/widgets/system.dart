@@ -33,10 +33,14 @@ class TabItem {
 Widget _bipGlyph(Color color, double size) =>
     BipGlyph(color: color, size: size);
 
+/// Posições das abas usadas fora da barra.
+const bipTab = 0;
+const homeTab = 1;
+
 const radarTabs = [
+  TabItem(Icons.smart_toy_outlined, 'Bip', glyph: _bipGlyph),
   TabItem(Icons.bolt, 'Agora'),
   TabItem(Icons.explore_outlined, 'Explorar'),
-  TabItem(Icons.smart_toy_outlined, 'Bip', glyph: _bipGlyph),
   TabItem(Icons.bookmark_border, 'Salvos'),
   TabItem(Icons.person_outline, 'Perfil'),
 ];
@@ -64,21 +68,23 @@ class FloatingTabBar extends StatelessWidget {
         child: GlassTabBar(items: radarTabs, index: index, onTap: onTap),
       );
     }
-    return Container(
+    return SizedBox(
       height: RSize.tabBar,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: RColors.bgCard,
+      child: LiquidGlass(
         borderRadius: BorderRadius.circular(RRadius.pill),
-        border: Border.all(color: RColors.separator, width: 0.5),
-      ),
-      // Com 5 abas, em telas estreitas a fileira encolhe em vez de estourar.
-      child: LayoutBuilder(
-        builder: (context, box) => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: box.maxWidth),
-            child: row,
+        blur: barGlassBlur,
+        tint: barGlassTint,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          // Com 5 abas, em telas estreitas a fileira encolhe em vez de estourar.
+          child: LayoutBuilder(
+            builder: (context, box) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: row,
+              ),
+            ),
           ),
         ),
       ),
@@ -136,7 +142,7 @@ class _TabButtonState extends State<_TabButton> {
               padding: EdgeInsets.symmetric(horizontal: active ? 14 : 10),
               decoration: BoxDecoration(
                 color:
-                    active ? RColors.radar : RColors.radar.withValues(alpha: 0),
+                    active ? const Color(0x24FFFFFF) : const Color(0x00FFFFFF),
                 borderRadius: BorderRadius.circular(RRadius.pill),
               ),
               child: Row(
@@ -144,7 +150,7 @@ class _TabButtonState extends State<_TabButton> {
                 children: [
                   TweenAnimationBuilder<Color?>(
                     tween: ColorTween(
-                        end: active ? RColors.onRadar : RColors.textSecondary),
+                        end: active ? RColors.radar : const Color(0xFFD4D4D8)),
                     duration: const Duration(milliseconds: 220),
                     builder: (_, color, __) => item.iconWidget(color, 22),
                   ),
@@ -155,9 +161,7 @@ class _TabButtonState extends State<_TabButton> {
                         ? Padding(
                             padding: const EdgeInsets.only(left: 6),
                             child: Text(context.tr(item.label),
-                                style:
-                                    RText.headline.withColor(RColors.onRadar),
-                                maxLines: 1),
+                                style: RText.subheadlineEmph, maxLines: 1),
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -169,27 +173,6 @@ class _TabButtonState extends State<_TabButton> {
       ),
     );
   }
-}
-
-/// Gradiente de transparente pra preto atrás da tab bar (o conteúdo some por baixo).
-class BottomFade extends StatelessWidget {
-  const BottomFade({super.key, this.height = RSize.tabFade});
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: Container(
-          height: height,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0xD9000000), Color(0xFF000000)],
-              stops: [0, 0.55, 1],
-            ),
-          ),
-        ),
-      );
 }
 
 // ---------------------------------------------------------------------------

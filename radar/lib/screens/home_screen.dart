@@ -248,20 +248,20 @@ class _HomeScreenState extends State<HomeScreen> {
             physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics()),
             slivers: [
-              CupertinoSliverRefreshControl(onRefresh: _refresh),
-              const SliverToBoxAdapter(child: SizedBox(height: 6)),
-              SliverPadding(
-                padding: RSize.screenPadding,
-                sliver: SliverToBoxAdapter(
-                  child: _Header(
-                    initials: state.initials,
-                    avatar: state.userAvatar,
-                    segment: _segment,
-                    onSegment: _setSegment,
-                    unread: state.unreadAlerts,
-                  ),
+              CupertinoSliverRefreshControl(
+                onRefresh: _refresh,
+                refreshTriggerPullDistance: 140,
+                refreshIndicatorExtent: 104,
+                // O indicador aparece abaixo do cabeçalho flutuante.
+                builder: (context, mode, pulled, trigger, extent) => Padding(
+                  padding: const EdgeInsets.only(top: 50),
+                  child: CupertinoSliverRefreshControl.buildRefreshIndicator(
+                      context, mode, pulled, trigger, extent),
                 ),
               ),
+              // Lugar do cabeçalho, que flutua sobre a lista.
+              const SliverToBoxAdapter(
+                  child: SizedBox(height: 6 + RSize.minTap)),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(20, wide ? 28 : 18, 20, 0),
                 sliver: SliverList.list(
@@ -275,7 +275,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.bolt, size: 16, color: RColors.radar),
+                        const Icon(Icons.bolt,
+                            size: 16, color: RColors.textSecondary),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -382,25 +383,27 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       }
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: RColors.bgElevated,
-                            borderRadius: BorderRadius.circular(RRadius.card),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child:
-                                NewsRow(article: _items[i], showDivider: false),
-                          ),
-                        ),
+                        padding: EdgeInsets.zero,
+                        child: NewsRow(article: _items[i]),
                       );
                     },
                   ),
                 ),
               SliverToBoxAdapter(
-                  child: SizedBox(height: RSize.tabClearance(context))),
+                  child: SizedBox(height: RSize.tabClearance(context) + 58)),
             ],
+          ),
+        ),
+        Positioned(
+          top: top + 6,
+          left: RSpace.screen,
+          right: RSpace.screen,
+          child: _Header(
+            initials: state.initials,
+            avatar: state.userAvatar,
+            segment: _segment,
+            onSegment: _setSegment,
+            unread: state.unreadAlerts,
           ),
         ),
         Positioned(
@@ -471,26 +474,22 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Card de destaque índigo (raio 28). Escala 0,98 ao tocar.
+/// Card de destaque (raio 28). Escala 0,98 ao tocar.
 class HeroCard extends StatelessWidget {
   const HeroCard({super.key, required this.article});
   final Article article;
 
   @override
   Widget build(BuildContext context) {
-    final dark = RColors.onRadar;
+    final dark = RColors.textSecondary;
     return Pressable(
       pressedScale: 0.98,
       onTap: () => Routes.openArticle(article.id),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [RColors.radar, Color(0xFFA4DE35)],
-            ),
-            border: Border.all(color: Colors.white24),
+            color: RColors.bgCard,
+            border: Border.all(color: const Color(0x14FFFFFF)),
             borderRadius: BorderRadius.circular(RRadius.hero)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,7 +515,8 @@ class HeroCard extends StatelessWidget {
               const PossibleScoopPill(),
               const SizedBox(height: 8),
             ],
-            NewsHeadline(article, style: RText.title2.withColor(dark)),
+            NewsHeadline(article,
+                style: RText.title1.copyWith(fontSize: 26, height: 1.18)),
             const SizedBox(height: 18),
             Row(
               children: [
@@ -528,6 +528,7 @@ class HeroCard extends StatelessWidget {
                       (s.name.substring(0, 1), s.color)
                   ],
                   size: 22,
+                  borderColor: RColors.bgCard,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -542,10 +543,10 @@ class HeroCard extends StatelessWidget {
                 Container(
                   width: 44,
                   height: 44,
-                  decoration:
-                      BoxDecoration(color: dark, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(
+                      color: RColors.radar, shape: BoxShape.circle),
                   child: const Icon(Icons.north_east,
-                      color: RColors.radar, size: 22),
+                      color: RColors.onRadar, size: 22),
                 ),
               ],
             ),
@@ -573,10 +574,17 @@ class _AdvantageCard extends StatelessWidget {
               Text(context.tr('Sua vantagem'),
                   style: RText.footnote.withColor(RColors.textSecondary)),
               const SizedBox(height: 12),
-              const ProgressRing(
-                  progress: 0.78,
-                  size: 60,
-                  child: Icon(Icons.bolt, color: RColors.radar, size: 26)),
+              // Uma hora em pontos: um por minuto de vantagem.
+              Wrap(spacing: 5, runSpacing: 5, children: [
+                for (var i = 0; i < 60; i++)
+                  Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                          color:
+                              i < minutes ? RColors.radar : RColors.bgControl,
+                          borderRadius: BorderRadius.circular(2))),
+              ]),
               const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -624,16 +632,20 @@ class _TrendingCard extends StatelessWidget {
             const Spacer(),
             const SizedBox(height: 12),
             MiniBars(
-                values: t.perDay, highlight: t.perDay.length - 1, height: 62),
+                highlightColor: RColors.textPrimary,
+                values: t.perDay,
+                highlight: t.perDay.length - 1,
+                height: 62),
             const SizedBox(height: 10),
             Row(
               children: [
-                const Icon(Icons.trending_up, size: 14, color: RColors.radar),
+                const Icon(Icons.trending_up,
+                    size: 14, color: RColors.textSecondary),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     '${t.count} matérias',
-                    style: RText.caption1Emph.withColor(RColors.radar),
+                    style: RText.caption1Emph.withColor(RColors.textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

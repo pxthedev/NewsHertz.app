@@ -70,6 +70,9 @@ class _BipScreenState extends State<BipScreen> {
   bool _failed = false;
   int _talking = 0;
 
+  /// Sugestões abertas pelo botão, com a conversa em andamento.
+  bool _shortcuts = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -126,6 +129,12 @@ class _BipScreenState extends State<BipScreen> {
     });
   }
 
+  /// As sugestões ocupam uma linha: a conversa sobe para não ficar embaixo.
+  void _toggleShortcuts() {
+    setState(() => _shortcuts = !_shortcuts);
+    if (_shortcuts) _scrollToEnd();
+  }
+
   Future<void> _ask(BipAsk ask) async {
     if (_conversation.waiting) return;
     HapticFeedback.selectionClick();
@@ -133,6 +142,7 @@ class _BipScreenState extends State<BipScreen> {
     if (!mounted) return;
     final state = AppScope.read(context);
     setState(() {
+      _shortcuts = false;
       _exchanges
           .add(_answerAsk(BipExchange(ask.label, fromAsk: true), ask, state));
       _talking++;
@@ -142,8 +152,8 @@ class _BipScreenState extends State<BipScreen> {
   }
 
   /// Manda o que a pessoa escreveu para o Bip (Gemini no servidor).
-  Future<void> _send() async {
-    final text = _input.text.trim();
+  Future<void> _send([String? suggestion]) async {
+    final text = suggestion ?? _input.text.trim();
     if (text.isEmpty || _conversation.waiting) return;
     if (!await ensureAiConsent(context) || !mounted) return;
     final state = AppScope.read(context);
@@ -153,7 +163,8 @@ class _BipScreenState extends State<BipScreen> {
     HapticFeedback.selectionClick();
     setState(() {
       conversation.exchanges.add(exchange);
-      _input.clear();
+      if (suggestion == null) _input.clear();
+      _shortcuts = false;
     });
     state.saveBip(conversation, start: true);
     _scrollToEnd();
@@ -273,33 +284,15 @@ class _BipScreenState extends State<BipScreen> {
     }
   }
 
-  /// Fala de abertura: saudação e o resumo do momento.
-  List<String> _intro(BuildContext context, AppState state) {
-    final lines = <String>[
-      '${context.newsGreeting(state.firstName)}! '
-          '${context.tr('Eu sou o Bip, seu ajudante aqui no NewsHertz.')}',
-    ];
+  /// Resumo do momento, em uma linha.
+  String _summary(BuildContext context) {
     final home = _home;
-    if (home != null) {
-      lines.add(context.tr(
-          home.scoopsSinceLastNight == 1
-              ? '{n} furo desde ontem à noite'
-              : '{n} furos desde ontem à noite',
-          {'n': home.scoopsSinceLastNight}));
-      if (_urgent.isNotEmpty) {
-        lines.add(context.tr(
-            _urgent.length == 1
-                ? '1 notícia urgente nos seus tópicos.'
-                : '{n} notícias urgentes nos seus tópicos.',
-            {'n': _urgent.length}));
-      }
-    }
-    final streak = state.week.streakDays;
-    if (streak > 1) {
-      lines.add(context.tr(
-          'Você está há {n} dias seguidos lendo. Bora manter?', {'n': streak}));
-    }
-    return lines;
+    if (home == null) return _failed ? '' : context.tr('Atualizando…');
+    return context.tr(
+        home.scoopsSinceLastNight == 1
+            ? '{n} furo desde ontem à noite'
+            : '{n} furos desde ontem à noite',
+        {'n': home.scoopsSinceLastNight});
   }
 
   /// Fala nova entra com animação; as que já apareceram, não.
@@ -325,59 +318,49 @@ class _BipScreenState extends State<BipScreen> {
         ? last.mood
         : (_urgent.isNotEmpty ? BipMood.alert : BipMood.neutral);
 
+    final empty = !_resumed && _exchanges.isEmpty;
+    final showAsks = empty || _shortcuts;
+    final composerAt = keyboard ? 8.0 : composerBottom;
+
     return Stack(
       children: [
+        // Luz suave atrás do campo de conversa.
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 340,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, 1.1),
+                  radius: 0.95,
+                  colors: [Color(0x12D4FF3A), Color(0x00D4FF3A)],
+                ),
+              ),
+            ),
+          ),
+        ),
         ListView(
           controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(20, media.padding.top + 8, 20,
-              (keyboard ? 8 : composerBottom) + 76),
+          padding: EdgeInsets.fromLTRB(20, media.padding.top + 62, 20,
+              composerAt + BipComposer.height + (showAsks ? 72 : 24)),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                      header: true,
-                      child: Text('Bip', style: RText.largeTitle)),
-                ),
-                if (_exchanges.isNotEmpty)
-                  CircleButton(
-                      icon: Icons.add_rounded,
-                      label: context.tr('Nova conversa'),
-                      onTap: () => _show(BipConversation())),
-                CircleButton(
-                    icon: Icons.history_rounded,
-                    label: context.tr('Histórico'),
-                    onTap: _openHistory),
-              ],
-            ),
             if (_conversation.articleId case final id?) ...[
-              const SizedBox(height: 14),
               _ArticleLink(id: id, title: _conversation.articleTitle ?? ''),
+              const SizedBox(height: 14),
             ],
-            if (!_resumed) ...[
-            const SizedBox(height: 14),
-            _HeroCard(
-              mood: mood,
-              talking: _talking,
-              lines: _intro(context, state),
-              loading: _home == null && !_failed,
-            ),
-            const SizedBox(height: 22),
-            const GroupLabel('Pergunte ao Bip'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final ask in BipAsk.values)
-                  RChip(ask.label,
-                      icon: ask.icon, bordered: true, onTap: () => _ask(ask)),
-              ],
-            ),
-            ],
-            for (final e in _exchanges) ...[
-              const SizedBox(height: 20),
+            if (empty)
+              _Welcome(
+                mood: mood,
+                talking: _talking,
+                greeting: context.newsGreeting(state.firstName),
+                summary: _summary(context),
+              ),
+            for (final (i, e) in _exchanges.indexed) ...[
+              if (i > 0) const SizedBox(height: 28),
               _entry(
                   e,
                   Column(
@@ -385,17 +368,62 @@ class _BipScreenState extends State<BipScreen> {
                     children: [
                       _Question(
                           e.fromAsk ? context.tr(e.question) : e.question),
-                      const SizedBox(height: 10),
-                      _Reply(exchange: e),
+                      const SizedBox(height: 18),
+                      _Reply(
+                        exchange: e,
+                        // Só a última resposta sugere como continuar.
+                        onFollow: i == _exchanges.length - 1 ? _send : null,
+                      ),
                     ],
                   )),
             ],
           ],
         ),
         Positioned(
+          top: media.padding.top + 6,
           left: RSpace.screen,
           right: RSpace.screen,
-          bottom: keyboard ? 8 : composerBottom,
+          child: Row(
+            children: [
+              CircleButton(
+                  icon: Icons.history_rounded,
+                  label: context.tr('Histórico'),
+                  onTap: _openHistory),
+              const SizedBox(width: 4),
+              if (_exchanges.isNotEmpty)
+                CircleButton(
+                    icon: Icons.edit_square,
+                    label: context.tr('Nova conversa'),
+                    onTap: () => _show(BipConversation())),
+            ],
+          ),
+        ),
+        if (showAsks)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: composerAt + BipComposer.height + 8,
+            height: 44,
+            child: ListView.separated(
+              key: const ValueKey('bip-asks'),
+              scrollDirection: Axis.horizontal,
+              padding: RSize.screenPadding,
+              itemCount: BipAsk.values.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final ask = BipAsk.values[i];
+                return Center(
+                    child: RChip(ask.label,
+                        icon: ask.icon,
+                        bordered: true,
+                        onTap: () => _ask(ask)));
+              },
+            ),
+          ),
+        Positioned(
+          left: RSpace.screen,
+          right: RSpace.screen,
+          bottom: composerAt,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
@@ -403,6 +431,10 @@ class _BipScreenState extends State<BipScreen> {
                 controller: _input,
                 sending: _conversation.waiting,
                 onSend: _send,
+                shortcutsOpen: _shortcuts,
+                onShortcuts: empty
+                    ? null
+                    : _toggleShortcuts,
               ),
             ),
           ),
@@ -412,52 +444,35 @@ class _BipScreenState extends State<BipScreen> {
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({
+/// Conversa vazia: o Bip no centro, a saudação e o resumo do momento.
+class _Welcome extends StatelessWidget {
+  const _Welcome({
     required this.mood,
     required this.talking,
-    required this.lines,
-    required this.loading,
+    required this.greeting,
+    required this.summary,
   });
   final BipMood mood;
   final int talking;
-  final List<String> lines;
-  final bool loading;
+  final String greeting;
+  final String summary;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 16, 16, 16),
-      decoration: BoxDecoration(
-        color: RColors.bgCard,
-        borderRadius: BorderRadius.circular(RRadius.cardLg),
-      ),
-      child: Row(
-        children: [
-          BipAvatar(size: 104, mood: mood, talking: talking),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(lines.first, style: RText.headline),
-                for (final line in lines.skip(1)) ...[
-                  const SizedBox(height: 6),
-                  Text(line,
-                      style:
-                          RText.subheadline.withColor(RColors.textSecondary)),
-                ],
-                if (loading) ...[
-                  const SizedBox(height: 6),
-                  Text(context.tr('Atualizando…'),
-                      style:
-                          RText.subheadline.withColor(RColors.textSecondary)),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 84),
+      child: Column(children: [
+        BipAvatar(size: 128, mood: mood, talking: talking),
+        const SizedBox(height: 20),
+        Text(greeting, textAlign: TextAlign.center, style: RText.title2),
+        Text(context.tr('Como posso te ajudar?'),
+            textAlign: TextAlign.center,
+            style: RText.title2.withColor(RColors.textTertiary)),
+        const SizedBox(height: 16),
+        Text(summary,
+            textAlign: TextAlign.center,
+            style: RText.footnote.withColor(RColors.textSecondary)),
+      ]),
     );
   }
 }
@@ -477,7 +492,7 @@ class _Question extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: const BoxDecoration(
-            color: RColors.radar,
+            color: RColors.bgElevated,
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(18),
               topRight: Radius.circular(18),
@@ -485,8 +500,7 @@ class _Question extends StatelessWidget {
               bottomRight: Radius.circular(6),
             ),
           ),
-          child: Text(text,
-              style: RText.subheadlineEmph.withColor(RColors.onRadar)),
+          child: Text(text, style: RText.subheadline),
         ),
       ),
     );
@@ -494,90 +508,185 @@ class _Question extends StatelessWidget {
 }
 
 class _Reply extends StatelessWidget {
-  const _Reply({required this.exchange});
+  const _Reply({required this.exchange, this.onFollow});
   final BipExchange exchange;
+
+  /// Manda uma pergunta sugerida; nulo esconde as sugestões.
+  final ValueChanged<String>? onFollow;
 
   @override
   Widget build(BuildContext context) {
     final e = exchange;
-    return Row(
+    if (e.pending) return const _Thinking();
+    final text = e.translate ? context.tr(e.text, e.values) : e.text;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: BipGlyph(
-              size: 26,
-              color: e.mood == BipMood.alert ? RColors.urgent : RColors.radar),
+        BipGlyph(
+            size: 28,
+            color: e.mood == BipMood.alert ? RColors.urgent : RColors.radar),
+        const SizedBox(height: 8),
+        Semantics(
+          liveRegion: true,
+          child: Text(text,
+              style: e.failed
+                  ? RText.body.withColor(RColors.textSecondary)
+                  : RText.body),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-            decoration: const BoxDecoration(
-              color: RColors.bgCard,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(6),
-                topRight: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
-            ),
-            child: e.pending
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(context.tr('Bip está digitando…'),
-                          style: RText.subheadline
-                              .withColor(RColors.textSecondary)),
-                    ),
-                  )
-                : Column(
+        if (e.articles.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(children: [
+              for (var i = 0; i < e.articles.length; i++)
+                NewsRow(
+                    article: e.articles[i],
+                    source: 'bip',
+                    showDivider: i < e.articles.length - 1),
+            ]),
+          ),
+        ],
+        if (e.tips.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RCard(
+            child: Column(children: [
+              for (final (i, tip) in e.tips.indexed)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                            e.translate ? context.tr(e.text, e.values) : e.text,
-                            style: e.failed
-                                ? RText.subheadline
-                                    .withColor(RColors.textSecondary)
-                                : RText.subheadline),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 7, right: 10),
+                        child: CircleAvatar(
+                            radius: 3, backgroundColor: RColors.radar),
                       ),
-                      const SizedBox(height: 8),
-                      for (var i = 0; i < e.articles.length; i++)
-                        NewsRow(
-                            article: e.articles[i],
-                            source: 'bip',
-                            showDivider: i < e.articles.length - 1),
-                      for (final tip in e.tips)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.only(top: 7, right: 8),
-                                child: CircleAvatar(
-                                    radius: 3, backgroundColor: RColors.radar),
-                              ),
-                              Expanded(
-                                child: Text(context.tr(tip),
-                                    style: RText.subheadline
-                                        .withColor(RColors.textSecondary)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (e.tips.isEmpty && e.articles.isEmpty)
-                        const SizedBox(height: 8),
+                      Expanded(
+                        child: Text(context.tr(tip),
+                            style: RText.subheadline
+                                .withColor(RColors.textSecondary)),
+                      ),
                     ],
                   ),
+                ),
+            ]),
           ),
-        ),
+        ],
+        if (!e.failed) _CopyButton(text: _copyText(text)),
+        if (onFollow case final follow? when e.articles.isNotEmpty)
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final q in e.articles.length > 1
+                ? const [
+                    'Resume a primeira pra mim',
+                    'Qual é a mais importante?'
+                  ]
+                : const ['Resume pra mim', 'Por que isso importa?'])
+              RChip(q, bordered: true, onTap: () => follow(context.tr(q))),
+          ]),
       ],
     );
   }
+
+  String _copyText(String text) =>
+      [text, for (final a in exchange.articles) '• ${a.title}'].join('\n');
+}
+
+/// Enquanto a resposta não chega: o Bip e o que ele está fazendo.
+class _Thinking extends StatefulWidget {
+  const _Thinking();
+
+  @override
+  State<_Thinking> createState() => _ThinkingState();
+}
+
+class _ThinkingState extends State<_Thinking>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shine = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1500));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _shine.stop() : _shine.repeat();
+  }
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 9, 16, 9),
+          decoration: BoxDecoration(
+            color: RColors.bgCard,
+            borderRadius: BorderRadius.circular(RRadius.pill),
+            border: Border.all(color: const Color(0x14FFFFFF)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const BipGlyph(size: 24, color: RColors.radar),
+            const SizedBox(width: 10),
+            AnimatedBuilder(
+              animation: _shine,
+              // Um brilho atravessa o texto enquanto espera.
+              builder: (context, child) => ShaderMask(
+                shaderCallback: (rect) => LinearGradient(
+                  begin: Alignment(-3 + 4 * _shine.value, 0),
+                  end: Alignment(-1 + 4 * _shine.value, 0),
+                  colors: const [
+                    RColors.textTertiary,
+                    RColors.textPrimary,
+                    RColors.textTertiary
+                  ],
+                ).createShader(rect),
+                child: child,
+              ),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(context.tr('Procurando nas notícias…'),
+                    style: RText.subheadline),
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
+class _CopyButton extends StatefulWidget {
+  const _CopyButton({required this.text});
+  final String text;
+
+  @override
+  State<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<_CopyButton> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (mounted) setState(() => _copied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: _copy,
+        haptic: true,
+        semanticLabel: context.tr(_copied ? 'Copiado' : 'Copiar resposta'),
+        child: SizedBox(
+          height: RSize.minTap,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(_copied ? Icons.check_rounded : Icons.copy_rounded,
+                size: 17, color: RColors.textSecondary),
+            const SizedBox(width: 6),
+            Text(context.tr(_copied ? 'Copiado' : 'Copiar'),
+                style: RText.footnote.withColor(RColors.textSecondary)),
+          ]),
+        ),
+      );
 }
 
 /// Matéria sobre a qual a conversa guardada foi feita.

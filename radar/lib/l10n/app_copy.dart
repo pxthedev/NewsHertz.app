@@ -876,6 +876,38 @@ const _translations = <String, (String, String)>{
     'I\'m Bip, your helper here at NewsHertz.',
     'Soy Bip, tu ayudante aquí en NewsHertz.',
   ),
+  'Como posso te ajudar?': (
+    'How can I help?',
+    '¿Cómo te ayudo?',
+  ),
+  'Sugestões': (
+    'Suggestions',
+    'Sugerencias',
+  ),
+  'Procurando nas notícias…': (
+    'Searching the news…',
+    'Buscando en las noticias…',
+  ),
+  'Copiar': (
+    'Copy',
+    'Copiar',
+  ),
+  'Copiado': (
+    'Copied',
+    'Copiado',
+  ),
+  'Copiar resposta': (
+    'Copy answer',
+    'Copiar respuesta',
+  ),
+  'Resume a primeira pra mim': (
+    'Summarize the first one',
+    'Resúmeme la primera',
+  ),
+  'Qual é a mais importante?': (
+    'Which one matters most?',
+    '¿Cuál es la más importante?',
+  ),
   'Pergunte ao Bip': (
     'Ask Bip',
     'Pregúntale a Bip',

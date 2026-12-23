@@ -23,10 +23,10 @@ void main() {
     expect(find.byType(BackdropFilter), findsNWidgets(2));
   });
 
-  testWidgets('no Android a tab bar continua sólida', (tester) async {
+  testWidgets('no Android a tab bar também é de vidro', (tester) async {
     await tester.pumpWidget(
         _app(TargetPlatform.android, FloatingTabBar(index: 0, onTap: (_) {})));
-    expect(find.byType(LiquidGlass), findsNothing);
+    expect(find.byType(LiquidGlass), findsOneWidget);
   });
 
   testWidgets('tocar numa aba avisa o índice e anima sem erro', (tester) async {
@@ -40,7 +40,7 @@ void main() {
     ));
     await tester.tap(find.byIcon(Icons.bookmark_border));
     await tester.pumpAndSettle();
-    // Agora, Explorar, Bip, Salvos, Perfil.
+    // Bip, Agora, Explorar, Salvos, Perfil.
     expect(selected, 3);
   });
 
