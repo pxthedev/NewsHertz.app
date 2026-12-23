@@ -17,8 +17,18 @@ import java.util.stream.Collectors;
 final class GoogleNewsTopics {
   static final String HOST = "news.google.com";
 
-  /** Tópico (mesmos slugs de ContentModels.CATEGORY) → termos de busca. */
+  /**
+   * Tópico → termos de busca. São os slugs de ContentModels.CATEGORY e mais as buscas extras de
+   * {@link #EXTRA}.
+   */
   static final Map<String, String> QUERIES = new LinkedHashMap<>();
+
+  /** Buscas extras → tópico em que as matérias delas entram. */
+  static final Map<String, String> EXTRA = Map.of("empresas", "bigtech", "bancos", "bigtech");
+
+  static String category(String topic) {
+    return EXTRA.getOrDefault(topic, topic);
+  }
 
   static {
     QUERIES.put(
@@ -50,6 +60,14 @@ final class GoogleNewsTopics {
         "dados",
         "\"ciência de dados\" OR \"análise de dados\" OR \"engenharia de dados\" OR \"Power BI\""
             + " OR \"inteligência de dados\"");
+    QUERIES.put(
+        "empresas",
+        "Nvidia OR OpenAI OR Tesla OR Samsung OR Netflix OR Intel OR Oracle OR SpaceX OR Uber"
+            + " OR Spotify OR Sony OR Huawei");
+    QUERIES.put(
+        "bancos",
+        "Nubank OR Itaú OR Bradesco OR Santander OR \"Banco do Brasil\" OR BTG OR JPMorgan"
+            + " OR \"Goldman Sachs\" OR Citi OR HSBC OR fintech OR \"bancos digitais\"");
   }
 
   private GoogleNewsTopics() {}

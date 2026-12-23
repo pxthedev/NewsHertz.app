@@ -1,5 +1,7 @@
 package br.com.radar.ingestion;
 
+import br.com.radar.content.Companies;
+import br.com.radar.content.ForeignPublishers;
 import java.net.URI;
 import java.text.Normalizer;
 import java.util.List;
@@ -18,6 +20,16 @@ public final class TechFeeds {
       this(id, name, url, fallback, licensedOnly, false);
     }
 
+    /** Veículo de fora do Brasil: entra só com título e sinopse em português. */
+    boolean foreign() {
+      return ForeignPublishers.contains(url);
+    }
+
+    /** Editoria geral de economia: a matéria só entra se o título falar de tecnologia ou bancos. */
+    boolean titleOnly() {
+      return id.endsWith("-economia");
+    }
+
     String host() {
       return URI.create(url).getHost();
     }
@@ -33,6 +45,13 @@ public final class TechFeeds {
               "rss-ebc-geral",
               "Agência Brasil (EBC)",
               "https://agenciabrasil.ebc.com.br/rss/geral/feed.xml",
+              null,
+              false),
+          new Feed("rss-g1-economia", "g1", "https://g1.globo.com/rss/g1/economia/", null, false),
+          new Feed(
+              "rss-ebc-economia",
+              "Agência Brasil (EBC)",
+              "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml",
               null,
               false),
           new Feed("rss-canaltech", "Canaltech", "https://canaltech.com.br/rss/", null, false),
@@ -84,6 +103,18 @@ public final class TechFeeds {
               "The New York Times",
               "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
               "bigtech",
+              true),
+          new Feed(
+              "rss-cnbc-tech",
+              "CNBC",
+              "https://www.cnbc.com/id/19854910/device/rss/rss.html",
+              "bigtech",
+              true),
+          new Feed(
+              "rss-cnbc-finance",
+              "CNBC",
+              "https://www.cnbc.com/id/10000664/device/rss/rss.html",
+              "bigtech",
               true));
 
   private record Rule(String category, Pattern pattern) {
@@ -131,7 +162,25 @@ public final class TechFeeds {
       Pattern.compile(
           "\\b(?:sponsored content|partner content|conteudo patrocinado|publicidade|publieditorial|black friday|cyber monday)\\b");
 
+  /**
+   * Guias de compra, cupons, listas e relatos em primeira pessoa: citam marcas, mas não são
+   * notícia.
+   */
+  private static final Pattern SHOPPING =
+      Pattern.compile(
+          "^i [a-z]|^(?:the )?\\d* ?best\\b|\\b(?:deals?|coupons?|promo codes?|discounts?|gift guide|how to"
+              + "|hands-on|review)\\b|\\d+% off|\\$\\d+ off|\\bpromo code");
+
   private TechFeeds() {}
+
+  /**
+   * Categoria de uma matéria de veículo de fora: só entra se o título (em inglês) for notícia de
+   * uma empresa conhecida ou de bancos.
+   */
+  static String foreignCategory(String title) {
+    if (!Companies.newsworthy(title) || SHOPPING.matcher(normalize(title)).find()) return null;
+    return category(title, "", "bigtech");
+  }
 
   static List<Feed> catalog(boolean licensed) {
     return CATALOG.stream().filter(feed -> licensed || !feed.licensedOnly()).toList();
@@ -224,12 +273,14 @@ public final class TechFeeds {
     if (PROMOTION.matcher(normalized).find()) return null;
     String first = UPPERCASE_IA.matcher(raw).find() ? "ia" : null;
     if ("ia".equals(first) && "ia".equals(preferred)) return preferred;
+    boolean company = Companies.newsworthy(raw);
+    if (company && "bigtech".equals(preferred)) return preferred;
     for (Rule rule : STRICT) {
       if (!rule.pattern().matcher(normalized).find()) continue;
       if (rule.category().equals(preferred)) return preferred;
       if (first == null) first = rule.category();
     }
-    return first;
+    return first == null && company ? "bigtech" : first;
   }
 
   private static String normalize(String value) {

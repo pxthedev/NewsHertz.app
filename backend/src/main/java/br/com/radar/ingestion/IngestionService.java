@@ -18,17 +18,25 @@ public class IngestionService {
   private final RssFetcher fetcher;
   private final ContentRepository articles;
   private final ArticleSynopses synopses;
+  private final ArticleTranslation translation;
 
   public IngestionService(
       PostgresStore store,
       RssFetcher fetcher,
       ContentRepository articles,
-      ArticleSynopses synopses) {
+      ArticleSynopses synopses,
+      ArticleTranslation translation) {
     this.store = store;
     this.fetcher = fetcher;
     this.articles = articles;
     this.synopses = synopses;
+    this.translation = translation;
   }
+
+  /** Matérias novas por rodada: as de fora custam duas chamadas de IA cada. */
+  private static final int MAX_NEW = 25, MAX_NEW_FOREIGN = 6;
+
+  private static final Duration MAX_AGE = Duration.ofDays(7), MAX_AGE_FOREIGN = Duration.ofDays(2);
 
   public record SourceConfig(
       String id, String name, String url, String category, boolean allowFullText) {}
@@ -93,6 +101,9 @@ public class IngestionService {
     if (feed != null && !Boolean.TRUE.equals(source.getBoolean("enabled")))
       return Map.of("imported", 0);
     int inserted = 0;
+    boolean foreign = feed != null && feed.foreign();
+    // Sem o Gemini não há como publicar em português.
+    if (foreign && !translation.enabled()) return Map.of("imported", 0);
     // Lease evita duas instâncias coletarem a mesma fonte ao mesmo tempo.
     boolean claim =
         store.transaction(
@@ -112,7 +123,7 @@ public class IngestionService {
               : fetcher.fetch(sourceUrl);
       Instant now = Instant.now();
       for (SyndEntry entry : entries.stream().limit(100).toList()) {
-        if (feed != null && inserted >= 25) break;
+        if (feed != null && inserted >= (foreign ? MAX_NEW_FOREIGN : MAX_NEW)) break;
         if (entry.getLink() == null || entry.getTitle() == null) continue;
         URI link;
         try {
@@ -123,7 +134,10 @@ public class IngestionService {
           continue;
         }
         String title = RssFetcher.text(entry.getTitle());
-        if (feed != null && !BrazilianPublishers.contains(link.toString())) continue;
+        if (feed != null
+            && !(foreign
+                ? ForeignPublishers.contains(link.toString())
+                : BrazilianPublishers.contains(link.toString()))) continue;
         if (title.isBlank()) continue;
         title = title.substring(0, Math.min(title.length(), 240));
         String excerpt =
@@ -135,11 +149,16 @@ public class IngestionService {
         if (feed != null && date == null) continue;
         Instant published = date == null ? now : date.toInstant();
         if (published.isAfter(now.plusSeconds(300))
-            || (feed != null && published.isBefore(now.minus(Duration.ofDays(7))))) continue;
+            || (feed != null && published.isBefore(now.minus(foreign ? MAX_AGE_FOREIGN : MAX_AGE))))
+          continue;
         String category =
             feed == null
                 ? source.getString("category")
-                : TechFeeds.category(title, excerpt, feed.fallback());
+                : foreign
+                    ? TechFeeds.foreignCategory(title)
+                    : feed.titleOnly()
+                        ? TechFeeds.strictCategory(title, null)
+                        : TechFeeds.category(title, excerpt, feed.fallback());
         if (category == null) continue;
         String canonical = canonical(link);
         String key = hash(canonical);
@@ -156,7 +175,7 @@ public class IngestionService {
                 : "";
         if (fullText.isBlank()
             && feed != null
-            && feed.id().equals("rss-ebc-geral")
+            && feed.id().startsWith("rss-ebc-")
             && feed.url().equals(sourceUrl)
             && feed.host().equalsIgnoreCase(link.getHost())) {
           fullText = agencyBrasilBody(entry);
@@ -184,6 +203,13 @@ public class IngestionService {
             synopses
                 .write(title, fullText, ArticleSynopses.encoded(entry), canonical, excerpt)
                 .orElse(null);
+        if (foreign) {
+          // Título e sinopse entram já em português; se a IA falhar, tenta na próxima rodada.
+          String translated =
+              generated == null ? null : translation.portugueseTitle(title).orElse(null);
+          if (translated == null) continue;
+          title = translated;
+        }
         String summary =
             generated != null
                 ? generated
@@ -231,7 +257,9 @@ public class IngestionService {
                 readingMinutes,
                 null,
                 null,
-                List.of(),
+                feed == null
+                    ? List.of()
+                    : Companies.of(title, generated == null ? List.of() : List.of(generated)),
                 null);
         boolean saved =
             store.transaction(

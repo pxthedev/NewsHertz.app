@@ -53,7 +53,8 @@ public class GoogleNewsCleanup {
         var article = found.getFirst();
         String url = article.sources().isEmpty() ? "" : article.sources().getFirst().url();
         if (!GoogleNewsCollector.offTopicPage(url, article.title())
-            && TechFeeds.strictCategory(article.title(), topic) != null) continue;
+            && TechFeeds.strictCategory(article.title(), GoogleNewsTopics.category(topic)) != null)
+          continue;
         articles.delete(id);
         removed++;
         LOG.info("Google News: removida fora do tema [{}] {}", topic, article.title());

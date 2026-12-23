@@ -44,7 +44,7 @@ enum NewsCategory {
       'bigtech',
       'Big Techs',
       'Big Techs',
-      'Nvidia, Apple, Google, Microsoft, Meta e seus CEOs.',
+      'Nvidia, Apple, Google, Meta e outras gigantes, além dos bancos.',
       TablerIcons.building_skyscraper,
       TablerIcons.building_skyscraper,
       RColors.orange,

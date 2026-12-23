@@ -62,9 +62,19 @@ pela URL canônica. O catálogo publica manchetes com atribuição, link origina
 e uma descrição curta quando fornecida pelo feed.
 
 O coletor automático usa os RSS do g1, da CNN Brasil e da Agência Brasil
-(EBC). Feed, destaques e busca exibem matérias cuja fonte principal pertence
-à lista de emissoras brasileiras. O filtro também vale para matérias já
-importadas.
+(EBC) e os de TechCrunch, Ars Technica, WIRED, The Verge e MIT Technology
+Review. Feed, destaques e busca só exibem matérias desses veículos
+(`BrazilianPublishers` e `ForeignPublishers`).
+
+Dos veículos de fora entram só notícias de empresas conhecidas (`Companies`),
+com até 6 por fonte por ciclo. Título e sinopse são escritos em português na
+coleta, com link para o original; sem `GEMINI_API_KEY` elas não são coletadas.
+BBC, The Guardian, The New York Times e CNBC exigem licença e só entram com
+`TECH_LICENSED_FEEDS_ENABLED=true`.
+
+Cada matéria recebe as empresas citadas, que viram os filtros da página do
+tópico. Em Big Techs, que também reúne bancos e fintechs, o filtro busca a
+empresa em todos os tópicos.
 
 Fontes cadastradas pelo endpoint de administração continuam usando
 `RSS_ALLOWED_HOSTS` e o fluxo de revisão editorial.

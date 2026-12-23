@@ -16,8 +16,10 @@ class GoogleNewsTest {
 
   @Test
   void hasAQueryForEveryTopicOfTheApp() {
-    assertThat(GoogleNewsTopics.QUERIES.keySet())
-        .containsExactlyInAnyOrder(ContentModels.CATEGORY.split("\\|"));
+    var expected = new java.util.ArrayList<>(List.of(ContentModels.CATEGORY.split("\\|")));
+    expected.addAll(GoogleNewsTopics.EXTRA.keySet());
+    assertThat(GoogleNewsTopics.QUERIES.keySet()).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(GoogleNewsTopics.EXTRA.values()).allMatch(c -> c.matches(ContentModels.CATEGORY));
   }
 
   @Test

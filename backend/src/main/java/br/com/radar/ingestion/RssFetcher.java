@@ -171,7 +171,7 @@ public class RssFetcher {
 
   /**
    * Baixa a página da matéria e extrai os parágrafos do texto, só para servir de base ao resumo (o
-   * texto não é guardado nem exibido). Aceita veículos brasileiros do catálogo ou hosts em
+   * texto não é guardado nem exibido). Aceita os veículos do catálogo ou hosts em
    * RSS_ALLOWED_HOSTS; retorna vazio em qualquer falha.
    */
   public String pageText(String url) {
@@ -196,6 +196,7 @@ public class RssFetcher {
       if (host == null) return null;
       boolean trusted =
           br.com.radar.content.BrazilianPublishers.contains(url)
+              || br.com.radar.content.ForeignPublishers.contains(url)
               || allowed.contains(host.toLowerCase(Locale.ROOT));
       if (!trusted) return null;
       validate(url, host);

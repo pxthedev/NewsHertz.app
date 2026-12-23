@@ -1660,4 +1660,8 @@ const _translations = <String, (String, String)>{
     'You’ve posted a lot of photos today. Try again tomorrow.',
     'Ya publicaste muchas fotos hoy. Inténtalo de nuevo mañana.',
   ),
+  'Nvidia, Apple, Google, Meta e outras gigantes, além dos bancos.': (
+    'Nvidia, Apple, Google, Meta and other giants, plus the banks.',
+    'Nvidia, Apple, Google, Meta y otras gigantes, además de los bancos.',
+  ),
 };

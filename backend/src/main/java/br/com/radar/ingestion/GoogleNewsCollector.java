@@ -5,6 +5,7 @@ import static br.com.radar.content.ContentModels.*;
 
 import br.com.radar.common.PostgresStore;
 import br.com.radar.content.BrazilianPublishers;
+import br.com.radar.content.Companies;
 import br.com.radar.content.ContentRepository;
 import com.rometools.rome.feed.synd.SyndEntry;
 import java.net.URI;
@@ -207,7 +208,9 @@ public class GoogleNewsCollector {
       // O Google acha o termo em qualquer parte da página (menus, "leia também"), e a sinopse de
       // qualquer vídeo viral cita Instagram. Só entra se o próprio título falar de tecnologia.
       String category =
-          offTopicPage(canonical, title) ? null : TechFeeds.strictCategory(title, topic);
+          offTopicPage(canonical, title)
+              ? null
+              : TechFeeds.strictCategory(title, GoogleNewsTopics.category(topic));
       if (category == null) {
         stats.offTopic++;
         markSeen(seen, topic, canonical);
@@ -252,7 +255,7 @@ public class GoogleNewsCollector {
               readingMinutes,
               null,
               null,
-              List.of(),
+              Companies.of(title, List.of(synopsis)),
               null);
       boolean saved =
           store.transaction(

@@ -47,9 +47,53 @@ class TechFeedsTest {
   }
 
   @Test
+  void bankNewsGoesToBigTechsButCrimeAndServiceStoriesDoNot() {
+    for (String title :
+        java.util.List.of(
+            "Nubank supera 130 milhões de clientes e lucra mais",
+            "Itaú anuncia novo presidente para a América Latina",
+            "JPMorgan vê risco de bolha em ações",
+            "Goldman Sachs corta 3 mil vagas",
+            "PIX bate novo recorde de transações em um dia",
+            "Lucro do Banco do Brasil cai 20% no trimestre",
+            "Maiores bancos dos EUA passam em teste de estresse",
+            "Fintechs terão de seguir novas regras do Banco Central"))
+      assertThat(TechFeeds.strictCategory(title, "bigtech")).as(title).isEqualTo("bigtech");
+    for (String title :
+        java.util.List.of(
+            "Criminosos explodem agência do Bradesco no interior",
+            "Mega-Sena: Caixa Econômica sorteia prêmio de R$ 50 milhões",
+            "Homem é preso após roubo a agência do Itaú",
+            "Golpe do Pix faz novas vítimas",
+            "Bancos abrem no feriado? Veja o calendário do Santander",
+            "Governo revisa meta de inflação para 2027",
+            "Meta fiscal: governo anuncia cortes",
+            "Inflação sobe 0,3% em dezembro"))
+      assertThat(TechFeeds.strictCategory(title, "bigtech")).as(title).isNull();
+  }
+
+  @Test
+  void foreignStoriesNeedAKnownCompanyAndSkipShoppingGuides() {
+    assertThat(TechFeeds.foreignCategory("Tesla delivers its first robotaxis"))
+        .isEqualTo("bigtech");
+    assertThat(TechFeeds.foreignCategory("Nvidia unveils new GPU")).isEqualTo("chips");
+    assertThat(TechFeeds.foreignCategory("Capital One to buy Cars.com for about $993 million"))
+        .isEqualTo("bigtech");
+    for (String title :
+        java.util.List.of(
+            "Stratospheric Airships Might Finally Be Ready for Prime Time",
+            "The best Apple deals this week",
+            "Best Samsung TVs of 2026",
+            "Samsung promo codes: 30% off",
+            "I Let OpenAI Loose on My iPhone",
+            "How to turn off Gemini on your phone"))
+      assertThat(TechFeeds.foreignCategory(title)).as(title).isNull();
+  }
+
+  @Test
   void requiresOptInForLicensedPublishers() {
-    assertThat(TechFeeds.catalog(false)).hasSize(13).noneMatch(TechFeeds.Feed::licensedOnly);
-    assertThat(TechFeeds.catalog(true)).hasSize(16);
+    assertThat(TechFeeds.catalog(false)).hasSize(15).noneMatch(TechFeeds.Feed::licensedOnly);
+    assertThat(TechFeeds.catalog(true)).hasSize(20);
     assertThat(TechFeeds.catalog(false).stream().filter(TechFeeds.Feed::openFullText))
         .extracting(TechFeeds.Feed::id)
         .containsExactly("rss-wikimedia-tech");

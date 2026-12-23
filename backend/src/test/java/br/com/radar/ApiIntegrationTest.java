@@ -1398,6 +1398,52 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void bigTechsFiltersFindTheCompanyInEveryTopicAndTranslationNeedsNoAccount() throws Exception {
+    publish(article("nvidia-em-chips", true, "normal", 60));
+    var bank = article("banco-sem-empresa", true, "normal", 30);
+    bank.put("title", "Itaú anuncia novo presidente e cita a Nvidia");
+    bank.put("category", "bigtech");
+    bank.put("entities", List.of());
+    publish(bank);
+    var foreign = article("materia-de-fora", true, "normal", 20);
+    foreign.put("category", "bigtech");
+    foreign.put("entities", List.of());
+    foreign.put(
+        "sources",
+        List.of(Map.of("name", "TechCrunch", "url", "https://techcrunch.com/2026/12/23/x/")));
+    publish(foreign);
+
+    // Marcar empresas em matéria antiga preserva o resto e pode repetir.
+    for (int i = 0; i < 2; i++)
+      contentRepository.addCompanies(
+          "banco-sem-empresa",
+          br.com.radar.content.Companies.in("Itaú anuncia novo presidente e cita a Nvidia"));
+    mvc.perform(get("/v1/topics/bigtech").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.companies[0]").value("Nvidia"))
+        .andExpect(jsonPath("$.companies[1]").value("Itaú"))
+        .andExpect(jsonPath("$.feed.items.length()").value(2));
+    mvc.perform(get("/v1/topics/bigtech?company=Nvidia").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.feed.items.length()").value(2))
+        .andExpect(jsonPath("$.feed.items[0].id").value("banco-sem-empresa"))
+        .andExpect(jsonPath("$.feed.items[0].entities.length()").value(2))
+        .andExpect(jsonPath("$.feed.items[1].id").value("nvidia-em-chips"));
+    mvc.perform(
+            get("/v1/topics/bigtech")
+                .param("company", "Itaú")
+                .header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.feed.items.length()").value(1));
+
+    // Matéria que já está em português volta sem depender da IA nem de conta.
+    mvc.perform(
+            get("/v1/articles/headline-translations?ids=banco-sem-empresa&language=pt")
+                .header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk());
+    mvc.perform(get("/v1/articles/headline-translations?ids=banco-sem-empresa&language=pt"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void rssImportsAreDeduplicatedAndRequireEditorialConfirmation() throws Exception {
     var entry = new com.rometools.rome.feed.synd.SyndEntryImpl();
     entry.setTitle("Novidade via RSS");

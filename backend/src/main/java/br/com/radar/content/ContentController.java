@@ -162,27 +162,19 @@ public class ContentController {
     return repo.find(id);
   }
 
+  /**
+   * Matéria no idioma do app. Vale também sem conta: cada matéria é traduzida uma vez por idioma e
+   * a tradução serve para todos.
+   */
   @GetMapping("/articles/{id}/translation")
   ArticleTranslation.Translated translation(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestParam String language) {
-    if (identities.user(jwt.getSubject()).getString("email") == null)
-      throw new ApiException(
-          org.springframework.http.HttpStatus.FORBIDDEN,
-          "account_required",
-          "Entre com uma conta para traduzir matérias.");
+      @PathVariable String id, @RequestParam String language) {
     return translations.translate(repo.find(id), language);
   }
 
   @GetMapping("/articles/headline-translations")
   Map<String, String> headlineTranslations(
-      @AuthenticationPrincipal Jwt jwt,
-      @RequestParam @Size(max = 1600) String ids,
-      @RequestParam String language) {
-    if (identities.user(jwt.getSubject()).getString("email") == null)
-      throw new ApiException(
-          org.springframework.http.HttpStatus.FORBIDDEN,
-          "account_required",
-          "Entre com uma conta para traduzir matérias.");
+      @RequestParam @Size(max = 1600) String ids, @RequestParam String language) {
     var articleIds = new LinkedHashSet<>(Arrays.asList(ids.split(",")));
     if (articleIds.size() > 15
         || articleIds.stream().anyMatch(id -> !id.matches("[a-z0-9-]{1,100}"))) {

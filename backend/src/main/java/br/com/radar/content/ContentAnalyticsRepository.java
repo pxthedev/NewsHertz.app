@@ -101,10 +101,10 @@ public class ContentAnalyticsRepository {
 
   public Map<String, Object> topic(String category, boolean rumors) {
     var rows = metadata(rumors, category, week());
-    var companies = new TreeSet<String>();
-    for (var r : rows)
-      for (var e : entities(r))
-        if ("company".equals(e.get("type"))) companies.add((String) e.get("name"));
+    // O filtro de Big Techs vale para todos os tópicos (ver ContentService.topic).
+    var companies =
+        companies(
+            category.equals(ContentService.BIG_TECHS) ? metadata(rumors, null, week()) : rows);
     return Map.of(
         "week",
         rows.size(),
@@ -117,6 +117,30 @@ public class ContentAnalyticsRepository {
         rows.stream().filter(r -> Boolean.TRUE.equals(r.getBoolean("firstInBrazil"))).count(),
         "companies",
         companies);
+  }
+
+  /** Empresas para os filtros do tópico, das mais citadas na semana para as menos. */
+  static final int MAX_COMPANIES = 24;
+
+  private List<String> companies(List<DocumentSnapshot> rows) {
+    var names = new ArrayList<String>();
+    for (var row : rows)
+      for (var e : entities(row))
+        if ("company".equals(e.get("type"))) names.add((String) e.get("name"));
+    return mostCited(names);
+  }
+
+  static List<String> mostCited(List<String> names) {
+    var counts = new TreeMap<String, Integer>();
+    for (String name : names) counts.merge(name, 1, Integer::sum);
+    return counts.entrySet().stream()
+        .sorted(
+            Map.Entry.<String, Integer>comparingByValue()
+                .reversed()
+                .thenComparing(Map.Entry.comparingByKey()))
+        .limit(MAX_COMPANIES)
+        .map(Map.Entry::getKey)
+        .toList();
   }
 
   public List<Map<String, Object>> topics() {

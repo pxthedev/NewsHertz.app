@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class ContentService {
   public static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
+  static final String BIG_TECHS = "bigtech";
+
   private final ContentRepository repo;
   private final ContentAnalyticsRepository analytics;
   private final ContentCache cache;
@@ -42,8 +44,13 @@ public class ContentService {
         new LinkedHashMap<>(
             cache.<Map<String, Object>>get(
                 "topic:" + category + ":" + rumors, () -> analytics.topic(category, rumors)));
+    // Em Big Techs, escolher uma empresa traz tudo sobre ela: Nvidia sai muito em Chips e OpenAI em
+    // IA. Nos outros tópicos, o filtro continua dentro do assunto.
+    boolean everywhere = category.equals(BIG_TECHS) && company != null && !company.isBlank();
     result.put(
-        "feed", repo.feed(user, "for-you", rumors, category, company, cursor, 20, List.of()));
+        "feed",
+        repo.feed(
+            user, "for-you", rumors, everywhere ? null : category, company, cursor, 20, List.of()));
     return result;
   }
 

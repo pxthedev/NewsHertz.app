@@ -82,6 +82,59 @@ public class ContentRepository {
     cache.invalidateAll();
   }
 
+  /** Matérias dos últimos dias, das mais novas para as mais antigas. */
+  public List<Article> since(Instant from, int limit) {
+    return store
+        .query(ordered(base(true).whereGreaterThan("publishedAt", time(from))).limit(limit))
+        .stream()
+        .map(this::decode)
+        .toList();
+  }
+
+  /** Acrescenta à matéria as empresas que ela cita, para o filtro por empresa. */
+  public void addCompanies(String id, List<Entity> found) {
+    var ref = store.doc("articles", id);
+    store.transaction(
+        tx -> {
+          var doc = await(tx.get(ref));
+          if (!doc.exists()) return null;
+          var entities = Companies.merge(decode(doc).entities(), found);
+          var payload = json.read(doc.getString("payload"), ObjectNode.class);
+          var list = payload.putArray("entities");
+          for (var e : entities)
+            list.addObject().put("type", e.type()).put("id", e.id()).put("name", e.name());
+          tx.update(
+              ref,
+              map(
+                  "payload",
+                  json.write(payload),
+                  "entityIds",
+                  entities.stream().map(Entity::id).toList(),
+                  "companyKeys",
+                  companyKeys(entities),
+                  "entities",
+                  metadata(entities)));
+          return null;
+        });
+    cache.invalidateAll();
+  }
+
+  private static List<String> companyKeys(List<Entity> entities) {
+    var keys = new LinkedHashSet<String>();
+    for (var e : entities)
+      if (e.type().equals("company")) {
+        keys.add(fold(e.id()));
+        keys.add(fold(e.name()));
+      }
+    return new ArrayList<>(keys);
+  }
+
+  private static List<Map<String, String>> metadata(List<Entity> entities) {
+    return entities.stream()
+        .map(e -> Map.of("id", e.id(), "name", e.name(), "type", e.type()))
+        .toList();
+  }
+
   public void markSynopsisTried(String id) {
     await(store.doc("articles", id).update("synopsisTriedAt", time(Instant.now())));
   }
@@ -166,10 +219,15 @@ public class ContentRepository {
         .toList();
   }
 
-  /** Veículos brasileiros autorizados ou o post do X de um rumor de tecnologia (possível furo). */
+  /**
+   * Veículos autorizados (do Brasil e de fora) ou o post do X de um rumor de tecnologia (possível
+   * furo).
+   */
   static final String FEED_SOURCES =
       "(?:"
           + BrazilianPublishers.URL_PATTERN
+          + ")|(?:"
+          + ForeignPublishers.URL_PATTERN
           + ")|^https://x\\.com/[A-Za-z0-9_]{1,15}/status/[0-9]{1,30}$";
 
   public Query base(boolean rumors) {
@@ -347,14 +405,6 @@ public class ContentRepository {
       throw ApiException.invalid("O total de fontes não pode ser menor que a lista de fontes.");
     if (a.entities().stream().map(Entity::id).distinct().count() != a.entities().size())
       throw ApiException.invalid("Remova as entidades duplicadas.");
-    var companies = new LinkedHashSet<String>();
-    a.entities().stream()
-        .filter(e -> e.type().equals("company"))
-        .forEach(
-            e -> {
-              companies.add(fold(e.id()));
-              companies.add(fold(e.name()));
-            });
     var terms = new LinkedHashSet<String>();
     String search =
         fold(
@@ -395,13 +445,11 @@ public class ContentRepository {
                     "entityIds",
                     a.entities().stream().map(Entity::id).toList(),
                     "companyKeys",
-                    new ArrayList<>(companies),
+                    companyKeys(a.entities()),
                     "searchTerms",
                     new ArrayList<>(terms),
                     "entities",
-                    a.entities().stream()
-                        .map(e -> Map.of("id", e.id(), "name", e.name(), "type", e.type()))
-                        .toList())));
+                    metadata(a.entities()))));
     cache.invalidateAll();
   }
 
