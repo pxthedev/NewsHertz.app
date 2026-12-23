@@ -460,6 +460,64 @@ class ComplianceIntegrationTest {
   }
 
   @Test
+  void communityPostsCarryPhotos() throws Exception {
+    String ana = register("Ana"), bia = register("Bia");
+    String photo = photo(1600, 800);
+    var response =
+        send(
+                post("/v1/community/posts"),
+                ana,
+                Map.of("body", "Olha isso", "photos", List.of(photo, photo(300, 400))))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = json.readTree(response).get("id").asText();
+    var images = getJson("/v1/community/posts/" + id, bia).get("images");
+    assertThat(images).hasSize(2);
+    assertThat(images.get(0).get("width").asInt()).isEqualTo(1280);
+    assertThat(images.get(0).get("height").asInt()).isEqualTo(640);
+    assertThat(images.get(1).get("height").asInt()).isEqualTo(400);
+
+    // Abre sem login (o app usa o endereço direto) e some quando a moderação oculta.
+    String url = images.get(0).get("url").asText();
+    mvc.perform(get(url))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", "image/jpeg"));
+    auth(post("/v1/admin/community/posts/" + id + "/hide"), admin)
+        .andExpect(status().isNoContent());
+    mvc.perform(get(url)).andExpect(status().isNotFound());
+    String forModeration = url.replace("/v1/community/", "/v1/admin/community/");
+    auth(get(forModeration), admin).andExpect(status().isOk());
+    auth(get(forModeration), bia).andExpect(status().isForbidden());
+
+    // Só foto vale; nada, arquivo estranho e fotos demais não.
+    send(post("/v1/community/posts"), ana, Map.of("photos", List.of(photo)))
+        .andExpect(status().isCreated());
+    send(post("/v1/community/posts"), ana, Map.of("photos", List.of()))
+        .andExpect(status().isBadRequest());
+    send(post("/v1/community/posts"), ana, Map.of("body", "x", "photos", List.of("b2k=")))
+        .andExpect(status().isBadRequest());
+    send(
+            post("/v1/community/posts"),
+            ana,
+            Map.of("body", "x", "photos", java.util.Collections.nCopies(5, photo)))
+        .andExpect(status().isBadRequest());
+
+    auth(delete("/v1/me"), ana).andExpect(status().isNoContent());
+    assertThat(count("select count(*) from fionova.community_images where post_id = ?::bigint", id))
+        .isZero();
+  }
+
+  private static String photo(int width, int height) throws Exception {
+    var image =
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    var out = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(image, "png", out);
+    return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+  }
+
+  @Test
   void feedAndNewCountAgreeEvenPastTheSharedList() throws Exception {
     String since = Instant.now().minusSeconds(61).toString();
     for (int i = 0; i < 45; i++) publish("lote-" + UUID.randomUUID().toString().substring(0, 12));

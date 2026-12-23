@@ -304,6 +304,23 @@ typedef ArticleCommentsPage = ({
 });
 
 /// Publicação da Comunidade. Com [parentId], é resposta a outra.
+/// Foto de uma publicação da Comunidade.
+class CommunityImage {
+  const CommunityImage(
+      {required this.url, required this.width, required this.height});
+  final String url;
+  final int width;
+  final int height;
+
+  double get ratio => width > 0 && height > 0 ? width / height : 1;
+
+  /// [base] é o endereço do servidor: a API manda só o caminho.
+  factory CommunityImage.fromJson(Json j, String base) => CommunityImage(
+      url: '$base${j.str('url')}',
+      width: j.integer('width', fallback: 1),
+      height: j.integer('height', fallback: 1));
+}
+
 class CommunityPost {
   const CommunityPost({
     required this.id,
@@ -318,6 +335,7 @@ class CommunityPost {
     this.likeCount = 0,
     this.liked = false,
     this.replyCount = 0,
+    this.images = const [],
   });
 
   final String id;
@@ -334,6 +352,7 @@ class CommunityPost {
   final int likeCount;
   final bool liked;
   final int replyCount;
+  final List<CommunityImage> images;
 
   CommunityPost copyWith({int? likeCount, bool? liked, int? replyCount}) =>
       CommunityPost(
@@ -349,9 +368,10 @@ class CommunityPost {
         likeCount: likeCount ?? this.likeCount,
         liked: liked ?? this.liked,
         replyCount: replyCount ?? this.replyCount,
+        images: images,
       );
 
-  factory CommunityPost.fromJson(Json j) => CommunityPost(
+  factory CommunityPost.fromJson(Json j, {String base = ''}) => CommunityPost(
         id: j.str('id'),
         parentId: j.strOrNull('parentId'),
         authorId: j.str('authorId'),
@@ -364,6 +384,11 @@ class CommunityPost {
         likeCount: j.integer('likeCount', fallback: 0),
         liked: j.boolean('liked'),
         replyCount: j.integer('replyCount', fallback: 0),
+        images: [
+          if (j['images'] != null)
+            for (final image in j.objects('images'))
+              CommunityImage.fromJson(image, base)
+        ],
       );
 }
 

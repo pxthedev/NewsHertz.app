@@ -7,7 +7,13 @@ import br.com.radar.content.CommentFilter;
 import br.com.radar.content.ContentModels.Page;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -24,7 +30,12 @@ public class CommunityController {
     this.identities = identities;
   }
 
-  public record Input(@NotBlank @Size(max = 500) String body, @Positive Long parentId) {}
+  /** [photos] são imagens JPG ou PNG em Base64. Com foto, o texto é opcional. */
+  public record Input(
+      @Size(max = 500) String body,
+      @Positive Long parentId,
+      @Size(max = CommunityPhoto.MAX_PER_POST)
+          List<@NotBlank @Size(max = CommunityPhoto.MAX_BASE64) String> photos) {}
 
   public record ReportInput(
       @NotNull @Pattern(regexp = "spam|ofensivo|assedio|outro") String reason) {}
@@ -54,8 +65,9 @@ public class CommunityController {
   @ResponseStatus(HttpStatus.CREATED)
   Post publish(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Input input) {
     String user = account(jwt);
-    String body = input.body().strip();
-    if (body.isBlank()
+    String body = input.body() == null ? "" : input.body().strip();
+    boolean photos = input.photos() != null && !input.photos().isEmpty();
+    if ((body.isBlank() && !photos)
         || body.codePoints()
             .anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t'))
       throw ApiException.invalid("Escreva uma publicação válida.");
@@ -64,7 +76,17 @@ public class CommunityController {
           HttpStatus.UNPROCESSABLE_ENTITY,
           "post_not_allowed",
           "Sua publicação tem termos que não são permitidos. Edite e tente de novo.");
-    return community.create(user, body, input.parentId());
+    return community.create(user, body, input.parentId(), CommunityPhoto.readAll(input.photos()));
+  }
+
+  /** Aberta e com endereço impossível de adivinhar; some quando a publicação é ocultada. */
+  @GetMapping("/images/{id}")
+  ResponseEntity<byte[]> image(@PathVariable UUID id) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.IMAGE_JPEG)
+        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+        .header("X-Content-Type-Options", "nosniff")
+        .body(community.image(id, false));
   }
 
   @DeleteMapping("/posts/{id}")

@@ -1624,4 +1624,40 @@ const _translations = <String, (String, String)>{
     'Video scripts with Bip are part of NewsHertz Pro.',
     'Los guiones de video con Bip son parte de NewsHertz Pro.',
   ),
+  'Adicionar fotos': (
+    'Add photos',
+    'Añadir fotos',
+  ),
+  '{n} de {max} fotos': (
+    '{n} of {max} photos',
+    '{n} de {max} fotos',
+  ),
+  'Escolha fotos JPG ou PNG de até 4 MB.': (
+    'Choose JPG or PNG photos up to 4 MB.',
+    'Elige fotos JPG o PNG de hasta 4 MB.',
+  ),
+  'Cada publicação aceita até 4 fotos.': (
+    'Each post can have up to 4 photos.',
+    'Cada publicación admite hasta 4 fotos.',
+  ),
+  'Enviando fotos…': (
+    'Uploading photos…',
+    'Enviando fotos…',
+  ),
+  'Remover foto {n}': (
+    'Remove photo {n}',
+    'Quitar foto {n}',
+  ),
+  'Foto {n} de {total}': (
+    'Photo {n} of {total}',
+    'Foto {n} de {total}',
+  ),
+  'Não consegui ler uma das fotos. Escolha imagens JPG ou PNG.': (
+    'One of the photos couldn’t be read. Choose JPG or PNG images.',
+    'No pude leer una de las fotos. Elige imágenes JPG o PNG.',
+  ),
+  'Você já publicou muitas fotos hoje. Tente de novo amanhã.': (
+    'You’ve posted a lot of photos today. Try again tomorrow.',
+    'Ya publicaste muchas fotos hoy. Inténtalo de nuevo mañana.',
+  ),
 };

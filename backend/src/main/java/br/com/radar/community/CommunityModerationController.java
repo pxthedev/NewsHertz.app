@@ -22,6 +22,12 @@ public class CommunityModerationController {
     return community.reports();
   }
 
+  /** Foto de uma publicação denunciada, mesmo que já esteja oculta. */
+  @GetMapping(value = "/images/{id}", produces = "image/jpeg")
+  byte[] image(@PathVariable java.util.UUID id) {
+    return community.image(id, true);
+  }
+
   @PostMapping("/posts/{id}/hide")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void hide(@PathVariable @Positive long id) {

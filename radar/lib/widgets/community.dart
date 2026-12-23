@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
@@ -10,6 +12,7 @@ import '../l10n/app_copy.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'community_photos.dart';
 import 'conversation.dart';
 import 'primitives.dart';
 import 'social.dart';
@@ -170,7 +173,7 @@ Future<bool> communityPostMenu(BuildContext context, CommunityPost post) async {
     final confirmed = await showRSheet<bool>(context,
         builder: (_) => DeleteSheet(
             title: 'Excluir publicação?',
-            body: post.body,
+            body: post.body.isEmpty ? context.tr('Foto') : post.body,
             withReplies: post.replyCount > 0));
     if (confirmed != true) return false;
     try {
@@ -274,10 +277,16 @@ class CommunityPostTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                if (detail)
+                if (post.body.isEmpty)
+                  const SizedBox.shrink()
+                else if (detail)
                   SelectableText(post.body, style: style.copyWith(height: 1.4))
                 else
                   Text(post.body, style: style.copyWith(height: 1.4)),
+                if (post.images.isNotEmpty) ...[
+                  const SizedBox(height: RSpace.s),
+                  CommunityPhotos(post.images),
+                ],
                 Row(
                   children: [
                     LikeAction(
@@ -398,6 +407,8 @@ class CommunityComposeSheet extends StatefulWidget {
 
 class _CommunityComposeSheetState extends State<CommunityComposeSheet> {
   final _text = TextEditingController();
+  final List<Uint8List> _photos = [];
+  bool _picking = false;
   bool _busy = false;
   String? _error;
 
@@ -407,15 +418,66 @@ class _CommunityComposeSheetState extends State<CommunityComposeSheet> {
     super.dispose();
   }
 
+  int get _room => RadarRepository.maxCommunityPhotos - _photos.length;
+
+  Future<void> _addPhotos() async {
+    if (_picking || _busy || _room <= 0) return;
+    setState(() {
+      _picking = true;
+      _error = null;
+    });
+    try {
+      final picker = ImagePicker();
+      // A galeria só aceita limite a partir de duas fotos.
+      final files = _room == 1
+          ? [
+              if (await picker.pickImage(
+                  source: ImageSource.gallery,
+                  maxWidth: 1600,
+                  maxHeight: 1600,
+                  imageQuality: 85,
+                  requestFullMetadata: false)
+                  case final file?)
+                file
+            ]
+          : await picker.pickMultiImage(
+              maxWidth: 1600,
+              maxHeight: 1600,
+              imageQuality: 85,
+              limit: _room,
+              requestFullMetadata: false);
+      final read = <Uint8List>[];
+      var refused = false;
+      for (final file in files.take(_room)) {
+        final bytes = await file.readAsBytes();
+        isSupportedPhoto(bytes) ? read.add(bytes) : refused = true;
+      }
+      if (!mounted) return;
+      setState(() {
+        _photos.addAll(read);
+        if (refused) {
+          _error = 'Escolha fotos JPG ou PNG de até 4 MB.';
+        } else if (files.length > read.length) {
+          _error = 'Cada publicação aceita até 4 fotos.';
+        }
+      });
+    } on Exception {
+      if (mounted) setState(() => _error = 'Não foi possível abrir a galeria.');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
   Future<void> _publish() async {
     final body = _text.text.trim();
-    if (body.isEmpty || _busy) return;
+    if ((body.isEmpty && _photos.isEmpty) || _busy || _picking) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final post = await AppScope.read(context).repo.postCommunity(body);
+      final post = await AppScope.read(context).repo
+          .postCommunity(body, photos: List.of(_photos));
       HapticFeedback.lightImpact();
       if (mounted) Navigator.of(context).pop(post);
     } on RepoException catch (e) {
@@ -452,16 +514,45 @@ class _CommunityComposeSheetState extends State<CommunityComposeSheet> {
             color: RColors.bgElevated,
             keyboardType: TextInputType.multiline,
           ),
+          const SizedBox(height: RSpace.m),
+          if (_photos.isNotEmpty) ...[
+            PhotoDrafts(
+                photos: _photos,
+                onRemove: _busy
+                    ? null
+                    : (i) => setState(() {
+                          _photos.removeAt(i);
+                          _error = null;
+                        })),
+            const SizedBox(height: RSpace.s),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextAction(
+              icon: Icons.add_photo_alternate_outlined,
+              label: _photos.isEmpty
+                  ? 'Adicionar fotos'
+                  : context.tr('{n} de {max} fotos', {
+                      'n': _photos.length,
+                      'max': RadarRepository.maxCommunityPhotos
+                    }),
+              onTap: _busy || _picking || _room <= 0 ? null : _addPhotos,
+            ),
+          ),
           if (_error case final error?) ...[
-            const SizedBox(height: RSpace.m),
-            ErrorLine(message: error),
+            const SizedBox(height: RSpace.s),
+            ErrorLine(message: context.tr(error)),
           ],
           const SizedBox(height: RSpace.l),
           ListenableBuilder(
             listenable: _text,
-            builder: (context, _) => RButton('Publicar',
-                onPressed:
-                    _busy || _text.text.trim().isEmpty ? null : _publish),
+            builder: (context, _) => RButton(
+                _busy && _photos.isNotEmpty ? 'Enviando fotos…' : 'Publicar',
+                onPressed: _busy ||
+                        _picking ||
+                        (_text.text.trim().isEmpty && _photos.isEmpty)
+                    ? null
+                    : _publish),
           ),
         ],
       ),

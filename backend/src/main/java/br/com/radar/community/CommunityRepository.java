@@ -4,7 +4,9 @@ import br.com.radar.common.ApiException;
 import br.com.radar.content.ContentModels.Page;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -24,6 +26,9 @@ public class CommunityRepository {
 
   /** Publicações e respostas por minuto, por pessoa. */
   static final int PER_MINUTE = 6;
+
+  /** Fotos por dia, por pessoa: elas ocupam espaço no banco. */
+  static final int PHOTOS_PER_DAY = 40;
 
   static final int MAX_FOLLOWS = 2000;
 
@@ -59,6 +64,8 @@ public class CommunityRepository {
       VIEWER
           + """
           select p.id, p.parent_id, p.author_id, p.body, p.created_at,
+            coalesce((select string_agg(concat_ws(':', i.id, i.width, i.height), ',' order by i.position)
+              from fionova.community_images i where i.post_id = p.id), '') as images,
             coalesce(u.data->>'name', 'Leitor') as author, u.data->>'accentColor' as accent,
             p.author_id = (select id from viewer) as mine,
           """
@@ -97,7 +104,11 @@ public class CommunityRepository {
       boolean mine,
       int likeCount,
       boolean liked,
-      int replyCount) {}
+      int replyCount,
+      List<Image> images) {}
+
+  /** Foto de uma publicação; {@code url} é o caminho no próprio servidor. */
+  public record Image(String url, int width, int height) {}
 
   public record Profile(
       String id,
@@ -125,7 +136,8 @@ public class CommunityRepository {
       Instant createdAt,
       boolean hidden,
       int reportCount,
-      List<String> reasons) {}
+      List<String> reasons,
+      List<Image> images) {}
 
   private final JdbcTemplate jdbc;
 
@@ -169,7 +181,7 @@ public class CommunityRepository {
   }
 
   @Transactional
-  public Post create(String author, String body, Long parent) {
+  public Post create(String author, String body, Long parent, List<CommunityPhoto> photos) {
     // Uma pessoa publica uma coisa de cada vez: o limite vale também para pedidos simultâneos.
     jdbc.query("select pg_advisory_xact_lock(hashtext(?))", rs -> {}, "community:" + author);
     int recent =
@@ -182,6 +194,18 @@ public class CommunityRepository {
           HttpStatus.TOO_MANY_REQUESTS,
           "rate_limited",
           "Calma! Espere um minutinho antes de publicar de novo.");
+    if (!photos.isEmpty()
+        && photos.size()
+                + count(
+                    "select count(*) from fionova.community_images i"
+                        + " join fionova.community_posts p on p.id = i.post_id"
+                        + " where p.author_id = ? and p.created_at > now() - interval '1 day'",
+                    author)
+            > PHOTOS_PER_DAY)
+      throw new ApiException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          "rate_limited",
+          "Você já publicou muitas fotos hoje. Tente de novo amanhã.");
     if (parent != null && find(author, parent).parentId() != null)
       throw ApiException.invalid("Responda à publicação principal.");
     Long id =
@@ -192,7 +216,43 @@ public class CommunityRepository {
             author,
             body,
             parent);
+    for (int i = 0; i < photos.size(); i++) {
+      var photo = photos.get(i);
+      jdbc.update(
+          "insert into fionova.community_images (post_id, position, width, height, data)"
+              + " values (?, ?, ?, ?, ?)",
+          id,
+          i,
+          photo.width(),
+          photo.height(),
+          photo.jpeg());
+    }
     return find(author, id);
+  }
+
+  /** Bytes da foto. Com {@code hidden}, também as de publicações ocultas (moderação). */
+  public byte[] image(UUID id, boolean hidden) {
+    var found =
+        jdbc.query(
+            "select i.data from fionova.community_images i"
+                + " join fionova.community_posts p on p.id = i.post_id"
+                + " left join fionova.community_posts o on o.id = p.parent_id"
+                + " where i.id = ? and (? or (p.hidden_at is null and o.hidden_at is null))",
+            (rs, i) -> rs.getBytes(1),
+            id,
+            hidden);
+    if (found.isEmpty()) throw ApiException.missing();
+    return found.getFirst();
+  }
+
+  private static List<Image> images(String value, String path) {
+    if (value.isEmpty()) return List.of();
+    return Arrays.stream(value.split(","))
+        .map(image -> image.split(":"))
+        .map(
+            image ->
+                new Image(path + image[0], Integer.parseInt(image[1]), Integer.parseInt(image[2])))
+        .toList();
   }
 
   public void delete(String author, long id) {
@@ -348,6 +408,8 @@ public class CommunityRepository {
     return jdbc.query(
         """
         select p.id, p.author_id, p.body, p.created_at, p.hidden_at is not null as hidden,
+          coalesce((select string_agg(concat_ws(':', i.id, i.width, i.height), ',' order by i.position)
+              from fionova.community_images i where i.post_id = p.id), '') as images,
           coalesce(u.data->>'name', 'Leitor') as author, count(r.id) as reports,
           string_agg(distinct r.reason, ',') as reasons
         from fionova.community_reports r
@@ -367,7 +429,8 @@ public class CommunityRepository {
                 rs.getTimestamp("created_at").toInstant(),
                 rs.getBoolean("hidden"),
                 rs.getInt("reports"),
-                List.of(rs.getString("reasons").split(","))));
+                List.of(rs.getString("reasons").split(",")),
+                images(rs.getString("images"), "/v1/admin/community/images/")));
   }
 
   public void hide(long id) {
@@ -427,7 +490,8 @@ public class CommunityRepository {
                 rs.getBoolean("mine"),
                 rs.getInt("likes"),
                 rs.getBoolean("liked"),
-                rs.getInt("replies")),
+                rs.getInt("replies"),
+                images(rs.getString("images"), "/v1/community/images/")),
         values.toArray());
   }
 }

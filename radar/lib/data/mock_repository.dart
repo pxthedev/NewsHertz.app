@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../utils/format.dart';
 import 'mock_data.dart';
 import 'models.dart';
@@ -148,7 +150,8 @@ class MockRepository extends RadarRepository {
   }
 
   @override
-  Future<CommunityPost> postCommunity(String body, {String? parentId}) async {
+  Future<CommunityPost> postCommunity(String body,
+      {String? parentId, List<Uint8List> photos = const []}) async {
     _checkOnline();
     final profile = await me();
     final post = CommunityPost(
@@ -158,6 +161,13 @@ class MockRepository extends RadarRepository {
         author: profile.name,
         body: body,
         createdAt: DateTime.now(),
+        images: [
+          for (final photo in photos)
+            CommunityImage(
+                url: Uri.dataFromBytes(photo, mimeType: 'image/png').toString(),
+                width: 4,
+                height: 3)
+        ],
         mine: true);
     if (parentId != null) {
       final i = _communityIndex(parentId);

@@ -126,7 +126,12 @@ abstract class RadarRepository {
   Future<CommunityPage> communityFeed({bool following = false, String? before});
   Future<CommunityPost> communityPost(String id);
   Future<CommunityPage> communityReplies(String postId, {String? after});
-  Future<CommunityPost> postCommunity(String body, {String? parentId});
+  /// Fotos por publicação.
+  static const maxCommunityPhotos = 4;
+
+  /// Publica o texto, as fotos (JPG ou PNG) ou os dois.
+  Future<CommunityPost> postCommunity(String body,
+      {String? parentId, List<Uint8List> photos = const []});
   Future<void> deleteCommunityPost(String id);
   Future<int> setCommunityLike(String id, bool liked);
 

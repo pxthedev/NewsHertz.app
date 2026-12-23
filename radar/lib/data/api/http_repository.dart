@@ -233,11 +233,14 @@ class HttpRepository extends RadarRepository {
   static String _person(String id) =>
       '/v1/community/users/${Uri.encodeComponent(id)}';
 
+  CommunityPost _communityPost(Json json) =>
+      CommunityPost.fromJson(json, base: api.baseUrl);
+
   Future<CommunityPage> _communityPage(
       String path, Map<String, Object?> query) async {
     final result = await _get(path, query);
     return (
-      items: result.objects('items').map(CommunityPost.fromJson).toList(),
+      items: result.objects('items').map(_communityPost).toList(),
       nextCursor: result.strOrNull('nextCursor'),
     );
   }
@@ -250,18 +253,24 @@ class HttpRepository extends RadarRepository {
 
   @override
   Future<CommunityPost> communityPost(String id) async =>
-      CommunityPost.fromJson(await _get(_post(id)));
+      _communityPost(await _get(_post(id)));
 
   @override
   Future<CommunityPage> communityReplies(String postId, {String? after}) =>
       _communityPage('${_post(postId)}/replies', {'after': after});
 
   @override
-  Future<CommunityPost> postCommunity(String body, {String? parentId}) async {
+  Future<CommunityPost> postCommunity(String body,
+      {String? parentId, List<Uint8List> photos = const []}) async {
     _checkOnline();
-    return CommunityPost.fromJson(await api.post('/v1/community/posts',
-            body: {'body': body, if (parentId != null) 'parentId': parentId})
-        as Json);
+    return _communityPost(await api.post('/v1/community/posts',
+        body: {
+          'body': body,
+          if (parentId != null) 'parentId': parentId,
+          if (photos.isNotEmpty) 'photos': photos.map(base64Encode).toList(),
+        },
+        // Fotos numa rede de celular lenta demoram mais que o tempo normal.
+        timeout: photos.isEmpty ? null : const Duration(seconds: 90)) as Json);
   }
 
   @override

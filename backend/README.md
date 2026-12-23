@@ -111,7 +111,8 @@ sociais criados antes desta versão guardavam apenas o hash do id; o id passa a 
 próximo login social. Até lá, a exclusão desses vínculos no Supabase é manual (o log avisa).
 
 | `GET /v1/community/posts?feed=all\|following&before=` | Bearer | Publicações da Comunidade, 20 por página. |
-| `POST /v1/community/posts` | conta | `{body, parentId?}`. Até 500 caracteres e 6 por minuto (429). Resposta só a publicação principal. |
+| `POST /v1/community/posts` | conta | `{body, parentId?, photos?}`. Até 500 caracteres e 6 por minuto (429). `photos`: até 4 imagens JPG ou PNG em Base64, 4 MB cada e 40 por dia; com foto o texto é opcional. Resposta só a publicação principal. |
+| `GET /v1/community/images/{id}` | aberto | Foto da publicação em JPEG (até 1280 px, sem metadados). 404 se a publicação foi ocultada. |
 | `GET\|DELETE /v1/community/posts/{id}` | Bearer | Uma publicação; só quem escreveu apaga. |
 | `GET /v1/community/posts/{id}/replies?after=` | Bearer | Respostas, da mais antiga para a mais nova. |
 | `PUT\|DELETE /v1/community/posts/{id}/like` | conta | `{likeCount, liked}`. |
