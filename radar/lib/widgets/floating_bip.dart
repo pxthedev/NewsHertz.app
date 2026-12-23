@@ -1,13 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/bip_history.dart';
 import '../data/models.dart';
-import '../data/repository.dart';
 import '../l10n/app_copy.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'appear.dart';
 import 'bip.dart';
+import 'bip_chat.dart';
 import 'conversation.dart';
 import 'primitives.dart';
 import 'system.dart' show showRSheet;
@@ -156,17 +158,6 @@ const _quick = [
   ('Explica de um jeito simples', Icons.child_care_outlined),
 ];
 
-const _maxText = 500;
-const _historyLimit = 12;
-
-class _Turn {
-  _Turn(this.question);
-  final String question;
-  String answer = '';
-  bool pending = true;
-  bool failed = false;
-}
-
 /// Bate-papo com o Bip sobre uma matéria (Gemini no servidor). A matéria vai
 /// junto pelo id; a primeira pergunta também cita o título.
 class BipArticleChat extends StatefulWidget {
@@ -180,8 +171,10 @@ class BipArticleChat extends StatefulWidget {
 
 class _BipArticleChatState extends State<BipArticleChat> {
   final _input = TextEditingController();
-  final List<_Turn> _turns = [];
-  bool _sending = false;
+  late final _conversation = BipConversation(
+      articleId: widget.article.id,
+      articleTitle: widget.title ?? widget.article.title);
+  List<BipExchange> get _turns => _conversation.exchanges;
   int _talking = 0;
 
   @override
@@ -190,67 +183,24 @@ class _BipArticleChatState extends State<BipArticleChat> {
     super.dispose();
   }
 
-  String _withTitle(String question) {
-    final text = context.tr('Sobre a matéria "{title}": {question}', {
-      'title': widget.title ?? widget.article.title,
-      'question': question,
-    });
-    return text.runes.length <= _maxText
-        ? text
-        : String.fromCharCodes(text.runes.take(_maxText));
-  }
-
   Future<void> _send(String question) async {
     final text = question.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _conversation.waiting) return;
     if (!await ensureAiConsent(context) || !mounted) return;
     final state = AppScope.read(context);
-    final done = _turns.where((t) => !t.pending && !t.failed).toList();
-    final history = <BipChatMessage>[
-      for (var i = 0; i < done.length; i++) ...[
-        BipChatMessage(
-            i == 0 ? _withTitle(done[i].question) : done[i].question),
-        BipChatMessage(done[i].answer, fromBip: true),
-      ],
-      BipChatMessage(done.isEmpty ? _withTitle(text) : text),
-    ];
-    var messages = history.length > _historyLimit
-        ? history.sublist(history.length - _historyLimit)
-        : history;
-    if (messages.first.fromBip) messages = messages.sublist(1);
-    final turn = _Turn(text);
+    final messages = bipMessages(context, _conversation, text);
+    final turn = BipExchange(text);
     HapticFeedback.selectionClick();
     setState(() {
-      _sending = true;
       _turns.add(turn);
       _input.clear();
     });
-    try {
-      final reply = await Repo.instance.bipChat(messages,
-          language: state.language.code,
-          topics: state.topics,
-          articleId: widget.article.id);
-      if (!mounted) return;
-      setState(() {
-        turn
-          ..answer = reply.text
-          ..pending = false;
-        _talking++;
-      });
-    } on RepoException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        turn
-          ..answer = e.offline
-              ? context.tr(
-                  'Tô sem internet agora. Quando a conexão voltar, me chama de novo!')
-              : e.message
-          ..failed = true
-          ..pending = false;
-      });
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
+    state.saveBip(_conversation, start: true);
+    await answerWithBip(state, _conversation, turn, messages);
+    if (!mounted) return;
+    setState(() {
+      if (turn.done) _talking++;
+    });
   }
 
   @override
@@ -308,10 +258,18 @@ class _BipArticleChatState extends State<BipArticleChat> {
               ],
             ),
           for (final t in _turns) ...[
-            const SizedBox(height: 12),
-            _Question(t.question),
-            const SizedBox(height: 8),
-            _Answer(turn: t),
+            Appear(
+              key: ObjectKey(t),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 12),
+                  _Question(t.question),
+                  const SizedBox(height: 8),
+                  _Answer(turn: t),
+                ],
+              ),
+            ),
           ],
           const SizedBox(height: 16),
           RTextField(
@@ -324,7 +282,7 @@ class _BipArticleChatState extends State<BipArticleChat> {
             trailing: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _input,
               builder: (context, value, _) {
-                final ready = value.text.trim().isNotEmpty && !_sending;
+                final ready = value.text.trim().isNotEmpty && !_conversation.waiting;
                 return Semantics(
                   button: true,
                   label: context.tr('Enviar para o Bip'),
@@ -382,7 +340,7 @@ class _Question extends StatelessWidget {
 
 class _Answer extends StatelessWidget {
   const _Answer({required this.turn});
-  final _Turn turn;
+  final BipExchange turn;
 
   @override
   Widget build(BuildContext context) {
@@ -409,7 +367,11 @@ class _Answer extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                turn.pending ? context.tr('Bip está digitando…') : turn.answer,
+                turn.pending
+                    ? context.tr('Bip está digitando…')
+                    : turn.translate
+                        ? context.tr(turn.text, turn.values)
+                        : turn.text,
                 style: turn.pending || turn.failed
                     ? RText.subheadline.withColor(RColors.textSecondary)
                     : RText.subheadline,

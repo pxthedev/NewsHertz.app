@@ -21,7 +21,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * refresh tokens (o token em uso deixa de valer na hora), vínculos sociais, recuperações de senha,
  * eventos de leitura, tokens de push, salvos, leituras, dias de leitura, alertas, entregas
  * pendentes, comentários (com as respostas, curtidas e denúncias deles), curtidas e denúncias que
- * ela fez, bloqueios feitos ou recebidos e a inscrição na lista de espera.
+ * ela fez, bloqueios feitos ou recebidos, publicações e seguidores da Comunidade e a inscrição na
+ * lista de espera.
  *
  * <p>Depois do commit, se a conta usava login Google/Apple e {@code SUPABASE_SERVICE_ROLE_KEY}
  * estiver configurada, apaga também o usuário no Supabase Auth. Falha ali só é registrada.
@@ -124,6 +125,13 @@ public class AccountDeletion {
     jdbc.update(
         "delete from fionova.user_blocks where blocker_id = ? or blocked_id = ?", user, user);
     jdbc.update("delete from fionova.article_comments where author_id = ?", user);
+    jdbc.update("delete from fionova.community_likes where user_id = ?", user);
+    jdbc.update("delete from fionova.community_reports where reporter_id = ?", user);
+    jdbc.update(
+        "delete from fionova.community_follows where follower_id = ? or followed_id = ?",
+        user,
+        user);
+    jdbc.update("delete from fionova.community_posts where author_id = ?", user);
 
     jdbc.update("delete from fionova.users where owner_id = '' and id = ?", user);
     return social;

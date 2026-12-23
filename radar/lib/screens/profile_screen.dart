@@ -8,7 +8,6 @@ import '../services/platform_services.dart';
 import '../l10n/app_copy.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../sheets/blocked_users_sheet.dart';
-import '../sheets/community_sheet.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/charts.dart';
@@ -212,8 +211,9 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.group_outlined,
               color: RColors.purple,
               label: 'Comunidade',
-              onTap: () => showCommunitySheet(context),
-              trailing: const TintPill('Lista de espera'),
+              onTap: () => Routes.push(Routes.community),
+              trailing: const Icon(Icons.chevron_right,
+                  color: RColors.textTertiary),
             ),
           ],
         ),

@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import 'conversation.dart';
 import 'primitives.dart';
+import 'social.dart';
 import 'system.dart' show showRSheet;
 
 class ArticleComments extends StatefulWidget {
@@ -131,7 +132,10 @@ class _ArticleCommentsState extends State<ArticleComments> {
   Future<void> _delete(ArticleComment comment, {ArticleComment? parent}) async {
     final confirmed = await showRSheet<bool>(
       context,
-      builder: (sheet) => _DeleteSheet(comment: comment),
+      builder: (sheet) => DeleteSheet(
+          title: 'Excluir comentário?',
+          body: comment.body,
+          withReplies: comment.replyCount > 0),
     );
     if (!mounted || confirmed != true) return;
     await _run(() async {
@@ -158,13 +162,13 @@ class _ArticleCommentsState extends State<ArticleComments> {
   /// Denunciar ou bloquear quem escreveu (App Store, regra 1.2).
   Future<void> _moderate(ArticleComment comment, String name,
       {ArticleComment? parent}) async {
-    final action = await showRSheet<_Moderation>(
+    final action = await showRSheet<ModerationAction>(
       context,
-      builder: (sheet) => _ModerationSheet(name: name),
+      builder: (sheet) => ModerationSheet(name: name),
     );
     if (!mounted || action == null) return;
     final state = AppScope.read(context);
-    if (action == _Moderation.block) {
+    if (action == ModerationAction.block) {
       await _run(() async {
         await state.repo.blockCommentAuthor(widget.articleId, comment.id);
         if (!mounted) return;
@@ -183,7 +187,7 @@ class _ArticleCommentsState extends State<ArticleComments> {
     }
     final reason = await showRSheet<String>(
       context,
-      builder: (sheet) => const _ReportSheet(),
+      builder: (sheet) => const ReportSheet(),
     );
     if (!mounted || reason == null) return;
     await _run(() async {
@@ -247,7 +251,7 @@ class _ArticleCommentsState extends State<ArticleComments> {
           const _SignInHint(),
         if (_error case final error?) ...[
           const SizedBox(height: RSpace.m),
-          _ErrorLine(
+          ErrorLine(
             message: error,
             onRetry: _loaded ? null : _load,
           ),
@@ -493,9 +497,12 @@ class _CommentTile extends StatelessWidget {
                   style: RText.callout.copyWith(height: 1.4)),
               Row(
                 children: [
-                  _LikeAction(comment: comment, onTap: onLike),
+                  LikeAction(
+                      liked: comment.liked,
+                      count: comment.likeCount,
+                      onTap: onLike),
                   if (onReply != null)
-                    _TextAction(
+                    TextAction(
                       icon: Icons.chat_bubble_outline_rounded,
                       label: 'Responder',
                       onTap: onReply,
@@ -524,95 +531,6 @@ class _CommentTile extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Coração + contagem. Curtido fica rosa e dá um pulinho.
-class _LikeAction extends StatelessWidget {
-  const _LikeAction({required this.comment, required this.onTap});
-
-  final ArticleComment comment;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final liked = comment.liked;
-    final color = liked ? RColors.pink : RColors.textSecondary;
-    final action = context.tr(liked ? 'Descurtir' : 'Curtir');
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 0.9,
-      haptic: true,
-      selected: liked,
-      semanticLabel: '$action · ${comment.likeCount}',
-      child: ExcludeSemantics(
-        child: SizedBox(
-          height: RSize.minTap,
-          child: Padding(
-            padding: const EdgeInsets.only(right: RSpace.l),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  switchInCurve: Curves.easeOutBack,
-                  transitionBuilder: (child, anim) =>
-                      ScaleTransition(scale: anim, child: child),
-                  child: Icon(
-                    liked
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    key: ValueKey(liked),
-                    size: 18,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  comment.likeCount > 0 ? '${comment.likeCount}' : action,
-                  style: RText.footnoteEmph.withColor(color),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TextAction extends StatelessWidget {
-  const _TextAction(
-      {required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      pressedScale: 0.94,
-      semanticLabel: context.tr(label),
-      child: ExcludeSemantics(
-        child: SizedBox(
-          height: RSize.minTap,
-          child: Padding(
-            padding: const EdgeInsets.only(right: RSpace.l),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 17, color: RColors.textSecondary),
-                const SizedBox(width: 5),
-                Text(context.tr(label),
-                    style: RText.footnoteEmph.withColor(RColors.textSecondary)),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -712,189 +630,6 @@ class _SignInHint extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ErrorLine extends StatelessWidget {
-  const _ErrorLine({required this.message, this.onRetry});
-
-  final String message;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline_rounded,
-              size: 18, color: RColors.orange),
-          const SizedBox(width: RSpace.s),
-          Expanded(
-            child: Text(context.tr(message),
-                style: RText.footnote.withColor(RColors.textSecondary)),
-          ),
-          if (onRetry != null)
-            Pressable(
-              onTap: onRetry,
-              child: SizedBox(
-                height: RSize.minTap,
-                child: Center(
-                  child: Text(context.tr('Tentar de novo'),
-                      style: RText.footnoteEmph.withColor(RColors.radar)),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Confirmação de exclusão no padrão de sheet do app.
-class _DeleteSheet extends StatelessWidget {
-  const _DeleteSheet({required this.comment});
-
-  final ArticleComment comment;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const IconTile(
-            icon: Icons.delete_outline_rounded,
-            color: RColors.urgent,
-            size: 52),
-        const SizedBox(height: RSpace.l),
-        Semantics(
-          header: true,
-          child: Text(context.tr('Excluir comentário?'),
-              style: RText.title3, textAlign: TextAlign.center),
-        ),
-        const SizedBox(height: RSpace.s),
-        Text(
-          comment.body,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: RText.subheadline.withColor(RColors.textSecondary),
-        ),
-        if (comment.replyCount > 0) ...[
-          const SizedBox(height: RSpace.s),
-          Text(context.tr('As respostas também serão excluídas.'),
-              textAlign: TextAlign.center,
-              style: RText.footnoteEmph.withColor(RColors.orange)),
-        ],
-        const SizedBox(height: RSpace.xl),
-        Pressable(
-          onTap: () => Navigator.of(context).pop(true),
-          haptic: true,
-          child: Container(
-            height: RSize.button,
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: RColors.tint(RColors.urgent, 0.18),
-              borderRadius: BorderRadius.circular(RRadius.pill),
-            ),
-            child: Text(context.tr('Excluir'),
-                style: RText.headline.withColor(RColors.urgent)),
-          ),
-        ),
-        const SizedBox(height: RSpace.s),
-        RButton('Cancelar',
-            kind: RButtonKind.text,
-            onPressed: () => Navigator.of(context).pop(false)),
-      ],
-    );
-  }
-}
-
-enum _Moderation { report, block }
-
-/// Opções para o comentário de outra pessoa.
-class _ModerationSheet extends StatelessWidget {
-  const _ModerationSheet({required this.name});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget option(_Moderation value, IconData icon, String label, Color color) =>
-        Pressable(
-          onTap: () => Navigator.of(context).pop(value),
-          child: SizedBox(
-            height: RSize.button,
-            child: Row(children: [
-              Icon(icon, color: color),
-              const SizedBox(width: RSpace.m),
-              Expanded(
-                  child: Text(label, style: RText.headline.withColor(color))),
-            ]),
-          ),
-        );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        option(_Moderation.report, Icons.flag_outlined,
-            context.tr('Denunciar comentário'), RColors.urgent),
-        const HairlineDivider(),
-        option(_Moderation.block, Icons.block,
-            context.tr('Bloquear {name}', {'name': name}), RColors.textPrimary),
-        const SizedBox(height: RSpace.s),
-        Text(
-            context.tr(
-                'Ao bloquear, você deixa de ver os comentários dessa pessoa. Dá para desbloquear em Perfil > Usuários bloqueados.'),
-            style: RText.footnote.withColor(RColors.textTertiary)),
-        const SizedBox(height: RSpace.s),
-        RButton('Cancelar',
-            kind: RButtonKind.text,
-            onPressed: () => Navigator.of(context).pop()),
-      ],
-    );
-  }
-}
-
-/// Motivo da denúncia; o valor vai para o servidor.
-class _ReportSheet extends StatelessWidget {
-  const _ReportSheet();
-
-  static const _reasons = [
-    ('spam', 'Spam ou propaganda'),
-    ('ofensivo', 'Conteúdo ofensivo ou discurso de ódio'),
-    ('assedio', 'Assédio ou ameaça'),
-    ('outro', 'Outro motivo'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(context.tr('Por que você está denunciando?'),
-              style: RText.title3),
-        ),
-        const SizedBox(height: RSpace.s),
-        for (final (value, label) in _reasons)
-          Pressable(
-            onTap: () => Navigator.of(context).pop(value),
-            child: SizedBox(
-              height: RSize.button,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(context.tr(label), style: RText.body),
-              ),
-            ),
-          ),
-        RButton('Cancelar',
-            kind: RButtonKind.text,
-            onPressed: () => Navigator.of(context).pop()),
-      ],
     );
   }
 }

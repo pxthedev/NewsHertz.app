@@ -65,5 +65,6 @@ Detalhes de cada exigência e o texto pronto para a revisão estão em [`radar/d
 ## 7. Depois de publicar
 
 - [ ] Olhar as denúncias de comentário todo dia (`GET /v1/admin/comment-reports`). Os termos prometem resposta em até 24 h.
+- [ ] Olhar também as denúncias da Comunidade (`GET /v1/admin/community/reports`). Ainda não há tela no painel.
 - [ ] Se o revisor apagar a conta de teste, recriá-la antes do próximo envio.
 - [ ] Opcional: revogar o token da Apple ao excluir a conta (precisa da chave `.p8` do Sign in with Apple no backend).

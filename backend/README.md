@@ -109,3 +109,15 @@ login Google/Apple também apaga o usuário no Supabase Auth
 (`DELETE {SUPABASE_URL}/auth/v1/admin/users/{id}`). Falhas ali são só registradas em log. Vínculos
 sociais criados antes desta versão guardavam apenas o hash do id; o id passa a ser gravado no
 próximo login social. Até lá, a exclusão desses vínculos no Supabase é manual (o log avisa).
+
+| `GET /v1/community/posts?feed=all\|following&before=` | Bearer | Publicações da Comunidade, 20 por página. |
+| `POST /v1/community/posts` | conta | `{body, parentId?}`. Até 500 caracteres e 6 por minuto (429). Resposta só a publicação principal. |
+| `GET\|DELETE /v1/community/posts/{id}` | Bearer | Uma publicação; só quem escreveu apaga. |
+| `GET /v1/community/posts/{id}/replies?after=` | Bearer | Respostas, da mais antiga para a mais nova. |
+| `PUT\|DELETE /v1/community/posts/{id}/like` | conta | `{likeCount, liked}`. |
+| `POST /v1/community/posts/{id}/report` | conta | `{reason}`. Com 3 denúncias a publicação é ocultada até a revisão. |
+| `GET /v1/community/users/{id}` e `/posts` | Bearer | Perfil público e publicações da pessoa. |
+| `PUT\|DELETE /v1/community/users/{id}/follow` | conta | `{followers, followedByMe}`. |
+| `POST /v1/community/users/{id}/block` | conta | Mesmo bloqueio dos comentários; desfaz o seguir nos dois sentidos. |
+| `GET /v1/admin/community/reports` | ADMIN | Denúncias abertas da Comunidade. |
+| `POST /v1/admin/community/posts/{id}/hide\|restore`, `DELETE /v1/admin/community/posts/{id}` | ADMIN | Moderação. |

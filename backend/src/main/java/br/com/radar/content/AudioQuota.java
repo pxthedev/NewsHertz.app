@@ -94,9 +94,7 @@ public class AudioQuota {
         HttpStatus.TOO_MANY_REQUESTS,
         pro ? "rate_limited" : "plan_limit",
         pro
-            ? "Você já ouviu "
-                + limit
-                + " áudio-notícias hoje. Volte amanhã!"
+            ? "Você já ouviu " + limit + " áudio-notícias hoje. Volte amanhã!"
             : "Você usou as "
                 + limit
                 + " áudio-notícias grátis de hoje. Volte amanhã ou assine o Pro para ter "

@@ -61,8 +61,9 @@ class _PressableState extends State<Pressable> {
         onLongPress: widget.onLongPress,
         child: AnimatedScale(
           scale: _down ? widget.pressedScale : 1,
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
+          // Responde na hora ao toque e volta com calma.
+          duration: Duration(milliseconds: _down ? 90 : 240),
+          curve: Curves.easeOutCubic,
           child: widget.child,
         ),
       ),

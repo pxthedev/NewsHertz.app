@@ -53,7 +53,7 @@
   <li><strong>Conta:</strong> nome, email e senha. A senha nunca é guardada em texto: guardamos apenas um resumo criptográfico (hash BCrypt).</li>
   <li><strong>Perfil (opcional):</strong> foto, bio, título, pronomes, localização, site e cor de destaque, se você decidir preenchê-los.</li>
   <li><strong>Preferências:</strong> tópicos de interesse, assuntos e empresas que você segue, nível de alertas, horários de resumo, horário de silêncio e opções de exibição.</li>
-  <li><strong>Comunidade:</strong> comentários e respostas que você publica, curtidas, denúncias de comentários (motivo e detalhes que você escrever) e as pessoas que você bloqueia.</li>
+  <li><strong>Comunidade:</strong> publicações, comentários e respostas que você escreve, curtidas, as pessoas que você segue, denúncias (motivo e detalhes que você escrever) e as pessoas que você bloqueia.</li>
   <li><strong>Lista de espera:</strong> o email informado ao entrar na lista de espera da Comunidade e a sua posição nela.</li>
 </ul>
 <h3>Dados gerados pelo uso do app</h3>
@@ -84,12 +84,12 @@
 <ul>
   <li><strong>Supabase</strong> — banco de dados onde ficam as informações da conta e autenticação dos logins com Google e Apple.</li>
   <li><strong>Discloud</strong> — hospedagem do servidor (API) do NewsHertz.</li>
-  <li><strong>Google (Gemini)</strong> — inteligência artificial usada para resumir, traduzir e narrar matérias e para responder no bate-papo com o Bip, o ajudante do app. O app envia ao Gemini <strong>apenas o texto de matérias públicas e as mensagens que você escreve para o Bip</strong>; seu nome, email e histórico de leitura não são enviados. Por isso, evite escrever dados pessoais no bate-papo. As conversas não ficam guardadas no NewsHertz. O áudio, a tradução e o bate-papo só são usados após a sua permissão no app, que pode ser revogada em Perfil.</li>
+  <li><strong>Google (Gemini)</strong> — inteligência artificial usada para resumir, traduzir e narrar matérias e para responder no bate-papo com o Bip, o ajudante do app. O app envia ao Gemini <strong>apenas o texto de matérias públicas e as mensagens que você escreve para o Bip</strong>; seu nome, email e histórico de leitura não são enviados. Por isso, evite escrever dados pessoais no bate-papo. As conversas não ficam guardadas nos servidores do NewsHertz: o histórico do Bip fica só no seu aparelho, você pode apagá-lo quando quiser e ele é removido quando você sai da conta. O áudio, a tradução e o bate-papo só são usados após a sua permissão no app, que pode ser revogada em Perfil.</li>
   <li><strong>Google e Apple</strong> — login social, apenas se você escolher entrar com eles. Eles nos informam seu nome e email confirmado.</li>
   <li><strong>Apple (Apple Push Notification service)</strong> — entrega de notificações no iPhone, se você permitir notificações. Hoje a maior parte dos avisos é gerada no próprio aparelho.</li>
   <li><strong>Resend</strong> — envio dos emails de serviço (recuperação de senha e lista de espera), que recebe seu email e o conteúdo da mensagem.</li>
 </ul>
-<p>Seu nome (e o selo de verificação, se houver) aparece publicamente junto aos comentários que você publica. Também podemos compartilhar dados quando exigido por lei, ordem judicial ou autoridade competente.</p>
+<p>Seu nome (e o selo de verificação, se houver) aparece publicamente junto aos comentários e publicações que você escreve. Na Comunidade, outras pessoas com acesso ao app também veem sua foto, bio, publicações e quantas pessoas você segue e seguem você. Também podemos compartilhar dados quando exigido por lei, ordem judicial ou autoridade competente.</p>
 
 <h2>5. Transferência internacional</h2>
 <p>Alguns operadores (como Supabase, Google, Apple e Resend) podem processar dados em servidores fora do Brasil, inclusive nos Estados Unidos. Nesses casos, a transferência ocorre para a execução do contrato com você e com prestadores que adotam garantias adequadas de proteção, conforme o art. 33 da LGPD.</p>
@@ -104,7 +104,7 @@
 </ul>
 
 <h2>7. Exclusão da conta</h2>
-<p>Você pode excluir sua conta a qualquer momento no próprio app, em <strong>Perfil &gt; Excluir conta</strong>. A exclusão é imediata e apaga a conta e os dados ligados a ela: perfil, preferências, salvos, leituras, sequência, alertas, tokens de notificação, sessões, comentários (com as respostas e curtidas deles), curtidas, denúncias, bloqueios, inscrição na lista de espera e o vínculo de login social. Se preferir, peça a exclusão pelo email <a href="mailto:pedrovoltarelli587@gmail.com">pedrovoltarelli587@gmail.com</a>.</p>
+<p>Você pode excluir sua conta a qualquer momento no próprio app, em <strong>Perfil &gt; Excluir conta</strong>. A exclusão é imediata e apaga a conta e os dados ligados a ela: perfil, preferências, salvos, leituras, sequência, alertas, tokens de notificação, sessões, comentários e publicações (com as respostas e curtidas deles), quem você segue e seus seguidores, curtidas, denúncias, bloqueios, inscrição na lista de espera e o vínculo de login social. Se preferir, peça a exclusão pelo email <a href="mailto:pedrovoltarelli587@gmail.com">pedrovoltarelli587@gmail.com</a>.</p>
 
 <h2>8. Seus direitos</h2>
 <p>Pelo art. 18 da LGPD, você pode solicitar: confirmação de que tratamos seus dados; acesso aos dados; correção de dados incompletos, inexatos ou desatualizados; anonimização, bloqueio ou eliminação de dados desnecessários ou excessivos; portabilidade; eliminação dos dados tratados com base no consentimento; informação sobre com quem compartilhamos; informação sobre a possibilidade de não consentir e suas consequências; e revogação do consentimento. Envie o pedido para <a href="mailto:pedrovoltarelli587@gmail.com">pedrovoltarelli587@gmail.com</a>; responderemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>

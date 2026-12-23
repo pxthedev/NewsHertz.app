@@ -5,6 +5,9 @@ import 'screens/alerts_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/article_screen.dart';
 import 'screens/article_list_screen.dart';
+import 'screens/community_post_screen.dart';
+import 'screens/community_profile_screen.dart';
+import 'screens/community_screen.dart';
 import 'screens/onboarding/topics_screen.dart';
 import 'screens/previews/dynamic_island_preview.dart';
 import 'screens/previews/home_widgets_preview.dart';
@@ -41,6 +44,9 @@ abstract final class Routes {
   static const search = '/busca';
   static const list = '/lista';
   static const editTopics = '/topicos';
+  static const community = '/comunidade';
+  static const communityPost = '/comunidade/publicacao';
+  static const person = '/comunidade/pessoa';
   static const previews = '/previas';
   static const lockScreen = '/previas/bloqueio';
   static const liveActivity = '/previas/live-activity';
@@ -62,6 +68,14 @@ abstract final class Routes {
       Routes.search => SearchScreen(initialQuery: args is String ? args : ''),
       Routes.list => ArticleListScreen(args: args as ListArgs),
       Routes.editTopics => const TopicsScreen(editing: true),
+      Routes.community => const CommunityScreen(),
+      // Na web, recarregar a página perde o argumento: volta para o feed.
+      Routes.communityPost => args is CommunityPost
+          ? CommunityPostScreen(post: args)
+          : const CommunityScreen(),
+      Routes.person => args is String
+          ? CommunityProfileScreen(userId: args)
+          : const CommunityScreen(),
       Routes.previews => const PreviewsScreen(),
       Routes.lockScreen => const LockScreenPreview(),
       Routes.liveActivity => const LiveActivityPreview(),
@@ -91,6 +105,10 @@ abstract final class Routes {
       _nav.pushNamed(search, arguments: query);
   static Future<void> openList(String title, List<Article> articles) =>
       _nav.pushNamed(list, arguments: ListArgs(title, articles));
+  static Future<void> openPost(CommunityPost post) =>
+      _nav.pushNamed(communityPost, arguments: post);
+  static Future<void> openPerson(String userId) =>
+      _nav.pushNamed(person, arguments: userId);
   static Future<void> push(String name) => _nav.pushNamed(name);
 
   /// Volta tudo para a tela de login (sessão expirada ou saída da conta).

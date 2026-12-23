@@ -214,7 +214,9 @@ class _TabSwitcherState extends State<_TabSwitcher>
               transform: Matrix4.identity()
                 ..translateByDouble(dx, 0, 0, 1)
                 ..scaleByDouble(scale, scale, 1, 1),
-              child: KeyedSubtree(key: ValueKey(i), child: widget.children[i]),
+              // Cada aba na sua camada: a transição só move o que já está pintado.
+              child: RepaintBoundary(
+                  key: ValueKey(i), child: widget.children[i]),
             ),
           ),
         ),

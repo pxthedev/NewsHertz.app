@@ -13,6 +13,7 @@ import java.time.*;
 import java.util.*;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -21,16 +22,22 @@ public class UserRepository {
   private final JsonStore json;
   private final IdentityRepository identities;
   private final ContentRepository content;
+  private final ContentCache cache;
+  private final JdbcTemplate jdbc;
 
   public UserRepository(
       PostgresStore store,
       JsonStore json,
       IdentityRepository identities,
-      ContentRepository content) {
+      ContentRepository content,
+      ContentCache cache,
+      JdbcTemplate jdbc) {
     this.store = store;
     this.json = json;
     this.identities = identities;
     this.content = content;
+    this.cache = cache;
+    this.jdbc = jdbc;
   }
 
   public CollectionReference collection(String user, String name) {
@@ -539,26 +546,27 @@ public class UserRepository {
     return id;
   }
 
+  /** Mais lidas da semana: iguais para todos, recalculadas uma vez por janela do cache. */
   public List<Map<String, Object>> trending() {
-    var readers = new HashMap<String, Set<String>>();
-    for (var d :
-        store.query(
-            store
-                .collection("readerEvents")
-                .whereGreaterThanOrEqualTo(
-                    "day", LocalDate.now(ContentService.ZONE).minusDays(6).toString())))
-      readers
-          .computeIfAbsent(d.getString("articleId"), id -> new HashSet<>())
-          .add(d.getString("userId"));
+    return cache.get("trending", this::loadTrending);
+  }
+
+  private List<Map<String, Object>> loadTrending() {
+    // O banco conta e devolve só o topo, em vez de trazer todas as leituras da semana.
+    var readers = new LinkedHashMap<String, Integer>();
+    jdbc.query(
+        """
+        select data->>'articleId' as article, count(distinct data->>'userId') as readers
+        from fionova.reader_events
+        where owner_id = '' and (data->>'day') >= ?
+        group by 1 order by 2 desc, 1 limit 20
+        """,
+        rs -> {
+          readers.put(rs.getString("article"), rs.getInt("readers"));
+        },
+        LocalDate.now(ContentService.ZONE).minusDays(6).toString());
     // Os mais lidos vêm primeiro; sem atividade, usa as últimas matérias confirmadas.
-    var candidates = new LinkedHashSet<String>();
-    readers.entrySet().stream()
-        .sorted(
-            Comparator.<Map.Entry<String, Set<String>>>comparingInt(e -> e.getValue().size())
-                .reversed()
-                .thenComparing(Map.Entry.comparingByKey()))
-        .limit(20)
-        .forEach(e -> candidates.add(e.getKey()));
+    var candidates = new LinkedHashSet<String>(readers.keySet());
     store
         .query(content.base(false).orderBy("publishedAt", Query.Direction.DESCENDING).limit(3))
         .forEach(d -> candidates.add(d.getId()));
@@ -581,7 +589,7 @@ public class UserRepository {
                 "title",
                 a.getString("title"),
                 "readers",
-                readers.getOrDefault(id, Set.of()).size()));
+                readers.getOrDefault(id, 0)));
       if (result.size() == 3) break;
     }
     return result;

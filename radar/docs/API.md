@@ -93,6 +93,10 @@ No MVP, todo usuário começa anônimo (um token por instalação). Login com Ap
 
 `POST /v1/articles/{id}/comments` responde 422 (`comment_not_allowed`) quando o texto tem termos bloqueados. A lista de comentários omite ocultados, bloqueados (nos dois sentidos) e os que o leitor denunciou. Rotas de admin: `GET /v1/admin/comment-reports`, `POST /v1/admin/comments/{id}/hide|restore`, `DELETE /v1/admin/comments/{id}`.
 
+### Comunidade
+
+Rotas em `/v1/community` (tabela completa em `backend/README.md`): `posts`, `posts/{id}`, `posts/{id}/replies|like|report`, `users/{id}`, `users/{id}/posts|follow|block`. Publicar, curtir, seguir, denunciar e bloquear exigem conta (403 `account_required`). Texto com termos bloqueados responde 422 (`post_not_allowed`).
+
 Páginas públicas: `/privacidade`, `/termos`, `/suporte` (HTML).
 
 **Quem manda nos dados:** o app guarda tudo localmente e envia cada mudança na hora (salvar, seguir, preferências). Se o envio falhar, o estado local vale. O `GET /me/saved` só é usado na primeira abertura, ou num aparelho novo, pra restaurar os salvos.

@@ -303,6 +303,137 @@ typedef ArticleCommentsPage = ({
   String? nextCursor
 });
 
+/// Publicação da Comunidade. Com [parentId], é resposta a outra.
+class CommunityPost {
+  const CommunityPost({
+    required this.id,
+    required this.authorId,
+    required this.author,
+    required this.body,
+    required this.createdAt,
+    this.parentId,
+    this.authorVerified = false,
+    this.accent,
+    this.mine = false,
+    this.likeCount = 0,
+    this.liked = false,
+    this.replyCount = 0,
+  });
+
+  final String id;
+  final String? parentId;
+  final String authorId;
+  final String author;
+  final bool authorVerified;
+
+  /// Chave da cor de destaque do perfil ([ProfileAccent]).
+  final String? accent;
+  final String body;
+  final DateTime createdAt;
+  final bool mine;
+  final int likeCount;
+  final bool liked;
+  final int replyCount;
+
+  CommunityPost copyWith({int? likeCount, bool? liked, int? replyCount}) =>
+      CommunityPost(
+        id: id,
+        parentId: parentId,
+        authorId: authorId,
+        author: author,
+        authorVerified: authorVerified,
+        accent: accent,
+        body: body,
+        createdAt: createdAt,
+        mine: mine,
+        likeCount: likeCount ?? this.likeCount,
+        liked: liked ?? this.liked,
+        replyCount: replyCount ?? this.replyCount,
+      );
+
+  factory CommunityPost.fromJson(Json j) => CommunityPost(
+        id: j.str('id'),
+        parentId: j.strOrNull('parentId'),
+        authorId: j.str('authorId'),
+        author: j.strOrNull('author') ?? '',
+        authorVerified: j.boolean('authorVerified'),
+        accent: j.strOrNull('authorAccent'),
+        body: j.str('body'),
+        createdAt: j.date('createdAt'),
+        mine: j.boolean('mine'),
+        likeCount: j.integer('likeCount', fallback: 0),
+        liked: j.boolean('liked'),
+        replyCount: j.integer('replyCount', fallback: 0),
+      );
+}
+
+typedef CommunityPage = ({List<CommunityPost> items, String? nextCursor});
+
+/// Perfil público de uma pessoa na Comunidade.
+class CommunityProfile {
+  const CommunityProfile({
+    required this.id,
+    required this.name,
+    this.bio = '',
+    this.avatar,
+    this.accent,
+    this.verified = false,
+    this.founderNumber,
+    this.mine = false,
+    this.posts = 0,
+    this.followers = 0,
+    this.following = 0,
+    this.followedByMe = false,
+  });
+
+  final String id;
+  final String name;
+  final String bio;
+  final Uint8List? avatar;
+  final String? accent;
+  final bool verified;
+  final int? founderNumber;
+  final bool mine;
+  final int posts;
+  final int followers;
+  final int following;
+  final bool followedByMe;
+
+  CommunityProfile copyWith({int? followers, bool? followedByMe}) =>
+      CommunityProfile(
+        id: id,
+        name: name,
+        bio: bio,
+        avatar: avatar,
+        accent: accent,
+        verified: verified,
+        founderNumber: founderNumber,
+        mine: mine,
+        posts: posts,
+        followers: followers ?? this.followers,
+        following: following,
+        followedByMe: followedByMe ?? this.followedByMe,
+      );
+
+  factory CommunityProfile.fromJson(Json j) {
+    final raw = j.strOrNull('avatarBase64');
+    return CommunityProfile(
+      id: j.str('id'),
+      name: j.str('name'),
+      bio: j.strOrNull('bio') ?? '',
+      avatar: raw == null ? null : base64Decode(raw),
+      accent: j.strOrNull('accentColor'),
+      verified: j.boolean('verified'),
+      founderNumber: j.intOrNull('founderNumber'),
+      mine: j.boolean('mine'),
+      posts: j.integer('posts', fallback: 0),
+      followers: j.integer('followers', fallback: 0),
+      following: j.integer('following', fallback: 0),
+      followedByMe: j.boolean('followedByMe'),
+    );
+  }
+}
+
 class ArticleTranslation {
   const ArticleTranslation(this.title, this.synopsis, this.body);
   final String title;

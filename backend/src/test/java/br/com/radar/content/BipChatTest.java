@@ -65,6 +65,21 @@ class BipChatTest {
   }
 
   @Test
+  void aLongBipReplyDoesNotBlockTheNextMessage() {
+    var gemini = new FakeGemini();
+    var messages =
+        List.of(
+            new BipChat.Message("user", "Oi"),
+            new BipChat.Message("bip", "a".repeat(600)),
+            new BipChat.Message("user", "E aí?"));
+    assertThat(chat(gemini).answer("u1", Plans.PRO, messages, "pt", List.of()).reply())
+        .isNotBlank();
+    assertThatThrownBy(
+            () -> chat(gemini).answer("u1", Plans.PRO, ask("a".repeat(501)), "pt", List.of()))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
   void putsTheArticleBeingReadFirstWithoutRepeatingIt() {
     var gemini = new FakeGemini();
     chat(gemini)

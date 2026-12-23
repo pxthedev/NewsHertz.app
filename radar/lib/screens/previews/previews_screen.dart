@@ -115,7 +115,7 @@ class _PreviewsScreenState extends State<PreviewsScreen> {
                   await showShareSheet(context, hero);
                 }
               }),
-              row('19 · Comunidade', 'Teaser com lista de espera',
+              row('19 · Comunidade', 'Convite para entrar',
                   () => showCommunitySheet(context)),
               row('20 · Pedido de avaliação', 'Depois de um momento positivo',
                   () => showRatingDialog(context)),

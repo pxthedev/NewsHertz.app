@@ -89,6 +89,8 @@ class _BipAvatarState extends State<BipAvatar> with TickerProviderStateMixin {
       image: true,
       label: context.tr('Bip, o ajudante do NewsHertz'),
       child: ExcludeSemantics(
+        // O Bip se mexe sem parar: sem a camada própria, repintaria a tela toda.
+        child: RepaintBoundary(
         child: AnimatedBuilder(
           animation: Listenable.merge([_idle, _talk]),
           builder: (context, _) {
@@ -111,6 +113,7 @@ class _BipAvatarState extends State<BipAvatar> with TickerProviderStateMixin {
               ),
             );
           },
+        ),
         ),
       ),
     );

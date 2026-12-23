@@ -12,6 +12,7 @@ import 'bip.dart';
 import 'glass_tab_bar.dart';
 import 'liquid_glass.dart';
 import 'primitives.dart';
+import 'streak_fire.dart';
 
 // ---------------------------------------------------------------------------
 // Tab bar flutuante
@@ -459,6 +460,17 @@ class OverlayHost extends StatelessWidget {
                         },
                       ),
               ),
+            ),
+          ),
+          Positioned.fill(
+            child: ValueListenableBuilder<int?>(
+              valueListenable: state.streakFire,
+              builder: (context, days, _) => days == null
+                  ? const SizedBox.shrink()
+                  : StreakFire(
+                      days: days,
+                      onDone: () => state.streakFire.value = null,
+                    ),
             ),
           ),
         ],

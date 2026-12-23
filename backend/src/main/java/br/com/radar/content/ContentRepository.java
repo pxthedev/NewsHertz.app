@@ -56,6 +56,7 @@ public class ContentRepository {
           tx.update(ref, "payload", json.write(payload));
           return null;
         });
+    cache.invalidateAll();
   }
 
   public void markSynopsisGenerated(String id) {
@@ -78,6 +79,7 @@ public class ContentRepository {
           tx.update(ref, "synopsisAt", time(Instant.now()));
           return null;
         });
+    cache.invalidateAll();
   }
 
   public void markSynopsisTried(String id) {
@@ -147,6 +149,7 @@ public class ContentRepository {
           tx.update(ref, "imageCheckedAt", time(Instant.now()));
           return null;
         });
+    cache.invalidateAll();
   }
 
   public List<Article> byIds(List<String> ids) {
@@ -232,6 +235,27 @@ public class ContentRepository {
     }
   }
 
+  /** Matérias guardadas do topo de cada feed (a página do app tem 20). */
+  static final int RECENT = 41;
+
+  /**
+   * Topo do feed "Para você" ou "Urgente". É igual para todos que seguem os mesmos tópicos, então
+   * uma consulta atende todos dentro da janela do {@link ContentCache}; matéria nova limpa o cache.
+   * A primeira página e o contador de novas saem da mesma lista e nunca se contradizem.
+   */
+  private List<Article> recent(String user, String filter, boolean rumors, List<String> topics) {
+    return cache.feed(
+        filter + ":" + rumors + ":" + new TreeSet<>(topics),
+        () ->
+            store
+                .query(
+                    ordered(queries(user, filter, rumors, null, null, topics).getFirst())
+                        .limit(RECENT))
+                .stream()
+                .map(this::decode)
+                .toList());
+  }
+
   public Page<Article> feed(
       String user,
       String filter,
@@ -241,6 +265,11 @@ public class ContentRepository {
       String cursor,
       int limit,
       List<String> topics) {
+    if (cursor == null
+        && category == null
+        && (company == null || company.isBlank())
+        && !filter.equals("following")
+        && limit < RECENT) return page(recent(user, filter, rumors, topics), limit);
     var unique = new HashMap<String, Article>();
     // Validar cursor também quando o usuário ainda não segue nada.
     if (cursor != null) cursor(ordered(base(rumors)), cursor);
@@ -252,6 +281,10 @@ public class ContentRepository {
             .sorted(
                 Comparator.comparing(Article::publishedAt).thenComparing(Article::id).reversed())
             .toList();
+    return page(ordered, limit);
+  }
+
+  private static Page<Article> page(List<Article> ordered, int limit) {
     boolean more = ordered.size() > limit;
     var items = ordered.subList(0, Math.min(limit, ordered.size()));
     String next = null;
@@ -268,6 +301,12 @@ public class ContentRepository {
 
   public int newCount(
       String user, String filter, boolean rumors, Instant since, List<String> topics) {
+    if (!filter.equals("following")) {
+      var recent = recent(user, filter, rumors, topics);
+      int newer = (int) recent.stream().filter(a -> a.publishedAt().isAfter(since)).count();
+      // Só vai ao banco se a lista guardada não alcança a data pedida.
+      if (newer < RECENT) return newer;
+    }
     var queries = queries(user, filter, rumors, null, null, topics);
     if (queries.size() == 1)
       return Math.toIntExact(

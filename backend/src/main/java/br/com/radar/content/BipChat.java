@@ -176,6 +176,9 @@ public class BipChat {
       if (!"user".equals(role) && !"bip".equals(role))
         throw ApiException.invalid("Papel de mensagem inválido.");
       String text = message.text().strip();
+      // A resposta do Bip pode passar do limite de quem escreve: corta em vez de travar a conversa.
+      if ("bip".equals(role) && text.codePointCount(0, text.length()) > MAX_TEXT)
+        text = text.substring(0, text.offsetByCodePoints(0, MAX_TEXT)).strip();
       if (text.isEmpty() || text.codePointCount(0, text.length()) > MAX_TEXT)
         throw ApiException.invalid("Cada mensagem deve ter de 1 a " + MAX_TEXT + " caracteres.");
       result.add(Map.of("from", role, "text", text));

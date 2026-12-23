@@ -84,6 +84,155 @@ class MockRepository extends RadarRepository {
     throw const RepoException('Comentário indisponível.');
   }
 
+  // ---- Comunidade (em memória; os ids crescem com o tempo)
+  final List<CommunityPost> _community = [
+    CommunityPost(
+        id: '3',
+        authorId: 'mock-ana',
+        author: 'Ana Lima',
+        authorVerified: true,
+        accent: 'purple',
+        body:
+            'Testei o novo modelo da OpenAI no trabalho hoje. Pra revisar código melhorou demais, mas ainda erra feio em SQL. Mais alguém?',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 12)),
+        likeCount: 8,
+        replyCount: 1),
+    CommunityPost(
+        id: '2',
+        authorId: 'mock-ana',
+        author: 'Ana Lima',
+        parentId: '3',
+        accent: 'purple',
+        body: 'Spoiler: o JOIN continua sendo meu trabalho.',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 9)),
+        likeCount: 2),
+    CommunityPost(
+        id: '1',
+        authorId: 'mock-caio',
+        author: 'Caio Souza',
+        accent: 'teal',
+        body: 'Qual placa de vídeo vocês comprariam hoje pra rodar IA em casa?',
+        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+        likeCount: 3),
+  ];
+  final _communityFollows = <String>{};
+  int _communitySequence = 3;
+
+  CommunityPage _communityPage(bool Function(CommunityPost) test) =>
+      (items: _community.where(test).toList(), nextCursor: null);
+
+  int _communityIndex(String id) {
+    final index = _community.indexWhere((p) => p.id == id);
+    if (index < 0) throw const RepoException('Publicação indisponível.');
+    return index;
+  }
+
+  @override
+  Future<CommunityPage> communityFeed(
+      {bool following = false, String? before}) async {
+    _checkOnline();
+    return _communityPage((p) =>
+        p.parentId == null &&
+        (!following || p.mine || _communityFollows.contains(p.authorId)));
+  }
+
+  @override
+  Future<CommunityPost> communityPost(String id) async =>
+      _community[_communityIndex(id)];
+
+  @override
+  Future<CommunityPage> communityReplies(String postId,
+      {String? after}) async {
+    final page = _communityPage((p) => p.parentId == postId);
+    return (items: page.items.reversed.toList(), nextCursor: null);
+  }
+
+  @override
+  Future<CommunityPost> postCommunity(String body, {String? parentId}) async {
+    _checkOnline();
+    final profile = await me();
+    final post = CommunityPost(
+        id: '${++_communitySequence}',
+        parentId: parentId,
+        authorId: profile.id,
+        author: profile.name,
+        body: body,
+        createdAt: DateTime.now(),
+        mine: true);
+    if (parentId != null) {
+      final i = _communityIndex(parentId);
+      _community[i] =
+          _community[i].copyWith(replyCount: _community[i].replyCount + 1);
+    }
+    _community.insert(0, post);
+    return post;
+  }
+
+  @override
+  Future<void> deleteCommunityPost(String id) async {
+    final post = _community[_communityIndex(id)];
+    _community.removeWhere((p) => p.id == id || p.parentId == id);
+    final parent = _community.indexWhere((p) => p.id == post.parentId);
+    if (parent >= 0) {
+      _community[parent] = _community[parent]
+          .copyWith(replyCount: _community[parent].replyCount - 1);
+    }
+  }
+
+  @override
+  Future<int> setCommunityLike(String id, bool liked) async {
+    final i = _communityIndex(id);
+    final post = _community[i];
+    if (post.liked != liked) {
+      _community[i] = post.copyWith(
+          liked: liked, likeCount: post.likeCount + (liked ? 1 : -1));
+    }
+    return _community[i].likeCount;
+  }
+
+  @override
+  Future<void> reportCommunityPost(String id, String reason) async =>
+      _community.removeAt(_communityIndex(id));
+
+  @override
+  Future<CommunityProfile> communityProfile(String userId) async {
+    final profile = await me();
+    final mine = userId == profile.id;
+    final posts = _community.where((p) => p.authorId == userId);
+    if (!mine && posts.isEmpty) {
+      throw const RepoException('Perfil indisponível.', statusCode: 404);
+    }
+    final followed = _communityFollows.contains(userId);
+    return CommunityProfile(
+        id: userId,
+        name: mine ? profile.name : posts.first.author,
+        bio: mine ? '' : 'Vivo de tecnologia e café.',
+        accent: mine ? null : posts.first.accent,
+        verified: posts.any((p) => p.authorVerified),
+        mine: mine,
+        posts: posts.where((p) => p.parentId == null).length,
+        followers: (mine ? 0 : 41) + (followed ? 1 : 0),
+        following: mine ? _communityFollows.length : 17,
+        followedByMe: followed);
+  }
+
+  @override
+  Future<CommunityPage> communityUserPosts(String userId,
+          {String? before}) async =>
+      _communityPage((p) => p.authorId == userId && p.parentId == null);
+
+  @override
+  Future<int> setCommunityFollow(String userId, bool follow) async {
+    follow ? _communityFollows.add(userId) : _communityFollows.remove(userId);
+    return (await communityProfile(userId)).followers;
+  }
+
+  @override
+  Future<void> blockCommunityUser(String userId) async {
+    _communityFollows.remove(userId);
+    _community.removeWhere((p) => p.authorId == userId);
+  }
+
   final Map<String, SavedEntry> _saved = {
     for (final (i, id) in mockSavedIds.indexed)
       id: SavedEntry(
@@ -355,9 +504,6 @@ class MockRepository extends RadarRepository {
 
   @override
   Future<void> setFollowing(String entityId, {required bool following}) async {}
-
-  @override
-  Future<void> joinWaitlist() async {}
 
   @override
   Future<void> registerWidgetDevice(String deviceId) async {}

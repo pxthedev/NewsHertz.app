@@ -730,10 +730,10 @@ const _translations = <String, (String, String)>{
     'Delete your account?',
     '¿Eliminar tu cuenta?',
   ),
-  'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas e comentários. Não dá para desfazer.':
+  'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas, comentários e publicações. Não dá para desfazer.':
       (
-    'This permanently deletes your profile, topics, saved articles, reading history, alerts and comments. It can’t be undone.',
-    'Esto borra para siempre tu perfil, temas, noticias guardadas, historial de lectura, alertas y comentarios. No se puede deshacer.',
+    'This permanently deletes your profile, topics, saved articles, reading history, alerts, comments and posts. It can’t be undone.',
+    'Esto borra para siempre tu perfil, temas, noticias guardadas, historial de lectura, alertas, comentarios y publicaciones. No se puede deshacer.',
   ),
   'Excluir conta permanentemente': (
     'Delete account permanently',
@@ -1065,5 +1065,181 @@ const _translations = <String, (String, String)>{
   'Não deu para baixar a atualização. Tenta de novo?': (
     'Couldn\'t download the update. Try again?',
     'No se pudo descargar la actualización. ¿Intentas de nuevo?',
+  ),
+  'Ao bloquear, vocês deixam de ver as publicações e os comentários um do outro. Dá para desbloquear em Perfil > Usuários bloqueados.': (
+    'Blocking hides your posts and comments from each other. You can unblock in Profile > Blocked users.',
+    'Al bloquear, dejan de ver las publicaciones y los comentarios del otro. Puedes desbloquear en Perfil > Usuarios bloqueados.',
+  ),
+  'Você não verá mais publicações de {name}.': (
+    'You won’t see posts from {name} anymore.',
+    'Ya no verás publicaciones de {name}.',
+  ),
+  'Excluir publicação?': (
+    'Delete this post?',
+    '¿Eliminar esta publicación?',
+  ),
+  'Excluir publicação': (
+    'Delete post',
+    'Eliminar publicación',
+  ),
+  'Denunciar publicação': (
+    'Report post',
+    'Denunciar publicación',
+  ),
+  'Obrigado. A publicação foi ocultada para você e será analisada pela nossa equipe em até 24 horas.': (
+    'Thank you. The post was hidden for you and our team will review it within 24 hours.',
+    'Gracias. La publicación se ocultó para ti y nuestro equipo la revisará en un plazo de 24 horas.',
+  ),
+  'Ver o perfil de {name}': (
+    'View {name}’s profile',
+    'Ver el perfil de {name}',
+  ),
+  'Nova publicação': (
+    'New post',
+    'Nueva publicación',
+  ),
+  'O que está acontecendo na tecnologia?': (
+    'What’s happening in tech?',
+    '¿Qué está pasando en la tecnología?',
+  ),
+  'Publicar': (
+    'Post',
+    'Publicar',
+  ),
+  'Meu perfil': (
+    'My profile',
+    'Mi perfil',
+  ),
+  'Seja a primeira pessoa a publicar': (
+    'Be the first to post',
+    'Sé la primera persona en publicar',
+  ),
+  'Conte uma novidade, dê sua opinião ou faça uma pergunta.': (
+    'Share some news, give your opinion or ask a question.',
+    'Cuenta una novedad, da tu opinión o haz una pregunta.',
+  ),
+  'Siga pessoas para ver as publicações delas aqui.': (
+    'Follow people to see their posts here.',
+    'Sigue a personas para ver sus publicaciones aquí.',
+  ),
+  'Publicação': (
+    'Post',
+    'Publicación',
+  ),
+  'Publicação indisponível': (
+    'Post unavailable',
+    'Publicación no disponible',
+  ),
+  'Ainda não há respostas. Que tal começar?': (
+    'No replies yet. Want to start?',
+    'Aún no hay respuestas. ¿Empiezas tú?',
+  ),
+  'Este perfil não está disponível.': (
+    'This profile isn’t available.',
+    'Este perfil no está disponible.',
+  ),
+  'Nenhuma publicação ainda': (
+    'No posts yet',
+    'Aún no hay publicaciones',
+  ),
+  'Seguir': (
+    'Follow',
+    'Seguir',
+  ),
+  'publicação': (
+    'post',
+    'publicación',
+  ),
+  'publicações': (
+    'posts',
+    'publicaciones',
+  ),
+  'seguidor': (
+    'follower',
+    'seguidor',
+  ),
+  'seguidores': (
+    'followers',
+    'seguidores',
+  ),
+  'seguindo': (
+    'following',
+    'siguiendo',
+  ),
+  'Histórico': (
+    'History',
+    'Historial',
+  ),
+  'Nova conversa': (
+    'New chat',
+    'Nueva conversación',
+  ),
+  'Apagar tudo': (
+    'Delete all',
+    'Borrar todo',
+  ),
+  'Apagar todas as conversas?': (
+    'Delete all chats?',
+    '¿Borrar todas las conversaciones?',
+  ),
+  'Isso não dá para desfazer.': (
+    'This can’t be undone.',
+    'Esto no se puede deshacer.',
+  ),
+  'Nenhuma conversa ainda': (
+    'No chats yet',
+    'Aún no hay conversaciones',
+  ),
+  'O que você conversar com o Bip fica guardado aqui, só neste aparelho.': (
+    'Your chats with Bip are kept here, on this device only.',
+    'Lo que hables con Bip se guarda aquí, solo en este dispositivo.',
+  ),
+  'Apagar esta conversa?': (
+    'Delete this chat?',
+    '¿Borrar esta conversación?',
+  ),
+  'Não consegui responder agora. Tenta de novo?': (
+    'I couldn’t answer right now. Try again?',
+    'No pude responder ahora. ¿Lo intentas de nuevo?',
+  ),
+  '{n} dias seguidos!': (
+    '{n} days in a row!',
+    '¡{n} días seguidos!',
+  ),
+  'Sua sequência tá pegando fogo!': (
+    'Your streak is on fire!',
+    '¡Tu racha está en llamas!',
+  ),
+  'Publique o que você pensa das novidades': (
+    'Post what you think about the news',
+    'Publica lo que piensas de las novedades',
+  ),
+  'Responda e curta outras publicações': (
+    'Reply to and like other posts',
+    'Responde y dale me gusta a otras publicaciones',
+  ),
+  'Siga pessoas e monte o seu feed': (
+    'Follow people and build your feed',
+    'Sigue a personas y arma tu feed',
+  ),
+  'Abriu': (
+    'Now open',
+    'Ya abrió',
+  ),
+  'Debata os furos com quem vive de tecnologia.': (
+    'Discuss the scoops with people who live and breathe tech.',
+    'Debate las primicias con quienes viven de la tecnología.',
+  ),
+  'Entrar na Comunidade': (
+    'Join the Community',
+    'Entrar en la Comunidad',
+  ),
+  'Publique, comente e siga quem vive de tecnologia.': (
+    'Post, comment and follow people who live and breathe tech.',
+    'Publica, comenta y sigue a quienes viven de la tecnología.',
+  ),
+  'O login com o Google não foi concluído. Toque de novo para entrar pelo navegador.': (
+    'Google sign-in wasn’t completed. Tap again to sign in with the browser.',
+    'El acceso con Google no se completó. Toca de nuevo para entrar con el navegador.',
   ),
 };

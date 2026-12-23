@@ -2,12 +2,13 @@ import '../l10n/app_copy.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/primitives.dart';
 import '../widgets/system.dart';
 
-/// 19 · Teaser da comunidade. A regra de 14 dias fica em [AppState.canShowCommunityTeaser].
+/// 19 · Convite para a Comunidade. A regra de 14 dias fica em [AppState.canShowCommunityTeaser].
 Future<void> showCommunitySheet(BuildContext context) {
   AppScope.read(context).markCommunityTeaserShown();
   return showRSheet<void>(context, builder: (_) => const CommunitySheet());
@@ -18,11 +19,10 @@ class CommunitySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
     const benefits = [
-      (Icons.group_outlined, 'Discussões por tópico, com especialistas'),
-      (Icons.star_border_rounded, 'Selo de fundador pros primeiros 1.000'),
-      (Icons.notifications_none, 'Aviso quando abrir pra você'),
+      (Icons.edit_outlined, 'Publique o que você pensa das novidades'),
+      (Icons.chat_bubble_outline_rounded, 'Responda e curta outras publicações'),
+      (Icons.group_outlined, 'Siga pessoas e monte o seu feed'),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -36,12 +36,12 @@ class CommunitySheet extends StatelessWidget {
           showPlus: true,
         ),
         const SizedBox(height: 16),
-        const TintPill('Lista de espera', icon: Icons.auto_awesome),
+        const TintPill('Abriu', icon: Icons.auto_awesome),
         const SizedBox(height: 12),
         Semantics(header: true, child: Text(context.tr('Comunidade NewsHertz'), style: RText.title2, textAlign: TextAlign.center)),
         const SizedBox(height: 8),
         Text(
-          'Debata os furos com quem vive de tecnologia. Entre na lista e ganhe acesso antecipado.',
+          context.tr('Debata os furos com quem vive de tecnologia.'),
           textAlign: TextAlign.center,
           style: RText.subheadline.withColor(RColors.textSecondary),
         ),
@@ -59,7 +59,7 @@ class CommunitySheet extends StatelessWidget {
                     children: [
                       Icon(b.$1, size: 20, color: RColors.radar),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(b.$2, style: RText.subheadline)),
+                      Expanded(child: Text(context.tr(b.$2), style: RText.subheadline)),
                     ],
                   ),
                 ),
@@ -68,14 +68,11 @@ class CommunitySheet extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         RButton(
-          state.communityJoined ? 'Você já está na lista' : 'Entrar na lista',
-          onPressed: state.communityJoined
-              ? null
-              : () {
-                  state.joinCommunity();
-                  Navigator.of(context).pop();
-                  state.showToast('Você está na lista. A gente avisa quando abrir.');
-                },
+          'Entrar na Comunidade',
+          onPressed: () {
+            Navigator.of(context).pop();
+            Routes.push(Routes.community);
+          },
         ),
         const SizedBox(height: 4),
         RButton('Agora não', kind: RButtonKind.text, onPressed: () => Navigator.of(context).pop()),

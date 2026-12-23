@@ -326,6 +326,7 @@ class _FeedSkeletonState extends State<FeedSkeleton>
   late final AnimationController _c = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 900))
     ..repeat(reverse: true);
+  late final Animation<double> _pulse = Tween(begin: 0.6, end: 1.0).animate(_c);
 
   @override
   void dispose() {
@@ -337,11 +338,12 @@ class _FeedSkeletonState extends State<FeedSkeleton>
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Carregando notícias',
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) {
-          final color =
-              Color.lerp(RColors.bgCard, RColors.bgElevated, _c.value)!;
+      // Só a opacidade muda; os blocos são montados uma vez.
+      child: RepaintBoundary(
+        child: FadeTransition(
+          opacity: _pulse,
+          child: Builder(builder: (context) {
+          const color = RColors.bgElevated;
           Widget box(double w, double h) => Container(
                 width: w,
                 height: h,
@@ -382,7 +384,8 @@ class _FeedSkeletonState extends State<FeedSkeleton>
                 ),
             ],
           );
-        },
+        }),
+        ),
       ),
     );
   }

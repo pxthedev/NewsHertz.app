@@ -58,6 +58,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       Semantics(header: true, child: Text(context.tr('Explorar'), style: RText.largeTitle)),
       const SizedBox(height: 14),
       const _SearchFieldButton(),
+      const SizedBox(height: RSpace.l),
+      const _CommunityCard(),
       const SizedBox(height: _sectionGap),
     ];
     if (data == null) {
@@ -169,6 +171,37 @@ class _SearchFieldButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Entrada da Comunidade.
+class _CommunityCard extends StatelessWidget {
+  const _CommunityCard();
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        pressedScale: 0.98,
+        onTap: () => Routes.push(Routes.community),
+        child: RCard(
+          child: Row(
+            children: [
+              const IconTile(icon: TablerIcons.messages, color: RColors.radar, size: 44),
+              const SizedBox(width: RSpace.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('Comunidade'), style: RText.headline),
+                    const SizedBox(height: 2),
+                    Text(context.tr('Publique, comente e siga quem vive de tecnologia.'),
+                        style: RText.footnote.withColor(RColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const Icon(TablerIcons.chevron_right, size: 20, color: RColors.textTertiary),
+            ],
+          ),
+        ),
+      );
 }
 
 /// Linha do ranking: número grande à esquerda (o 1º em limão), título e

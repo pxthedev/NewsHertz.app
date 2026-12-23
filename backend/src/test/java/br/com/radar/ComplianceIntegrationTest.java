@@ -294,6 +294,195 @@ class ComplianceIntegrationTest {
     return null;
   }
 
+  @Test
+  void communityPostsRepliesLikesAndFollows() throws Exception {
+    String ana = register("Ana"), bia = register("Bia");
+    String anaId = id(ana), biaId = id(bia);
+
+    // Sessão sem conta lê, mas não participa.
+    getJson("/v1/community/posts", anonymous);
+    send(post("/v1/community/posts"), anonymous, Map.of("body", "Oi"))
+        .andExpect(status().isForbidden());
+    send(post("/v1/community/posts"), ana, Map.of("body", "   "))
+        .andExpect(status().isBadRequest());
+    send(post("/v1/community/posts"), ana, Map.of("body", "a".repeat(501)))
+        .andExpect(status().isBadRequest());
+    send(post("/v1/community/posts"), ana, Map.of("body", "Que p0rr4 é essa"))
+        .andExpect(status().isUnprocessableEntity());
+
+    String first = communityPost(ana, "  Primeira publicação ", null);
+    String reply = communityPost(bia, "Boa!", first);
+    send(post("/v1/community/posts"), ana, Map.of("body", "x", "parentId", Long.parseLong(reply)))
+        .andExpect(status().isBadRequest());
+    var seen = getJson("/v1/community/posts/" + first, bia);
+    assertThat(seen.get("body").asText()).isEqualTo("Primeira publicação");
+    assertThat(seen.get("replyCount").asInt()).isEqualTo(1);
+    assertThat(seen.get("mine").asBoolean()).isFalse();
+    assertThat(ids("/v1/community/posts/" + first + "/replies", ana)).containsExactly(reply);
+    // Respostas não aparecem soltas no feed nem no perfil.
+    assertThat(ids("/v1/community/posts", ana)).contains(first).doesNotContain(reply);
+    assertThat(ids("/v1/community/users/" + biaId + "/posts", ana)).isEmpty();
+
+    // Curtir duas vezes conta uma.
+    for (int i = 0; i < 2; i++)
+      auth(put("/v1/community/posts/" + first + "/like"), bia)
+          .andExpect(jsonPath("$.likeCount").value(1));
+    auth(delete("/v1/community/posts/" + first + "/like"), bia)
+        .andExpect(jsonPath("$.likeCount").value(0));
+
+    // Seguir.
+    assertThat(ids("/v1/community/posts?feed=following", bia)).isEmpty();
+    auth(put("/v1/community/users/" + biaId + "/follow"), bia).andExpect(status().isBadRequest());
+    auth(put("/v1/community/users/ninguem/follow"), bia).andExpect(status().isNotFound());
+    for (int i = 0; i < 2; i++)
+      auth(put("/v1/community/users/" + anaId + "/follow"), bia)
+          .andExpect(jsonPath("$.followers").value(1));
+    assertThat(ids("/v1/community/posts?feed=following", bia)).containsExactly(first);
+    var profile = getJson("/v1/community/users/" + anaId, bia);
+    assertThat(profile.get("followedByMe").asBoolean()).isTrue();
+    assertThat(profile.get("posts").asInt()).isEqualTo(1);
+    assertThat(profile.has("email")).isFalse();
+    auth(delete("/v1/community/users/" + anaId + "/follow"), bia)
+        .andExpect(jsonPath("$.followers").value(0));
+
+    // Só quem publicou apaga; as respostas vão junto.
+    auth(delete("/v1/community/posts/" + first), bia).andExpect(status().isNotFound());
+    auth(delete("/v1/community/posts/" + first), ana).andExpect(status().isNoContent());
+    auth(get("/v1/community/posts/" + reply), bia).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void communityPagesWithoutRepeatingAndLimitsTheRate() throws Exception {
+    String ana = register("Ana");
+    String anaId = id(ana);
+    jdbc.update(
+        "insert into fionova.community_posts (author_id, body, created_at)"
+            + " select ?, 'Post ' || n, now() - interval '1 hour' from generate_series(1, 25) n",
+        anaId);
+    String posts = "/v1/community/users/" + anaId + "/posts";
+    var page = getJson(posts, ana);
+    assertThat(page.get("items").size()).isEqualTo(20);
+    var all = new HashSet<>(ids(posts, ana));
+    var rest = getJson(posts + "?before=" + page.get("nextCursor").asText(), ana);
+    assertThat(rest.get("items").size()).isEqualTo(5);
+    assertThat(rest.path("nextCursor").isNull() || rest.path("nextCursor").isMissingNode())
+        .isTrue();
+    rest.get("items").forEach(i -> all.add(i.get("id").asText()));
+    assertThat(all).hasSize(25);
+
+    for (int i = 0; i < 6; i++) communityPost(ana, "Rápida " + i, null);
+    send(post("/v1/community/posts"), ana, Map.of("body", "Mais uma"))
+        .andExpect(status().isTooManyRequests());
+  }
+
+  @Test
+  void communityIsModeratedBlockedAndErasedWithTheAccount() throws Exception {
+    String ana = register("Ana"), bia = register("Bia"), caio = register("Caio");
+    String davi = register("Davi");
+    String anaId = id(ana), biaId = id(bia);
+    String post = communityPost(ana, "Publicação da Ana", null);
+    String url = "/v1/community/posts/" + post;
+
+    send(post(url + "/report"), ana, Map.of("reason", "spam")).andExpect(status().isBadRequest());
+    send(post(url + "/report"), bia, Map.of("reason", "nada")).andExpect(status().isBadRequest());
+    for (int i = 0; i < 2; i++)
+      send(post(url + "/report"), bia, Map.of("reason", "spam")).andExpect(status().isNoContent());
+    // Some para quem denunciou e continua para os outros.
+    auth(get(url), bia).andExpect(status().isNotFound());
+    auth(get(url), caio).andExpect(status().isOk());
+    send(post(url + "/report"), caio, Map.of("reason", "ofensivo"))
+        .andExpect(status().isNoContent());
+    send(post(url + "/report"), davi, Map.of("reason", "outro")).andExpect(status().isNoContent());
+    auth(get(url), ana).andExpect(status().isNotFound());
+
+    auth(get("/v1/admin/community/reports"), ana).andExpect(status().isForbidden());
+    var report = getJson("/v1/admin/community/reports", admin);
+    var mine = new ArrayList<JsonNode>();
+    report.forEach(
+        r -> {
+          if (r.get("postId").asText().equals(post)) mine.add(r);
+        });
+    assertThat(mine).hasSize(1);
+    assertThat(mine.getFirst().get("reportCount").asInt()).isEqualTo(3);
+    assertThat(mine.getFirst().get("hidden").asBoolean()).isTrue();
+    auth(post("/v1/admin/community/posts/" + post + "/restore"), admin)
+        .andExpect(status().isNoContent());
+    auth(get(url), ana).andExpect(status().isOk());
+
+    // Bloquear desfaz o seguir e esconde os dois lados.
+    auth(put("/v1/community/users/" + anaId + "/follow"), bia).andExpect(status().isOk());
+    auth(put("/v1/community/users/" + biaId + "/follow"), ana).andExpect(status().isOk());
+    auth(post("/v1/community/users/" + anaId + "/block"), bia).andExpect(status().isNoContent());
+    auth(get("/v1/community/users/" + anaId), bia).andExpect(status().isNotFound());
+    auth(get("/v1/community/users/" + biaId), ana).andExpect(status().isNotFound());
+    assertThat(count("select count(*) from fionova.community_follows where follower_id = ?", biaId))
+        .isZero();
+
+    auth(put("/v1/community/users/" + anaId + "/follow"), caio).andExpect(status().isOk());
+    auth(put(url + "/like"), ana).andExpect(status().isOk());
+    auth(delete("/v1/me"), ana).andExpect(status().isNoContent());
+    for (String query :
+        List.of(
+            "community_posts where author_id = ?",
+            "community_likes where user_id = ?",
+            "community_reports where reporter_id = ?",
+            "community_follows where followed_id = ?",
+            "community_follows where follower_id = ?"))
+      assertThat(count("select count(*) from fionova." + query, anaId)).as(query).isZero();
+  }
+
+  @Test
+  void feedAndNewCountAgreeEvenPastTheSharedList() throws Exception {
+    String since = Instant.now().minusSeconds(61).toString();
+    for (int i = 0; i < 45; i++) publish("lote-" + UUID.randomUUID().toString().substring(0, 12));
+    String url = "/v1/feed/new-count?since=" + since;
+    long expected =
+        count(
+            "select count(*) from fionova.articles where (data->>'publishedAt')::timestamptz"
+                + " > ?::timestamptz and data->>'status' is distinct from 'DRAFT'",
+            since);
+    assertThat(expected).isGreaterThanOrEqualTo(45);
+    assertThat(getJson(url, anonymous).get("count").asLong()).isEqualTo(expected);
+    // Matéria nova aparece na hora: publicar limpa a lista guardada.
+    String latest = "ultima-" + UUID.randomUUID().toString().substring(0, 8);
+    publish(latest);
+    assertThat(getJson(url, anonymous).get("count").asLong()).isEqualTo(expected + 1);
+    var seen = new HashSet<String>();
+    var page = getJson("/v1/feed?limit=20", anonymous);
+    page.get("items").forEach(i -> assertThat(seen.add(i.get("id").asText())).isTrue());
+    assertThat(seen).contains(latest);
+    getJson("/v1/feed?limit=20&cursor=" + page.get("nextCursor").asText(), anonymous)
+        .get("items")
+        .forEach(i -> assertThat(seen.add(i.get("id").asText())).isTrue());
+    assertThat(seen).hasSize(40);
+  }
+
+  String communityPost(String token, String body, String parentId) throws Exception {
+    var input = new HashMap<String, Object>(Map.of("body", body));
+    if (parentId != null) input.put("parentId", Long.parseLong(parentId));
+    return json.readTree(
+            send(post("/v1/community/posts"), token, input)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .get("id")
+        .asText();
+  }
+
+  List<String> ids(String url, String token) throws Exception {
+    var ids = new ArrayList<String>();
+    getJson(url, token).get("items").forEach(i -> ids.add(i.get("id").asText()));
+    return ids;
+  }
+
+  ResultActions auth(
+      org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+      String token)
+      throws Exception {
+    return mvc.perform(request.header("Authorization", "Bearer " + token));
+  }
+
   String comment(String token, String body, String parentId) throws Exception {
     var input = new HashMap<String, Object>(Map.of("body", body));
     if (parentId != null) input.put("parentId", Long.parseLong(parentId));

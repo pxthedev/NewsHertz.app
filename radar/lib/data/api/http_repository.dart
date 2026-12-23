@@ -226,6 +226,87 @@ class HttpRepository extends RadarRepository {
     await api.delete('/v1/me/blocks/${Uri.encodeComponent(userId)}');
   }
 
+  // ---- Comunidade
+  static String _post(String id) =>
+      '/v1/community/posts/${Uri.encodeComponent(id)}';
+  static String _person(String id) =>
+      '/v1/community/users/${Uri.encodeComponent(id)}';
+
+  Future<CommunityPage> _communityPage(
+      String path, Map<String, Object?> query) async {
+    final result = await _get(path, query);
+    return (
+      items: result.objects('items').map(CommunityPost.fromJson).toList(),
+      nextCursor: result.strOrNull('nextCursor'),
+    );
+  }
+
+  @override
+  Future<CommunityPage> communityFeed(
+          {bool following = false, String? before}) =>
+      _communityPage('/v1/community/posts',
+          {'feed': following ? 'following' : 'all', 'before': before});
+
+  @override
+  Future<CommunityPost> communityPost(String id) async =>
+      CommunityPost.fromJson(await _get(_post(id)));
+
+  @override
+  Future<CommunityPage> communityReplies(String postId, {String? after}) =>
+      _communityPage('${_post(postId)}/replies', {'after': after});
+
+  @override
+  Future<CommunityPost> postCommunity(String body, {String? parentId}) async {
+    _checkOnline();
+    return CommunityPost.fromJson(await api.post('/v1/community/posts',
+            body: {'body': body, if (parentId != null) 'parentId': parentId})
+        as Json);
+  }
+
+  @override
+  Future<void> deleteCommunityPost(String id) async {
+    _checkOnline();
+    await api.delete(_post(id));
+  }
+
+  @override
+  Future<int> setCommunityLike(String id, bool liked) async {
+    _checkOnline();
+    final path = '${_post(id)}/like';
+    final result =
+        (liked ? await api.put(path) : await api.delete(path)) as Json;
+    return result.integer('likeCount');
+  }
+
+  @override
+  Future<void> reportCommunityPost(String id, String reason) async {
+    _checkOnline();
+    await api.post('${_post(id)}/report', body: {'reason': reason});
+  }
+
+  @override
+  Future<CommunityProfile> communityProfile(String userId) async =>
+      CommunityProfile.fromJson(await _get(_person(userId)));
+
+  @override
+  Future<CommunityPage> communityUserPosts(String userId, {String? before}) =>
+      _communityPage('${_person(userId)}/posts', {'before': before});
+
+  @override
+  Future<int> setCommunityFollow(String userId, bool follow) async {
+    _checkOnline();
+    final path = '${_person(userId)}/follow';
+    final result =
+        (follow ? await api.put(path) : await api.delete(path)) as Json;
+    return result.integer('followers');
+  }
+
+  @override
+  Future<void> blockCommunityUser(String userId) async {
+    _checkOnline();
+    await api.post('${_person(userId)}/block');
+  }
+
   @override
   Future<ArticleTranslation> translateArticle(
           String id, String language) async =>
@@ -377,9 +458,6 @@ class HttpRepository extends RadarRepository {
       following
           ? api.put('/v1/me/following/$entityId')
           : api.delete('/v1/me/following/$entityId');
-
-  @override
-  Future<void> joinWaitlist() => api.post('/v1/waitlist/community');
 
   @override
   Future<void> registerWidgetDevice(String deviceId) =>

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -20,6 +21,10 @@ class SupabaseBridge {
   SupabaseBridge._();
   static bool ready = false;
   static Future<void>? _googleReady;
+
+  /// O login nativo do Google não funcionou neste aparelho: os próximos usam o
+  /// navegador, que não depende da assinatura do APK cadastrada no Google.
+  static bool _googleByBrowser = false;
   static Future<void> initialize() async {
     const url = String.fromEnvironment('SUPABASE_URL');
     const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -64,7 +69,41 @@ class SupabaseBridge {
         _configured('web') != null &&
         (defaultTargetPlatform == TargetPlatform.android ||
             (defaultTargetPlatform == TargetPlatform.iOS &&
-                _configured('ios') != null))) {
+                _configured('ios') != null)) &&
+        !_googleByBrowser) {
+      try {
+        return await _nativeGoogle(auth);
+      } on Object catch (error) {
+        // "canceled" também é o que o Android devolve quando o app não está
+        // cadastrado no Google Cloud, então a próxima tentativa troca de caminho.
+        final replace = browserCanReplace(error);
+        _googleByBrowser = replace ||
+            (error is GoogleSignInException &&
+                error.code == GoogleSignInExceptionCode.canceled);
+        if (!replace) rethrow;
+        debugPrint('[auth] Google nativo falhou, usando o navegador: $error');
+      }
+    }
+    return _browser(auth, apple: apple);
+  }
+
+  /// Falhas do login nativo que não são desistência nem falta de internet:
+  /// vale abrir o navegador na mesma hora.
+  @visibleForTesting
+  static bool browserCanReplace(Object error) => switch (error) {
+        GoogleSignInException(:final code, :final description) => switch (
+              code) {
+            GoogleSignInExceptionCode.canceled =>
+              (description ?? '').toLowerCase().contains('reauth'),
+            GoogleSignInExceptionCode.interrupted => false,
+            _ => true,
+          },
+        AuthRetryableFetchException() => false,
+        AuthException() || PlatformException() || RepoException() => true,
+        _ => false,
+      };
+
+  static Future<String> _nativeGoogle(GoTrueClient auth) async {
       _googleReady ??= GoogleSignIn.instance.initialize(
         clientId: defaultTargetPlatform == TargetPlatform.iOS
             ? _configured('ios')
@@ -89,7 +128,11 @@ class SupabaseBridge {
         throw const RepoException('Não foi possível concluir o login.');
       }
       return token;
-    }
+  }
+
+  /// Login pelo navegador, com retorno para o app.
+  static Future<String> _browser(GoTrueClient auth,
+      {required bool apple}) async {
     final completer = Completer<String>();
     final previous = auth.currentSession?.accessToken;
     final subscription = auth.onAuthStateChange.listen((event) {

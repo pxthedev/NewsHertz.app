@@ -219,6 +219,7 @@ public class SecurityConfig {
             "/v1/admin/sessions",
             "/v1/admin/comment-reports",
             "/v1/admin/comments/**",
+            "/v1/admin/community/**",
             "/v1/auth/login",
             "/v1/auth/refresh",
             "/v1/auth/logout",

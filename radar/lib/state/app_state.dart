@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/bip_history.dart';
 import '../data/json.dart';
 import '../data/api/http_repository.dart';
 import '../data/local_store.dart';
@@ -158,9 +159,48 @@ class AppState extends ChangeNotifier {
   bool? aiConsentChoice;
   bool get aiConsent => aiConsentChoice == true;
 
-  // Overlays globais (toast e banner urgente)
+  // Conversas com o Bip, da mais recente para a mais antiga
+  static const maxBipConversations = 30;
+  final List<BipConversation> _bip = [];
+  List<BipConversation> get bipHistory =>
+      [for (final c in _bip) if (c.hasAnswer) c];
+  bool hasBip(BipConversation c) => _bip.contains(c);
+
+  /// Guarda a conversa no aparelho. Só entra na lista com [start]: a resposta
+  /// que chega depois de a pessoa apagar a conversa (ou sair da conta) não a
+  /// traz de volta.
+  void saveBip(BipConversation c, {bool start = false}) {
+    if (_disposed || (!start && !_bip.contains(c))) return;
+    c.updatedAt = DateTime.now();
+    _bip
+      ..remove(c)
+      ..insert(0, c);
+    if (_bip.length > maxBipConversations) _bip.removeLast();
+    _bipChanged();
+  }
+
+  void deleteBip(BipConversation c) {
+    _bip.remove(c);
+    _bipChanged();
+  }
+
+  void clearBip() {
+    _bip.clear();
+    _bipChanged();
+  }
+
+  void _bipChanged() {
+    unawaited(store?.writeBipHistory(_bip));
+    notifyListeners();
+  }
+
+  // Overlays globais (toast, banner urgente e fogo da sequência)
   final toast = ValueNotifier<ToastData?>(null);
   final banner = ValueNotifier<Article?>(null);
+
+  /// Dias de sequência que o fogo está comemorando na tela (a cada 10).
+  final streakFire = ValueNotifier<int?>(null);
+  String? _streakFireDay;
   Timer? _toastTimer;
   Timer? _bannerTimer;
   Timer? _persistTimer;
@@ -233,6 +273,9 @@ class AppState extends ChangeNotifier {
 
   /// Lê o estado salvo no aparelho. Rápido; chame antes do runApp.
   void restore() {
+    _bip
+      ..clear()
+      ..addAll(store?.bipHistory() ?? const []);
     final j = store?.readState();
     if (j == null) return;
     try {
@@ -321,6 +364,9 @@ class AppState extends ChangeNotifier {
     alerts.clear();
     followedEntities.clear();
     recentSearches.clear();
+    _bip.clear();
+    _streakFireDay = null;
+    streakFire.value = null;
     topics
       ..clear()
       ..addAll(
@@ -434,6 +480,7 @@ class AppState extends ChangeNotifier {
             communityTeaserShownAt?.toUtc().toIso8601String(),
         'articlesOpened': articlesOpened,
         'ratingAsked': ratingAsked,
+        if (_streakFireDay != null) 'streakFireDay': _streakFireDay,
         if (aiConsentChoice != null) 'aiConsent': aiConsentChoice,
       };
 
@@ -497,6 +544,7 @@ class AppState extends ChangeNotifier {
         : j.date('communityTeaserShownAt');
     articlesOpened = j.integer('articlesOpened', fallback: 0);
     ratingAsked = j.boolean('ratingAsked');
+    _streakFireDay = j.strOrNull('streakFireDay');
     final ai = j['aiConsent'];
     aiConsentChoice = ai is bool ? ai : null;
   }
@@ -632,9 +680,20 @@ class AppState extends ChangeNotifier {
     } else if (isNew) {
       week = _withLocalRead(week, scoop: result.scoop);
     }
+    if (isNew) _celebrateStreak();
     _schedulePersist();
     notifyListeners();
     return result;
+  }
+
+  /// Fogo na tela a cada 10 dias de sequência, uma vez no dia.
+  void _celebrateStreak() {
+    final days = week.streakDays;
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month}-${now.day}';
+    if (days <= 0 || days % 10 != 0 || _streakFireDay == today) return;
+    _streakFireDay = today;
+    streakFire.value = days;
   }
 
   /// Sem backend (modo demonstração): soma a leitura de hoje localmente.
@@ -736,7 +795,7 @@ class AppState extends ChangeNotifier {
     _schedulePersist();
   }
 
-  /// Teaser da comunidade: no máximo uma vez a cada 14 dias.
+  /// Convite para a Comunidade: no máximo uma vez a cada 14 dias.
   bool get canShowCommunityTeaser =>
       !communityJoined &&
       (communityTeaserShownAt == null ||
@@ -747,12 +806,12 @@ class AppState extends ChangeNotifier {
     _schedulePersist();
   }
 
-  void joinCommunity() {
+  /// Quem já abriu a Comunidade não precisa mais do convite.
+  void openedCommunity() {
+    if (communityJoined) return;
     communityJoined = true;
-    Analytics.log('community_waitlist_joined');
-    HapticFeedback.mediumImpact();
-    notifyListeners();
-    _sync(repo.joinWaitlist);
+    Analytics.log('community_opened');
+    _schedulePersist();
   }
 
   // ---- Overlays
@@ -791,6 +850,7 @@ class AppState extends ChangeNotifier {
     _prefsTimer?.cancel();
     toast.dispose();
     banner.dispose();
+    streakFire.dispose();
     super.dispose();
   }
 }

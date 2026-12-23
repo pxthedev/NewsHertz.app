@@ -121,6 +121,23 @@ abstract class RadarRepository {
   Future<List<BlockedUser>> blockedUsers() async => const [];
   Future<void> unblockUser(String userId) async {}
 
+  // ---- Comunidade
+  Future<CommunityPage> communityFeed({bool following = false, String? before});
+  Future<CommunityPost> communityPost(String id);
+  Future<CommunityPage> communityReplies(String postId, {String? after});
+  Future<CommunityPost> postCommunity(String body, {String? parentId});
+  Future<void> deleteCommunityPost(String id);
+  Future<int> setCommunityLike(String id, bool liked);
+
+  /// [reason]: spam, ofensivo, assedio ou outro.
+  Future<void> reportCommunityPost(String id, String reason);
+  Future<CommunityProfile> communityProfile(String userId);
+  Future<CommunityPage> communityUserPosts(String userId, {String? before});
+
+  /// Devolve quantas pessoas seguem [userId] depois da mudança.
+  Future<int> setCommunityFollow(String userId, bool follow);
+  Future<void> blockCommunityUser(String userId);
+
   Future<ArticleTranslation> translateArticle(
           String id, String language) async =>
       throw const RepoException('Tradução indisponível.');
@@ -163,8 +180,6 @@ abstract class RadarRepository {
   Future<void> setSaved(String articleId,
       {required bool saved, double? progress, bool? archived});
   Future<void> setFollowing(String entityId, {required bool following});
-  Future<void> joinWaitlist();
-
   /// Liga o aparelho (identifierForVendor do iPhone) à conta, para o widget
   /// da sequência buscar os números sem login.
   Future<void> registerWidgetDevice(String deviceId);

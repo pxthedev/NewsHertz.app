@@ -31,8 +31,7 @@ public final class Plans {
   public static final int BIP_DAILY_PRO = BIP_DAILY_FREE + 30;
 
   /**
-   * Áudio-notícias por dia: cada matéria diferente conta uma vez (ouvir de novo a mesma não
-   * gasta).
+   * Áudio-notícias por dia: cada matéria diferente conta uma vez (ouvir de novo a mesma não gasta).
    */
   public static final int AUDIO_DAILY_FREE = 3;
 

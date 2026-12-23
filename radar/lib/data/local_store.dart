@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bip_history.dart';
 import 'json.dart';
 import 'credential_vault.dart';
 import 'models.dart';
@@ -44,6 +45,7 @@ class LocalStore {
   static const _kToken = 'api_token';
   static const _kFeed = 'feed_cache.v1';
   static const _kSavedArticles = 'saved_articles.v1';
+  static const _kBip = 'bip_history.v1';
 
   Json? _readJson(String key) {
     final raw = _p.getString(key);
@@ -65,6 +67,22 @@ class LocalStore {
 
   Json? readState() => _readJson(_kState);
   Future<void> writeState(Json state) => _writeJson(_kState, state);
+
+  // ---- Conversas com o Bip (só neste aparelho)
+  List<BipConversation> bipHistory() {
+    try {
+      return _readJson(_kBip)
+              ?.objects('items')
+              .map(BipConversation.fromJson)
+              .toList() ??
+          [];
+    } on Object {
+      return [];
+    }
+  }
+
+  Future<void> writeBipHistory(List<BipConversation> items) => _writeJson(
+      _kBip, {'items': [for (final c in items) if (c.hasAnswer) c.toJson()]});
 
   // ---- Token da API
   String? get token => _credentials['token'] as String?;
@@ -93,7 +111,7 @@ class LocalStore {
   }
 
   Future<void> clearUserData() async {
-    for (final key in [_kState, _kFeed, _kSavedArticles]) {
+    for (final key in [_kState, _kFeed, _kSavedArticles, _kBip]) {
       await _p.remove(key);
     }
   }

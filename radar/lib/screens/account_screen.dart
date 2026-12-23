@@ -85,9 +85,11 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       await task();
     } on GoogleSignInException catch (e) {
-      if (mounted && e.code != GoogleSignInExceptionCode.canceled) {
-        setState(() =>
-            _error = 'Não foi possível entrar com Google. Tente novamente.');
+      if (mounted) {
+        setState(() => e.code == GoogleSignInExceptionCode.canceled
+            ? _message =
+                'O login com o Google não foi concluído. Toque de novo para entrar pelo navegador.'
+            : _error = 'Não foi possível entrar com Google. Tente novamente.');
       }
     } on SignInWithAppleAuthorizationException catch (e) {
       if (mounted && e.code != AuthorizationErrorCode.canceled) {

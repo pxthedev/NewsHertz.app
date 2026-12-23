@@ -36,7 +36,7 @@ class _DeleteAccountButtonState extends State<DeleteAccountButton> {
           const SizedBox(height: 10),
           Text(
             sheet.tr(
-                'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas e comentários. Não dá para desfazer.'),
+                'Isso apaga para sempre seu perfil, tópicos, matérias salvas, histórico de leitura, alertas, comentários e publicações. Não dá para desfazer.'),
             style: RText.body.withColor(RColors.textSecondary),
           ),
           const SizedBox(height: 20),

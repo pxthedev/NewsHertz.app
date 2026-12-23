@@ -1,19 +1,24 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/bip_history.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_copy.dart';
+import '../routes.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/appear.dart';
 import '../widgets/bip.dart';
-import '../widgets/conversation.dart';
+import '../widgets/bip_chat.dart';
 import '../widgets/news.dart';
 import '../widgets/primitives.dart';
+import 'bip_history_screen.dart';
 
 /// Atalhos de pergunta, respondidos na hora com o próprio feed (sem IA).
 enum BipAsk {
@@ -28,37 +33,6 @@ enum BipAsk {
   final IconData icon;
 }
 
-/// Uma pergunta e a resposta do Bip. Textos dos atalhos ficam em português e
-/// são traduzidos na hora de mostrar; o que a pessoa escreve e o que o Gemini
-/// responde aparecem como vieram.
-class _Exchange {
-  _Exchange(this.question, {this.fromAsk = false});
-  final String question;
-  final bool fromAsk;
-  BipMood mood = BipMood.thinking;
-  String text = '';
-  bool translate = true;
-  Map<String, Object?> values = const {};
-  List<Article> articles = const [];
-  List<String> tips = const [];
-  bool pending = true;
-  bool failed = false;
-
-  void answer(BipMood mood, String text,
-      {Map<String, Object?> values = const {},
-      List<Article> articles = const [],
-      List<String> tips = const [],
-      bool translate = true}) {
-    this.mood = mood;
-    this.text = text;
-    this.values = values;
-    this.articles = articles;
-    this.tips = tips;
-    this.translate = translate;
-    pending = false;
-  }
-}
-
 const _tips = [
   'Toque no marcador de uma matéria pra salvar. Ela fica disponível até sem internet.',
   'Em Salvos, arraste uma matéria pro lado pra marcar como lida.',
@@ -66,10 +40,6 @@ const _tips = [
   'Em Perfil, escolha os tópicos que você segue e quais alertas quer receber.',
   'O selo "Primeiro no Brasil" mostra quando a gente deu a notícia antes de todo mundo.',
 ];
-
-/// Quantas falas anteriores vão junto para o servidor (o limite dele é 12).
-const _historyLimit = 12;
-const _maxText = 500;
 
 /// Aba do Bip: resumo do momento, atalhos e um bate-papo livre com ele.
 /// Os atalhos saem do feed; o bate-papo usa o Gemini no servidor.
@@ -86,7 +56,11 @@ class BipScreen extends StatefulWidget {
 class _BipScreenState extends State<BipScreen> {
   final _scroll = ScrollController();
   final _input = TextEditingController();
-  final List<_Exchange> _exchanges = [];
+  BipConversation _conversation = BipConversation();
+  List<BipExchange> get _exchanges => _conversation.exchanges;
+
+  /// Conversa reaberta do histórico: mostra só as falas.
+  bool _resumed = false;
   late final math.Random _random = widget.random ?? math.Random();
   Future<void>? _ready;
   HomeSummary? _home;
@@ -94,7 +68,6 @@ class _BipScreenState extends State<BipScreen> {
   List<Article> _all = const [];
   List<Article> _urgent = const [];
   bool _failed = false;
-  bool _sending = false;
   int _talking = 0;
 
   @override
@@ -154,76 +127,77 @@ class _BipScreenState extends State<BipScreen> {
   }
 
   Future<void> _ask(BipAsk ask) async {
-    if (_sending) return;
+    if (_conversation.waiting) return;
     HapticFeedback.selectionClick();
     await _ready;
     if (!mounted) return;
     final state = AppScope.read(context);
     setState(() {
       _exchanges
-          .add(_answerAsk(_Exchange(ask.label, fromAsk: true), ask, state));
+          .add(_answerAsk(BipExchange(ask.label, fromAsk: true), ask, state));
       _talking++;
     });
+    state.saveBip(_conversation, start: true);
     _scrollToEnd();
   }
 
   /// Manda o que a pessoa escreveu para o Bip (Gemini no servidor).
   Future<void> _send() async {
     final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _conversation.waiting) return;
     if (!await ensureAiConsent(context) || !mounted) return;
     final state = AppScope.read(context);
-    final history = <BipChatMessage>[
-      for (final e in _exchanges.where((e) => !e.pending && !e.failed)) ...[
-        BipChatMessage(e.fromAsk ? context.tr(e.question) : e.question),
-        BipChatMessage(e.translate ? context.tr(e.text, e.values) : e.text,
-            fromBip: true),
-      ],
-      BipChatMessage(text),
-    ];
-    final messages = history.length > _historyLimit
-        ? history.sublist(history.length - _historyLimit)
-        : history;
-    // O servidor quer a conversa começando por uma fala da pessoa.
-    if (messages.first.fromBip) messages.removeAt(0);
-    final exchange = _Exchange(text);
+    final conversation = _conversation;
+    final messages = bipMessages(context, conversation, text);
+    final exchange = BipExchange(text);
     HapticFeedback.selectionClick();
     setState(() {
-      _sending = true;
-      _exchanges.add(exchange);
+      conversation.exchanges.add(exchange);
       _input.clear();
     });
+    state.saveBip(conversation, start: true);
     _scrollToEnd();
-    try {
-      final reply = await Repo.instance.bipChat(messages,
-          language: state.language.code, topics: state.topics);
-      if (!mounted) return;
-      setState(() {
-        exchange.answer(
-            reply.articles.isEmpty ? BipMood.neutral : BipMood.happy,
-            reply.text,
-            articles: reply.articles,
-            translate: false);
-        _talking++;
-      });
-    } on RepoException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        exchange.failed = true;
-        exchange.answer(
-            BipMood.thinking,
-            e.offline
-                ? 'Tô sem internet agora. Quando a conexão voltar, me chama de novo!'
-                : e.message,
-            translate: e.offline);
-      });
-    } finally {
-      if (mounted) setState(() => _sending = false);
+    await answerWithBip(state, conversation, exchange, messages);
+    // A pessoa pode ter aberto outra conversa enquanto o Bip respondia.
+    if (!mounted || conversation != _conversation) return;
+    setState(() {
+      if (exchange.done) _talking++;
+    });
+    _scrollToEnd();
+  }
+
+  void _show(BipConversation conversation, {bool resumed = false}) {
+    setState(() {
+      _conversation = conversation;
+      _resumed = resumed;
+    });
+    if (resumed) {
       _scrollToEnd();
+    } else if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
     }
   }
 
-  _Exchange _answerAsk(_Exchange e, BipAsk ask, AppState state) {
+  Future<void> _openHistory() async {
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    final result = await Navigator.of(context).push<Object>(
+        CupertinoPageRoute<Object>(builder: (_) => const BipHistoryScreen()));
+    if (!mounted) return;
+    if (result is BipConversation) {
+      _show(result, resumed: true);
+    } else if (result is String) {
+      _show(BipConversation());
+      _input.text = result;
+      await _send();
+    } else if (_exchanges.isNotEmpty &&
+        !AppScope.read(context).hasBip(_conversation)) {
+      // A conversa aberta foi apagada no histórico.
+      _show(BipConversation());
+    }
+  }
+
+  BipExchange _answerAsk(BipExchange e, BipAsk ask, AppState state) {
     if (_failed && ask != BipAsk.help && ask != BipAsk.saved) {
       return e
         ..answer(BipMood.thinking,
@@ -328,6 +302,13 @@ class _BipScreenState extends State<BipScreen> {
     return lines;
   }
 
+  /// Fala nova entra com animação; as que já apareceram, não.
+  Widget _entry(BipExchange e, Widget child) {
+    final animate = e.fresh;
+    e.fresh = false;
+    return Appear(key: ObjectKey(e), animate: animate, child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -352,8 +333,29 @@ class _BipScreenState extends State<BipScreen> {
           padding: EdgeInsets.fromLTRB(20, media.padding.top + 8, 20,
               (keyboard ? 8 : composerBottom) + 76),
           children: [
-            Semantics(
-                header: true, child: Text('Bip', style: RText.largeTitle)),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                      header: true,
+                      child: Text('Bip', style: RText.largeTitle)),
+                ),
+                if (_exchanges.isNotEmpty)
+                  CircleButton(
+                      icon: Icons.add_rounded,
+                      label: context.tr('Nova conversa'),
+                      onTap: () => _show(BipConversation())),
+                CircleButton(
+                    icon: Icons.history_rounded,
+                    label: context.tr('Histórico'),
+                    onTap: _openHistory),
+              ],
+            ),
+            if (_conversation.articleId case final id?) ...[
+              const SizedBox(height: 14),
+              _ArticleLink(id: id, title: _conversation.articleTitle ?? ''),
+            ],
+            if (!_resumed) ...[
             const SizedBox(height: 14),
             _HeroCard(
               mood: mood,
@@ -373,11 +375,20 @@ class _BipScreenState extends State<BipScreen> {
                       icon: ask.icon, bordered: true, onTap: () => _ask(ask)),
               ],
             ),
+            ],
             for (final e in _exchanges) ...[
               const SizedBox(height: 20),
-              _Question(e.fromAsk ? context.tr(e.question) : e.question),
-              const SizedBox(height: 10),
-              _Reply(exchange: e),
+              _entry(
+                  e,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Question(
+                          e.fromAsk ? context.tr(e.question) : e.question),
+                      const SizedBox(height: 10),
+                      _Reply(exchange: e),
+                    ],
+                  )),
             ],
           ],
         ),
@@ -388,69 +399,15 @@ class _BipScreenState extends State<BipScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: _Composer(
+              child: BipComposer(
                 controller: _input,
-                sending: _sending,
+                sending: _conversation.waiting,
                 onSend: _send,
               ),
             ),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Composer extends StatelessWidget {
-  const _Composer(
-      {required this.controller, required this.sending, required this.onSend});
-  final TextEditingController controller;
-  final bool sending;
-  final VoidCallback onSend;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(RRadius.card),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 8)),
-        ],
-      ),
-      child: RTextField(
-        controller: controller,
-        hint: 'Converse com o Bip…',
-        maxLines: 4,
-        maxLength: _maxText,
-        color: RColors.bgElevated,
-        onSubmitted: onSend,
-        trailing: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) {
-            final ready = value.text.trim().isNotEmpty && !sending;
-            return Semantics(
-              button: true,
-              label: context.tr('Enviar para o Bip'),
-              child: Pressable(
-                onTap: ready ? onSend : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: ready ? RColors.radar : RColors.bgControl,
-                  ),
-                  child: Icon(Icons.arrow_upward_rounded,
-                      size: 20,
-                      color: ready ? RColors.onRadar : RColors.textTertiary),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 }
@@ -538,7 +495,7 @@ class _Question extends StatelessWidget {
 
 class _Reply extends StatelessWidget {
   const _Reply({required this.exchange});
-  final _Exchange exchange;
+  final BipExchange exchange;
 
   @override
   Widget build(BuildContext context) {
@@ -621,4 +578,34 @@ class _Reply extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Matéria sobre a qual a conversa guardada foi feita.
+class _ArticleLink extends StatelessWidget {
+  const _ArticleLink({required this.id, required this.title});
+  final String id;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: () => Routes.openArticle(id, source: 'bip'),
+        child: RCard(
+          padding: const EdgeInsets.all(RSpace.m),
+          radius: RRadius.field,
+          child: Row(
+            children: [
+              const Icon(Icons.article_outlined,
+                  size: 20, color: RColors.radar),
+              const SizedBox(width: RSpace.m),
+              Expanded(
+                child: Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: RText.subheadlineEmph),
+              ),
+              const Icon(Icons.chevron_right, color: RColors.textTertiary),
+            ],
+          ),
+        ),
+      );
 }
