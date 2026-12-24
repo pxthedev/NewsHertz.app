@@ -15,7 +15,9 @@ ArticleAudio _ready(String id) => ArticleAudio(AudioState.ready,
     url: 'https://a/$id.wav', durationSeconds: 65);
 
 class _PlaylistRepository extends MockRepository {
-  _PlaylistRepository() : super(latency: false);
+  _PlaylistRepository(List<Article> articles) : super(latency: false) {
+    remember(articles);
+  }
   List<PlaylistItem> items = [];
   final added = <String>[];
   final removed = <String>[];
@@ -93,8 +95,7 @@ void main() {
 
   setUp(() {
     previous = Repo.instance;
-    Repo.instance = repo = _PlaylistRepository();
-    repo.remember(articles);
+    Repo.instance = repo = _PlaylistRepository(articles);
     engine = _FakeEngine();
     ArticleAudioPlayer.engineFactory = () => engine;
     state = AppState(repo: repo)..setAiConsent(true);
