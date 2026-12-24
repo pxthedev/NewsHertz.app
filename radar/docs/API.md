@@ -77,6 +77,9 @@ No MVP, todo usuário começa anônimo (um token por instalação). Login com Ap
 | GET | `/v1/me/saved` | | `{ "items": [SavedEntry] }` |
 | PUT | `/v1/me/saved/{articleId}` | `{ "progress"?: 0.55, "archived"?: true }` (campos opcionais, upsert) | 204 |
 | DELETE | `/v1/me/saved/{articleId}` | | 204 |
+| GET | `/v1/me/playlist` | | `{ "items": [{ "articleId", "addedAt", "audio": { "status", "url", "durationSeconds" } }] }` |
+| PUT | `/v1/me/playlist/{articleId}` | `{ "text"?: "texto completo lido no site" }` | Situação do áudio (narra só se ainda não existe) |
+| DELETE | `/v1/me/playlist/{articleId}` | | 204 |
 | PUT | `/v1/me/following/{entityId}` | | 204 |
 | DELETE | `/v1/me/following/{entityId}` | | 204 |
 | POST | `/v1/me/push-tokens` | `{ "token": "...", "platform": "ios" }` | 204 |

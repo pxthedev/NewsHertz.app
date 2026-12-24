@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_copy.dart';
 import '../services/analytics.dart';
+import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/primitives.dart';
 
@@ -54,6 +55,24 @@ class JustAudioEngine implements AudioEngine {
   Future<void> dispose() => _player.dispose();
 }
 
+/// Um áudio por vez: quem começa a tocar pausa o que estava tocando.
+abstract final class AudioFocus {
+  static AudioEngine? _current;
+
+  static Future<void> play(AudioEngine engine) async {
+    final previous = _current;
+    _current = engine;
+    if (previous != null && !identical(previous, engine)) {
+      await previous.pause();
+    }
+    await engine.play();
+  }
+
+  static void release(AudioEngine? engine) {
+    if (identical(_current, engine)) _current = null;
+  }
+}
+
 /// Áudio-notícia: pede a narração da matéria (gerada por IA no backend),
 /// espera ficar pronta e toca com play/pause, barra de progresso e velocidade.
 class ArticleAudioPlayer extends StatefulWidget {
@@ -88,6 +107,9 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
   static const _speeds = [1.0, 1.25, 1.5, 2.0];
 
   _Phase _phase = _Phase.asking;
+
+  /// Motivo dado pelo servidor (cota do dia, por exemplo).
+  String? _reason;
   AudioEngine? _engine;
   final _subs = <StreamSubscription<Object?>>[];
   Timer? _poll;
@@ -111,6 +133,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
     for (final sub in _subs) {
       sub.cancel();
     }
+    AudioFocus.release(_engine);
     _engine?.dispose();
     super.dispose();
   }
@@ -125,7 +148,8 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
       audio = await Repo.instance.articleAudio(widget.article.id,
           request: request,
           fullText: request ? widget.fullText?.call().join('\n\n') : null);
-    } on Object {
+    } on Object catch (e) {
+      _reason = e is RepoException && e.statusCode == 429 ? e.message : null;
       if (request) return _set(_Phase.failed);
       return _schedule(); // falha momentânea no meio da espera: tenta de novo
     }
@@ -174,7 +198,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
           await engine.seek(Duration.zero);
         }));
       _set(_Phase.ready);
-      await engine.play();
+      await AudioFocus.play(engine);
       Analytics.log('article_audio_played', {'id': widget.article.id});
     } on Object catch (e) {
       debugPrint('[audio] falha ao carregar: $e');
@@ -184,6 +208,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
 
   Future<void> _retry() async {
     _polls = 0;
+    _reason = null;
     _set(_Phase.asking);
     await _ask(request: true);
   }
@@ -191,7 +216,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
   Future<void> _toggle() async {
     final engine = _engine;
     if (engine == null) return;
-    _playing ? await engine.pause() : await engine.play();
+    _playing ? await engine.pause() : await AudioFocus.play(engine);
   }
 
   Future<void> _nextSpeed() async {
@@ -205,11 +230,6 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
     final to = _position + Duration(seconds: seconds);
     await engine.seek(
         to < Duration.zero ? Duration.zero : (to > _duration ? _duration : to));
-  }
-
-  static String _clock(Duration d) {
-    final s = d.inSeconds;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
   }
 
   @override
@@ -231,6 +251,10 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
                 child: Text(context.tr('Áudio-notícia'),
                     style: RText.footnoteEmph),
               ),
+              if (_phase == _Phase.generating ||
+                  _phase == _Phase.loading ||
+                  _phase == _Phase.ready)
+                _PlaylistButton(article: widget.article),
               if (widget.onClose != null)
                 IconButton(
                   tooltip: context.tr('Fechar áudio'),
@@ -260,7 +284,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
                     child: Text(
                         context.tr(_phase == _Phase.noText
                             ? 'Não encontramos o texto completo desta matéria para narrar.'
-                            : 'Não deu para gerar o áudio.'),
+                            : _reason ?? 'Não deu para gerar o áudio.'),
                         style: RText.footnote.withColor(RColors.textSecondary)),
                   ),
                   TextButton(
@@ -278,8 +302,6 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
   }
 
   Widget _controls(BuildContext context) {
-    final total = _duration.inMilliseconds <= 0 ? 1 : _duration.inMilliseconds;
-    final at = _position.inMilliseconds.clamp(0, total);
     return Column(
       children: [
         Row(
@@ -315,6 +337,38 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
             ),
           ],
         ),
+        AudioProgress(
+          position: _position,
+          duration: _duration,
+          onSeek: (to) => _engine?.seek(to),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tempo em minutos e segundos (2:05).
+String audioClock(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// Barra de progresso do áudio, com o tempo tocado e o total.
+class AudioProgress extends StatelessWidget {
+  const AudioProgress(
+      {super.key,
+      required this.position,
+      required this.duration,
+      required this.onSeek});
+  final Duration position;
+  final Duration duration;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = duration.inMilliseconds <= 0 ? 1 : duration.inMilliseconds;
+    final at = position.inMilliseconds.clamp(0, total);
+    final style = RText.caption1.withColor(RColors.textSecondary);
+    return Column(
+      children: [
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 3,
@@ -327,7 +381,7 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
           child: Slider(
             value: at / total,
             onChanged: (v) =>
-                _engine?.seek(Duration(milliseconds: (v * total).round())),
+                onSeek(Duration(milliseconds: (v * total).round())),
           ),
         ),
         Padding(
@@ -335,14 +389,35 @@ class _ArticleAudioPlayerState extends State<ArticleAudioPlayer> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(_clock(_position),
-                  style: RText.caption1.withColor(RColors.textSecondary)),
-              Text(_clock(_duration),
-                  style: RText.caption1.withColor(RColors.textSecondary)),
+              Text(audioClock(position), style: style),
+              Text(audioClock(duration), style: style),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Guarda (ou tira) o áudio da playlist da aba Salvos.
+class _PlaylistButton extends StatelessWidget {
+  const _PlaylistButton({required this.article});
+  final Article article;
+
+  @override
+  Widget build(BuildContext context) {
+    final state =
+        context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
+    if (state == null) return const SizedBox.shrink();
+    final kept = state.inPlaylist(article.id);
+    return IconButton(
+      tooltip:
+          context.tr(kept ? 'Remover da playlist' : 'Salvar na playlist'),
+      icon: Icon(kept ? Icons.playlist_add_check : Icons.playlist_add,
+          size: 22, color: kept ? RColors.radar : RColors.textPrimary),
+      onPressed: () => kept
+          ? state.removeFromPlaylist(article.id)
+          : state.addToPlaylist(article.id),
     );
   }
 }

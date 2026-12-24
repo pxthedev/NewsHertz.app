@@ -8,6 +8,8 @@ import '../data/repository.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../sheets/ai_consent_sheet.dart';
+import '../widgets/audio_playlist.dart';
 import '../widgets/charts.dart';
 import '../widgets/primitives.dart';
 
@@ -20,7 +22,21 @@ class SavedScreen extends StatefulWidget {
 }
 
 class _SavedScreenState extends State<SavedScreen> {
-  bool _showRead = false;
+  /// 0 ler depois · 1 lidos · 2 playlist de áudios
+  int _tab = 0;
+  bool get _showRead => _tab == 1;
+  bool get _showPlaylist => _tab == 2;
+
+  /// Fica aqui para continuar tocando quando o leitor troca de aba.
+  late final _player =
+      PlaylistPlayer(() => mounted ? AppScope.read(context).playlist : const []);
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
   final Set<String> _requested = {};
 
   /// Salvos vindos do servidor (ou de outro aparelho) podem não estar em memória ainda.
@@ -40,7 +56,15 @@ class _SavedScreenState extends State<SavedScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final top = MediaQuery.paddingOf(context).top;
-    _fetchMissing(state.savedIds);
+    final playlist = state.playlist;
+    _fetchMissing([
+      ...state.savedIds,
+      for (final item in playlist) item.articleId,
+    ]);
+    final listenMin = (playlist.fold<int>(0,
+                (sum, item) => sum + (item.audio.durationSeconds ?? 0)) /
+            60)
+        .ceil();
     final all =
         state.savedIds.map(Repo.instance.byId).whereType<Article>().toList();
     final archived = state.archivedIds;
@@ -66,7 +90,19 @@ class _SavedScreenState extends State<SavedScreen> {
         Semantics(
             header: true,
             child: Text(context.tr('Salvos'), style: RText.largeTitle)),
-        if (list.isNotEmpty) ...[
+        if (_showPlaylist && playlist.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            [
+              context.tr(playlist.length == 1 ? '{n} áudio' : '{n} áudios',
+                  {'n': playlist.length}),
+              if (listenMin > 0)
+                context.tr('{n} min para ouvir', {'n': listenMin}),
+            ].join(' · '),
+            style: RText.subheadline.withColor(RColors.textSecondary),
+          ),
+        ],
+        if (!_showPlaylist && list.isNotEmpty) ...[
           const SizedBox(height: 2),
           Text(
             [
@@ -81,13 +117,15 @@ class _SavedScreenState extends State<SavedScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: SegmentedPill(
-            segments: const ['Ler depois', 'Lidos'],
-            index: _showRead ? 1 : 0,
-            onChanged: (i) => setState(() => _showRead = i == 1),
+            segments: const ['Ler depois', 'Lidos', 'Playlist'],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
           ),
         ),
         const SizedBox(height: 18),
-        if (list.isEmpty)
+        if (_showPlaylist)
+          AudioPlaylistView(player: _player)
+        else if (list.isEmpty)
           EmptyState(
             icon: _showRead ? Icons.done_all : Icons.bookmark_border,
             title: _showRead
@@ -260,6 +298,29 @@ class _ResumeCard extends StatelessWidget {
   }
 }
 
+/// Manda o áudio da matéria salva para a playlist.
+class _PlaylistToggle extends StatelessWidget {
+  const _PlaylistToggle({required this.article});
+  final Article article;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final kept = state.inPlaylist(article.id);
+    return IconButton(
+      tooltip: context.tr(kept ? 'Remover da playlist' : 'Salvar na playlist'),
+      icon: Icon(kept ? Icons.playlist_add_check : Icons.playlist_add,
+          size: 22, color: kept ? RColors.radar : RColors.textSecondary),
+      onPressed: () async {
+        if (kept) return state.removeFromPlaylist(article.id);
+        if (await ensureAiConsent(context)) {
+          await state.addToPlaylist(article.id);
+        }
+      },
+    );
+  }
+}
+
 class _SavedRow extends StatelessWidget {
   const _SavedRow(
       {required this.article,
@@ -271,18 +332,12 @@ class _SavedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
+    final row = MergeSemantics(
       child: Pressable(
         pressedScale: 0.99,
         onTap: () => Routes.openArticle(article.id, source: 'feed'),
-        child: Container(
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            border: showDivider
-                ? const Border(
-                    bottom: BorderSide(color: RColors.separator, width: 0.5))
-                : null,
-          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -327,6 +382,17 @@ class _SavedRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(
+                bottom: BorderSide(color: RColors.separator, width: 0.5))
+            : null,
+      ),
+      child: Row(
+        children: [Expanded(child: row), _PlaylistToggle(article: article)],
       ),
     );
   }

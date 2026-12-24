@@ -1166,3 +1166,14 @@ class ArticleAudio {
         durationSeconds: j.intOrNull('durationSeconds'),
       );
 }
+
+/// Áudio-notícia guardada na playlist (aba Salvos). A narração é feita uma
+/// vez e fica no backend: tocar de novo não gera nem gasta a cota.
+class PlaylistItem {
+  const PlaylistItem(this.articleId, this.audio);
+  final String articleId;
+  final ArticleAudio audio;
+
+  factory PlaylistItem.fromJson(Json j) => PlaylistItem(
+      j.str('articleId'), ArticleAudio.fromJson(j.obj('audio')));
+}

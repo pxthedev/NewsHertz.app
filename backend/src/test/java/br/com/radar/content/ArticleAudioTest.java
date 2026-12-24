@@ -89,7 +89,7 @@ class ArticleAudioTest {
   }
 
   @Test
-  void narratesTheBlocksInParallelAndKeepsTheirOrder() {
+  void narratesInParallelAndKeepsTheOrderOfTheStory() {
     var writer = org.mockito.Mockito.mock(GeminiClient.class);
     var speech = org.mockito.Mockito.mock(GeminiSpeech.class);
     var active = new java.util.concurrent.atomic.AtomicInteger();
@@ -117,16 +117,21 @@ class ArticleAudioTest {
               return new GeminiSpeech.Pcm(new byte[] {mark, mark}, 8_000);
             });
     var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 4);
-    var blocks = java.util.List.of("#1 a", "#2 b", "#3 c", "#4 d");
+    // Cada bloco enche um pedido de voz.
+    String fill = "x".repeat(ArticleAudio.MAX_CHUNK - 200);
+    var blocks = java.util.List.of("#1 " + fill, "#2 " + fill, "#3 " + fill, "#4 " + fill);
 
     long started = System.nanoTime();
-    var parts = audio.narrate(article(), blocks);
+    var narration = audio.narrate(article(), blocks);
     long millis = (System.nanoTime() - started) / 1_000_000;
 
     // Quatro blocos de 300 ms ao mesmo tempo: bem menos que os 1,2 s em fila.
     assertThat(peak.get()).isEqualTo(4);
     assertThat(millis).isLessThan(1_000);
-    assertThat(parts).extracting(part -> (char) part.pcm()[0]).containsExactly('1', '2', '3', '4');
+    assertThat(narration.voices()).isEqualTo(4);
+    // Cada trecho: 2 bytes de voz e 0,25 s (2.000 amostras) de silêncio.
+    for (int i = 0; i < 4; i++)
+      assertThat((char) narration.pcm()[i * (2 + 4_000)]).isEqualTo((char) ('1' + i));
     // Cada pedido diz qual parte é, para só a primeira apresentar e só a última encerrar.
     var input = org.mockito.ArgumentCaptor.forClass(Object.class);
     org.mockito.Mockito.verify(writer, org.mockito.Mockito.times(4))
@@ -142,7 +147,7 @@ class ArticleAudioTest {
 
   @Test
   void splitsALongScriptIntoChunksOfSimilarSize() {
-    String script = "Uma frase de tamanho médio para o teste do áudio. ".repeat(38).strip();
+    String script = "Uma frase de tamanho médio para o teste do áudio. ".repeat(70).strip();
     var chunks = ArticleAudio.balancedChunks(script, ArticleAudio.MAX_CHUNK);
     assertThat(chunks).hasSize(2);
     assertThat(chunks)
@@ -154,11 +159,9 @@ class ArticleAudioTest {
   }
 
   @Test
-  void theChunksOfOneBlockAreVoicedAtTheSameTime() {
+  void shortBlocksShareOneVoiceRequest() {
     var writer = org.mockito.Mockito.mock(GeminiClient.class);
     var speech = org.mockito.Mockito.mock(GeminiSpeech.class);
-    var active = new java.util.concurrent.atomic.AtomicInteger();
-    var peak = new java.util.concurrent.atomic.AtomicInteger();
     org.mockito.Mockito.when(
             writer.generate(
                 org.mockito.ArgumentMatchers.anyString(),
@@ -167,31 +170,12 @@ class ArticleAudioTest {
                 org.mockito.ArgumentMatchers.any()))
         .thenThrow(new GeminiClient.Failure("not_configured"));
     org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
-        .thenAnswer(
-            call -> {
-              peak.accumulateAndGet(active.incrementAndGet(), Math::max);
-              Thread.sleep(300);
-              active.decrementAndGet();
-              String text = call.getArgument(0);
-              byte mark = (byte) text.charAt(0);
-              return new GeminiSpeech.Pcm(new byte[] {mark, mark}, 8_000);
-            });
+        .thenReturn(new GeminiSpeech.Pcm(new byte[4], 8_000));
     var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 4);
-    // Um bloco só, com três parágrafos que não cabem num trecho de voz.
-    String block =
-        "A" + "a".repeat(1_000) + "\n\n" + "B" + "b".repeat(1_000) + "\n\nC" + "c".repeat(1_000);
-
-    long started = System.nanoTime();
-    var parts = audio.narrate(article(), java.util.List.of(block));
-    long millis = (System.nanoTime() - started) / 1_000_000;
-
-    assertThat(peak.get()).isEqualTo(3);
-    assertThat(millis).isLessThan(800);
-    byte[] pcm = parts.get(0).pcm();
-    // Cada trecho: 2 bytes de voz e 0,25 s (2.000 amostras) de silêncio, na ordem do texto.
-    assertThat((char) pcm[0]).isEqualTo('A');
-    assertThat((char) pcm[2 + 4_000]).isEqualTo('B');
-    assertThat((char) pcm[2 * (2 + 4_000)]).isEqualTo('C');
+    // O limite do Gemini é por pedido: blocos que cabem juntos viram um só.
+    var narration = audio.narrate(article(), java.util.List.of("Um.", "Dois.", "Três."));
+    assertThat(narration.voices()).isEqualTo(1);
+    org.mockito.Mockito.verify(speech).speak("Um.\n\nDois.\n\nTrês.");
   }
 
   @Test
@@ -227,8 +211,8 @@ class ArticleAudioTest {
         .thenThrow(new GeminiClient.Failure("tts_http_429"))
         .thenReturn(new GeminiSpeech.Pcm(new byte[4], 24_000));
     var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 2);
-    var parts = audio.narrate(article(), java.util.List.of("Um bloco só."));
-    assertThat(parts).hasSize(1);
+    var narration = audio.narrate(article(), java.util.List.of("Um bloco só."));
+    assertThat(narration.voices()).isEqualTo(1);
     org.mockito.Mockito.verify(speech, org.mockito.Mockito.times(2))
         .speak(org.mockito.ArgumentMatchers.anyString());
 
@@ -236,5 +220,18 @@ class ArticleAudioTest {
         .thenThrow(new GeminiClient.Failure("tts_http_400"));
     assertThatThrownBy(() -> audio.narrate(article(), java.util.List.of("a", "b")))
         .hasMessage("tts_http_400");
+  }
+
+  @Test
+  void givesUpAtOnceWhenTheDailyVoiceQuotaIsGone() {
+    var writer = org.mockito.Mockito.mock(GeminiClient.class);
+    var speech = org.mockito.Mockito.mock(GeminiSpeech.class);
+    org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
+        .thenThrow(new GeminiClient.Failure("tts_http_429"));
+    org.mockito.Mockito.when(speech.retryAfter()).thenReturn(GeminiSpeech.DAILY_PAUSE);
+    var audio = new ArticleAudio(null, writer, speech, null, Runnable::run, 1, 2);
+    assertThatThrownBy(() -> audio.narrate(article(), java.util.List.of("Um bloco só.")))
+        .hasMessage("tts_quota");
+    org.mockito.Mockito.verify(speech).speak(org.mockito.ArgumentMatchers.anyString());
   }
 }

@@ -647,6 +647,12 @@ public class UserRepository {
             return null;
           });
     }
+    jdbc.update(
+        "insert into fionova.user_audio_playlist (user_id, article_id, added_at)"
+            + " select ?, article_id, added_at from fionova.user_audio_playlist where user_id = ?"
+            + " on conflict do nothing",
+        target,
+        source);
     if (dest.getString("prefs") == null && original.getString("prefs") != null)
       await(
           identities

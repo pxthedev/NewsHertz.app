@@ -2040,6 +2040,92 @@ class ApiIntegrationTest {
     mvc.perform(get("/m/" + id + "/audio.wav").header("Range", "bytes=0-3"))
         .andExpect(status().isPartialContent())
         .andExpect(content().string("RIFF"));
+
+    // Narrada uma vez só: mudou o texto da matéria, o áudio continua o mesmo.
+    a.put("body", "A Nvidia anunciou outra fábrica no Brasil.\n\nO texto da matéria mudou.");
+    publish(a);
+    var changed = contentRepository.find(id);
+    assertThat(changed.body()).contains("mudou");
+    assertThat(audio.request(changed).url()).isEqualTo(ready.url());
+    mvc.perform(get(ready.url())).andExpect(status().isOk());
+    org.mockito.Mockito.verify(speech, org.mockito.Mockito.times(1))
+        .speak(org.mockito.ArgumentMatchers.anyString());
+
+    // Na playlist, o áudio pronto toca sem gastar a cota outra vez.
+    String person = anonymous().get("token").asText();
+    mvc.perform(get("/v1/me/playlist").header("Authorization", "Bearer " + person))
+        .andExpect(jsonPath("$.items").isEmpty());
+    for (int i = 0; i < 2; i++)
+      mvc.perform(put("/v1/me/playlist/" + id).header("Authorization", "Bearer " + person))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.status").value("ready"))
+          .andExpect(jsonPath("$.url").value(ready.url()));
+    mvc.perform(get("/v1/me/playlist").header("Authorization", "Bearer " + person))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].articleId").value(id))
+        .andExpect(jsonPath("$.items[0].audio.status").value("ready"))
+        .andExpect(jsonPath("$.items[0].audio.url").value(ready.url()))
+        .andExpect(jsonPath("$.items[0].audio.durationSeconds").value(1));
+    // Quem entra numa conta leva a playlist que montou antes do login.
+    String email = UUID.randomUUID() + "@radar.test";
+    postJson(
+        "/v1/auth/register",
+        Map.of("email", email, "name", "Ana", "password", "Senha-bem-forte-2026"),
+        201);
+    String account =
+        json.readTree(
+                mvc.perform(
+                        post("/v1/auth/login")
+                            .header("Authorization", "Bearer " + person)
+                            .contentType("application/json")
+                            .content(
+                                json.writeValueAsBytes(
+                                    Map.of("email", email, "password", "Senha-bem-forte-2026"))))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get("token")
+            .asText();
+    mvc.perform(get("/v1/me/playlist").header("Authorization", "Bearer " + account))
+        .andExpect(jsonPath("$.items[0].articleId").value(id));
+    // A playlist é de cada pessoa.
+    mvc.perform(get("/v1/me/playlist").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.items[?(@.articleId == '" + id + "')]").isEmpty());
+    mvc.perform(delete("/v1/me/playlist/" + id).header("Authorization", "Bearer " + person))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/v1/me/playlist").header("Authorization", "Bearer " + person))
+        .andExpect(jsonPath("$.items").isEmpty());
+    mvc.perform(get(ready.url())).andExpect(status().isOk());
+    mvc.perform(get("/v1/me/playlist")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void aFailedNarrationDoesNotSpendTheDailyQuota() throws Exception {
+    var a = article("audio-" + UUID.randomUUID().toString().substring(0, 8), true, "normal", 5);
+    a.put(
+        "body", "A Nvidia anunciou uma fábrica no Brasil com investimento bilionário. ".repeat(8));
+    publish(a);
+    String id = (String) a.get("id");
+    var writer = org.mockito.Mockito.mock(br.com.radar.content.GeminiClient.class);
+    var speech = org.mockito.Mockito.mock(br.com.radar.content.GeminiSpeech.class);
+    org.mockito.Mockito.when(writer.configured()).thenReturn(true);
+    org.mockito.Mockito.when(speech.configured()).thenReturn(true);
+    org.mockito.Mockito.when(speech.signature()).thenReturn(audioSignature);
+    org.mockito.Mockito.when(speech.speak(org.mockito.ArgumentMatchers.anyString()))
+        .thenThrow(new br.com.radar.content.GeminiClient.Failure("tts_http_400"));
+    var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
+    var quota = new br.com.radar.content.AudioQuota(jdbc);
+    String person = "quota-" + UUID.randomUUID();
+    quota.charge(person, "free", id);
+    assertThat(quota.usage(person, "free").used()).isEqualTo(1);
+    var audio =
+        br.com.radar.content.ArticleAudioTestAccess.create(
+            jdbc, writer, speech, rssFetcher, Runnable::run);
+    var stored = contentRepository.find(id);
+    audio.request(stored);
+    assertThat(audio.status(stored).status()).isEqualTo("failed");
+    assertThat(quota.usage(person, "free").used()).isZero();
   }
 
   @Test

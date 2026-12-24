@@ -512,14 +512,38 @@ class HttpRepository extends RadarRepository {
       {bool request = false, String? fullText}) async {
     _checkOnline();
     final path = '/v1/articles/${Uri.encodeComponent(articleId)}/audio';
-    final audio = ArticleAudio.fromJson((request
-        ? await api.post(path, body: {
-            if (fullText != null && fullText.isNotEmpty)
-              'text': fullText.length > 60000
-                  ? fullText.substring(0, 60000)
-                  : fullText,
-          })
-        : await api.get(path)) as Json);
+    return _playable(ArticleAudio.fromJson((request
+        ? await api.post(path, body: _narrationText(fullText))
+        : await api.get(path)) as Json));
+  }
+
+  static Json _narrationText(String? fullText) => {
+        if (fullText != null && fullText.isNotEmpty)
+          'text':
+              fullText.length > 60000 ? fullText.substring(0, 60000) : fullText,
+      };
+
+  @override
+  Future<List<PlaylistItem>> audioPlaylist() async => [
+        for (final j in (await _get('/v1/me/playlist')).objects('items'))
+          if (PlaylistItem.fromJson(j) case final item)
+            PlaylistItem(item.articleId, _playable(item.audio)),
+      ];
+
+  @override
+  Future<ArticleAudio> addToPlaylist(String articleId,
+      {String? fullText}) async {
+    _checkOnline();
+    return _playable(ArticleAudio.fromJson(await api.put(
+        '/v1/me/playlist/${Uri.encodeComponent(articleId)}',
+        body: _narrationText(fullText)) as Json));
+  }
+
+  @override
+  Future<void> removeFromPlaylist(String articleId) =>
+      api.delete('/v1/me/playlist/${Uri.encodeComponent(articleId)}');
+
+  ArticleAudio _playable(ArticleAudio audio) {
     final url = audio.url;
     if (url == null || !url.startsWith('/')) return audio;
     // O backend devolve o caminho; no app ele fica no mesmo host da API.

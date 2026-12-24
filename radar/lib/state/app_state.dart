@@ -149,6 +149,13 @@ class AppState extends ChangeNotifier {
   final List<String> savedIds = [];
   final Set<String> archivedIds = {};
 
+  /// Áudio-notícias guardadas para ouvir (aba Salvos), da mais nova à mais antiga.
+  final List<PlaylistItem> playlist = [];
+  int _playlistRevision = 0;
+
+  /// Remoções ainda não enviadas: dá tempo de desfazer.
+  final Map<String, Timer> _playlistRemovals = {};
+
   /// Matérias cuja leitura o leitor confirmou (botão "Li esta notícia").
   final Set<String> confirmedReads = {};
   final Map<String, double> readProgress = {};
@@ -441,6 +448,7 @@ class AppState extends ChangeNotifier {
           ..clear()
           ..addAll(list);
       }),
+      refreshPlaylist(),
       if (savedIds.isEmpty && store?.readState()?['savedIds'] == null)
         _try(() async {
           final entries = await repo.saved()
@@ -499,6 +507,12 @@ class AppState extends ChangeNotifier {
         perDay: [0, 0, 0, 0, 0, 0, 0]);
     savedIds.clear();
     archivedIds.clear();
+    _playlistRevision++;
+    for (final timer in _playlistRemovals.values) {
+      timer.cancel();
+    }
+    _playlistRemovals.clear();
+    playlist.clear();
     confirmedReads.clear();
     readProgress.clear();
     alerts.clear();
@@ -809,6 +823,72 @@ class AppState extends ChangeNotifier {
     _sync(() => repo.setSaved(id, saved: true, archived: false));
   }
 
+  // ---- Playlist de áudio-notícias
+  bool inPlaylist(String id) => playlist.any((item) => item.articleId == id);
+
+  /// Traz a playlist do backend (e a situação de cada narração).
+  Future<void> refreshPlaylist() => _try(() async {
+        final revision = _playlistRevision;
+        final items = await repo.audioPlaylist();
+        // Mudou enquanto a resposta vinha: a próxima consulta acerta.
+        if (_disposed || revision != _playlistRevision) return;
+        playlist
+          ..clear()
+          ..addAll(
+              items.where((i) => !_playlistRemovals.containsKey(i.articleId)));
+        notifyListeners();
+      });
+
+  /// Guarda o áudio na playlist; se a matéria ainda não foi narrada, a
+  /// narração começa agora. Também serve para tentar de novo.
+  Future<void> addToPlaylist(String id, {String? fullText}) async {
+    _playlistRemovals.remove(id)?.cancel();
+    final isNew = !inPlaylist(id);
+    final identity = userId;
+    try {
+      final audio = await repo.addToPlaylist(id, fullText: fullText);
+      if (_disposed || identity != userId) return;
+      if (audio.state == AudioState.unavailable) {
+        showToast('Áudio indisponível para esta matéria.');
+        return;
+      }
+      _playlistRevision++;
+      final at = playlist.indexWhere((item) => item.articleId == id);
+      at < 0
+          ? playlist.insert(0, PlaylistItem(id, audio))
+          : playlist[at] = PlaylistItem(id, audio);
+      notifyListeners();
+      if (isNew) {
+        HapticFeedback.lightImpact();
+        showToast('Áudio salvo na playlist');
+      }
+    } on RepoException catch (e) {
+      if (!_disposed) showToast(e.message);
+    }
+  }
+
+  void removeFromPlaylist(String id) {
+    final at = playlist.indexWhere((item) => item.articleId == id);
+    if (at < 0) return;
+    final item = playlist.removeAt(at);
+    _playlistRevision++;
+    _playlistRemovals[id] = Timer(const Duration(seconds: 6), () {
+      _playlistRemovals.remove(id);
+      _playlistRevision++;
+      _sync(() => repo.removeFromPlaylist(id));
+    });
+    notifyListeners();
+    showToast('Áudio removido da playlist', actionLabel: 'Desfazer',
+        onAction: () {
+      final pending = _playlistRemovals.remove(id);
+      if (pending == null) return;
+      pending.cancel();
+      _playlistRevision++;
+      playlist.insert(at.clamp(0, playlist.length), item);
+      notifyListeners();
+    });
+  }
+
   // ---- Leitura confirmada
   bool isReadConfirmed(String id) => confirmedReads.contains(id);
 
@@ -1000,6 +1080,11 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    for (final MapEntry(key: id, value: timer) in _playlistRemovals.entries) {
+      timer.cancel();
+      _sync(() => repo.removeFromPlaylist(id));
+    }
+    _playlistRemovals.clear();
     _language.dispose();
     _disposed = true;
     _stopWaitingForPro();

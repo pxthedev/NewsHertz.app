@@ -411,6 +411,78 @@ const _translations = <String, (String, String)>{
     'Could not create the audio.',
     'No se pudo crear el audio.'
   ),
+  'Playlist': (
+    'Playlist',
+    'Playlist',
+  ),
+  'Salvar na playlist': (
+    'Save to playlist',
+    'Guardar en la playlist',
+  ),
+  'Remover da playlist': (
+    'Remove from playlist',
+    'Quitar de la playlist',
+  ),
+  'Áudio salvo na playlist': (
+    'Audio saved to playlist',
+    'Audio guardado en la playlist',
+  ),
+  'Áudio removido da playlist': (
+    'Audio removed from playlist',
+    'Audio quitado de la playlist',
+  ),
+  'Monte sua playlist de notícias': (
+    'Build your news playlist',
+    'Crea tu playlist de noticias',
+  ),
+  'Abra uma matéria, toque em Ouvir e salve o áudio na playlist. Ele é narrado uma vez e fica guardado aqui.': (
+    'Open a story, tap Listen and save the audio to your playlist. It is narrated once and stays here.',
+    'Abre una noticia, toca Escuchar y guarda el audio en la playlist. Se narra una vez y queda guardado aquí.',
+  ),
+  'Tocar tudo': (
+    'Play all',
+    'Reproducir todo',
+  ),
+  'Tocando agora': (
+    'Now playing',
+    'Reproduciendo ahora',
+  ),
+  'Não deu para tocar': (
+    'Could not play',
+    'No se pudo reproducir',
+  ),
+  'Áudio anterior': (
+    'Previous audio',
+    'Audio anterior',
+  ),
+  'Próximo áudio': (
+    'Next audio',
+    'Audio siguiente',
+  ),
+  'Narrando… fica pronto em instantes': (
+    'Narrating… it will be ready shortly',
+    'Narrando… estará listo en breve',
+  ),
+  'Sem o texto completo. Abra a matéria e toque em Ouvir.': (
+    'Full text missing. Open the story and tap Listen.',
+    'Falta el texto completo. Abre la noticia y toca Escuchar.',
+  ),
+  'A narração falhou. Toque para tentar de novo.': (
+    'Narration failed. Tap to try again.',
+    'La narración falló. Toca para reintentar.',
+  ),
+  '{n} áudio': (
+    '{n} audio',
+    '{n} audio',
+  ),
+  '{n} áudios': (
+    '{n} audios',
+    '{n} audios',
+  ),
+  '{n} min para ouvir': (
+    '{n} min of listening',
+    '{n} min para escuchar',
+  ),
   'Voltar 10 segundos': ('Back 10 seconds', 'Retroceder 10 segundos'),
   'Avançar 10 segundos': ('Forward 10 seconds', 'Avanzar 10 segundos'),
   'Compartilhar nos Stories': ('Share to Stories', 'Compartir en Stories'),

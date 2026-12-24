@@ -114,6 +114,8 @@ public class AccountDeletion {
     for (String table : List.of("user_saved", "user_reads", "user_reading_days", "user_alerts"))
       jdbc.update("delete from fionova." + table + " where owner_id = ?", user);
 
+    jdbc.update("delete from fionova.user_audio_playlist where user_id = ?", user);
+
     // Entregas pendentes (push para a pessoa e emails para o endereço dela).
     jdbc.update(
         "delete from fionova.outbox where owner_id = '' and (data->>'userId' = ? or data->>'to' = ?)",

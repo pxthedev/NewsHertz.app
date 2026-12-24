@@ -26,16 +26,19 @@ public class ArticleAudioController {
   private final ContentRepository articles;
   private final ArticleAudio audio;
   private final AudioQuota quota;
+  private final AudioPlaylist playlist;
   private final br.com.radar.user.UserRepository users;
 
   public ArticleAudioController(
       ContentRepository articles,
       ArticleAudio audio,
       AudioQuota quota,
+      AudioPlaylist playlist,
       br.com.radar.user.UserRepository users) {
     this.articles = articles;
     this.audio = audio;
     this.quota = quota;
+    this.playlist = playlist;
     this.users = users;
   }
 
@@ -70,6 +73,48 @@ public class ArticleAudioController {
     var article = published(id);
     if (audio.enabled()) quota.charge(jwt.getSubject(), users.plan(jwt.getSubject()), article.id());
     return audio.request(article, body == null ? null : body.text());
+  }
+
+  @GetMapping("/v1/me/playlist")
+  java.util.Map<String, Object> playlist(
+      @org.springframework.security.core.annotation.AuthenticationPrincipal
+          org.springframework.security.oauth2.jwt.Jwt jwt) {
+    return java.util.Map.of("items", playlist.items(jwt.getSubject()));
+  }
+
+  /**
+   * Guarda a áudio-notícia na playlist e, se ela ainda não foi narrada, pede a narração (conta na
+   * cota como em {@link #request}). O que já está na playlist com o áudio pronto não gasta nada.
+   */
+  @org.springframework.web.bind.annotation.PutMapping("/v1/me/playlist/{id}")
+  ArticleAudio.Status addToPlaylist(
+      @org.springframework.security.core.annotation.AuthenticationPrincipal
+          org.springframework.security.oauth2.jwt.Jwt jwt,
+      @PathVariable String id,
+      @org.springframework.web.bind.annotation.RequestBody(required = false)
+          @jakarta.validation.Valid
+          AudioRequest body) {
+    var article = published(id);
+    String user = jwt.getSubject();
+    boolean kept = playlist.contains(user, article.id());
+    if (kept) {
+      var current = audio.status(article);
+      if (current.status().equals("ready") || current.status().equals("generating")) return current;
+    } else {
+      playlist.ensureRoom(user);
+    }
+    var status = request(jwt, id, body);
+    if (!status.status().equals("unavailable")) playlist.add(user, article.id());
+    return status;
+  }
+
+  @org.springframework.web.bind.annotation.DeleteMapping("/v1/me/playlist/{id}")
+  @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+  void removeFromPlaylist(
+      @org.springframework.security.core.annotation.AuthenticationPrincipal
+          org.springframework.security.oauth2.jwt.Jwt jwt,
+      @PathVariable String id) {
+    playlist.remove(jwt.getSubject(), id);
   }
 
   @GetMapping("/m/{id}/audio.wav")

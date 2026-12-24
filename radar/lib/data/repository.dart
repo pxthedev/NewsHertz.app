@@ -62,6 +62,16 @@ abstract class RadarRepository {
           {bool request = false, String? fullText}) async =>
       const ArticleAudio(AudioState.unavailable);
 
+  /// Playlist de áudio-notícias, da mais nova para a mais antiga.
+  Future<List<PlaylistItem>> audioPlaylist() async => const [];
+
+  /// Guarda na playlist e pede a narração, se a matéria ainda não tem.
+  Future<ArticleAudio> addToPlaylist(String articleId,
+          {String? fullText}) async =>
+      const ArticleAudio(AudioState.unavailable);
+
+  Future<void> removeFromPlaylist(String articleId) async {}
+
   @protected
   T remember<T>(T value) {
     switch (value) {

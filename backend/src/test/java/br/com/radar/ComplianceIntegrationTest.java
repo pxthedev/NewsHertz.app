@@ -102,6 +102,11 @@ class ComplianceIntegrationTest {
             post(path + "/" + mine + "/block-author").header("Authorization", "Bearer " + other))
         .andExpect(status().isNoContent());
 
+    jdbc.update(
+        "insert into fionova.user_audio_playlist (user_id, article_id) values (?, ?)",
+        me,
+        articleId);
+
     mvc.perform(delete("/v1/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isNoContent());
 
@@ -121,6 +126,8 @@ class ComplianceIntegrationTest {
       assertThat(count("select count(*) from fionova." + table + " where owner_id = ?", me))
           .as(table)
           .isZero();
+    assertThat(count("select count(*) from fionova.user_audio_playlist where user_id = ?", me))
+        .isZero();
     assertThat(count("select count(*) from fionova.waitlist where data->>'email' = ?", email))
         .isZero();
     assertThat(count("select count(*) from fionova.outbox where data->>'to' = ?", email)).isZero();

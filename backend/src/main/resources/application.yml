@@ -90,7 +90,10 @@ radar:
     gemini-fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-3.1-flash-lite}
   # Áudio-notícia: o Gemini reescreve a matéria como roteiro e o modelo de voz narra.
   audio:
-    tts-model: ${GEMINI_TTS_MODEL:gemini-2.5-flash-preview-tts}
+    tts-model: ${GEMINI_TTS_MODEL:gemini-3.8-flash-tts}
+    # Vozes reservas, em ordem: cada modelo tem cota própria no Gemini (no plano gratuito são poucos
+    # pedidos por minuto). Entram quando o principal recusa ou falha. Vazio desliga.
+    tts-fallback-models: ${GEMINI_TTS_FALLBACK_MODELS:gemini-3.8-flash-lite-tts,gemini-2.5-flash-preview-tts}
     voice: ${AUDIO_VOICE:Charon}
     max-concurrent: ${AUDIO_MAX_CONCURRENT:2}
     # Blocos da matéria adaptados e narrados ao mesmo tempo (mais = mais rápido, mais chamadas por minuto).
