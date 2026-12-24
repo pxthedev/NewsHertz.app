@@ -380,6 +380,78 @@ class ComplianceIntegrationTest {
   }
 
   @Test
+  void peopleHaveAUniqueHandleAndCanBeFound() throws Exception {
+    String tag = "z" + UUID.randomUUID().toString().substring(0, 6);
+    String ana = register("Análu Çouto " + tag), bia = register("Bia " + tag);
+    String anaId = id(ana), biaId = id(bia);
+    String anaHandle = getJson("/v1/me", ana).get("handle").asText();
+    assertThat(anaHandle).startsWith("analucouto" + tag.substring(0, 5));
+    assertThat(getJson("/v1/me", ana).get("handle").asText()).isEqualTo(anaHandle);
+    assertThat(getJson("/v1/me", anonymous).path("handle").isTextual()).isFalse();
+    // Mesmo nome, @ diferente.
+    String twin = register("Análu Çouto " + tag);
+    assertThat(getJson("/v1/me", twin).get("handle").asText()).isNotEqualTo(anaHandle);
+
+    send(put("/v1/me"), bia, Map.of("name", "Bia " + tag, "bio", "", "handle", "@" + anaHandle))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("handle_taken"));
+    for (String bad : List.of("ab", "com espaço", "joão", "1234", "newshertz_br", "suporte"))
+      send(put("/v1/me"), bia, Map.of("name", "Bia", "bio", "", "handle", bad))
+          .andExpect(status().isBadRequest());
+    String mine = "bia_" + tag;
+    send(
+            put("/v1/me"),
+            bia,
+            Map.of("name", "Bia " + tag, "bio", "", "handle", "@" + mine.toUpperCase()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.handle").value(mine));
+    // Versão antiga do app não manda o @: ele continua.
+    send(put("/v1/me"), bia, Map.of("name", "Bia " + tag, "bio", "Oi"))
+        .andExpect(jsonPath("$.handle").value(mine));
+
+    assertThat(people(ana, "@" + mine.substring(0, 8))).containsExactly(biaId);
+    assertThat(people(ana, mine)).containsExactly(biaId);
+    assertThat(people(ana, mine.replace('_', 'x'))).isEmpty(); // "_" não é curinga
+    assertThat(people(ana, "%%")).isEmpty();
+    assertThat(people(bia, "analu couto " + tag)).contains(anaId, id(twin)).hasSize(2);
+    assertThat(people(bia, tag)).contains(anaId, biaId); // qualquer palavra do nome
+    assertThat(people(bia, "@" + tag)).isEmpty(); // com @, só pelo @
+    assertThat(people(bia, "a")).isEmpty();
+    auth(get("/v1/community/users").param("q", mine), anonymous).andExpect(status().isForbidden());
+    var found = getJson("/v1/community/users?q=" + mine, ana).get("items").get(0);
+    assertThat(found.get("handle").asText()).isEqualTo(mine);
+    assertThat(found.has("email")).isFalse();
+
+    // Quem a pessoa segue vem primeiro; o bloqueio esconde dos dois lados.
+    auth(put("/v1/community/users/" + id(twin) + "/follow"), bia).andExpect(status().isOk());
+    assertThat(people(bia, "analu couto " + tag)).containsExactly(id(twin), anaId);
+    String post = communityPost(bia, "Oi", null);
+    assertThat(getJson("/v1/community/posts/" + post, ana).get("authorHandle").asText())
+        .isEqualTo(mine);
+    assertThat(getJson("/v1/community/users/" + biaId, ana).get("handle").asText()).isEqualTo(mine);
+    auth(post("/v1/community/users/" + anaId + "/block"), bia).andExpect(status().isNoContent());
+    assertThat(people(ana, mine)).isEmpty();
+    assertThat(people(bia, anaHandle)).doesNotContain(anaId);
+
+    // O @ de uma conta excluída fica livre.
+    auth(delete("/v1/me"), bia).andExpect(status().isNoContent());
+    send(put("/v1/me"), ana, Map.of("name", "Ana", "bio", "", "handle", mine))
+        .andExpect(status().isOk());
+  }
+
+  List<String> people(String token, String query) throws Exception {
+    var result =
+        auth(get("/v1/community/users").param("q", query), token)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var ids = new ArrayList<String>();
+    json.readTree(result).get("items").forEach(i -> ids.add(i.get("id").asText()));
+    return ids;
+  }
+
+  @Test
   void communityPagesWithoutRepeatingAndLimitsTheRate() throws Exception {
     String ana = register("Ana");
     String anaId = id(ana);

@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -112,6 +113,13 @@ public class CommunityController {
       @PathVariable @Positive long id,
       @Valid @RequestBody ReportInput input) {
     community.report(account(jwt), id, input.reason());
+  }
+
+  /** Pesquisa pessoas pelo nome ou pelo @. Só para contas, como o resto da participação. */
+  @GetMapping("/users")
+  Map<String, List<Person>> search(
+      @AuthenticationPrincipal Jwt jwt, @RequestParam @Size(max = 80) String q) {
+    return Map.of("items", community.search(account(jwt), q));
   }
 
   @GetMapping("/users/{id}")

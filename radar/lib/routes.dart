@@ -8,6 +8,7 @@ import 'screens/article_list_screen.dart';
 import 'screens/community_post_screen.dart';
 import 'screens/community_profile_screen.dart';
 import 'screens/community_screen.dart';
+import 'screens/community_search_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/onboarding/topics_screen.dart';
 import 'screens/previews/dynamic_island_preview.dart';
@@ -50,6 +51,7 @@ abstract final class Routes {
   static const community = '/comunidade';
   static const communityPost = '/comunidade/publicacao';
   static const person = '/comunidade/pessoa';
+  static const communitySearch = '/comunidade/pesquisa';
   static const scripts = '/roteiros';
   static const previews = '/previas';
   static const lockScreen = '/previas/bloqueio';
@@ -81,6 +83,7 @@ abstract final class Routes {
       Routes.person => args is String
           ? CommunityProfileScreen(userId: args)
           : const CommunityScreen(),
+      Routes.communitySearch => const CommunitySearchScreen(),
       Routes.scripts => const ScriptsScreen(),
       Routes.previews => const PreviewsScreen(),
       Routes.lockScreen => const LockScreenPreview(),

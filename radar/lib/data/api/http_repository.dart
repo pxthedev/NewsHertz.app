@@ -303,6 +303,13 @@ class HttpRepository extends RadarRepository {
       _communityPage('${_person(userId)}/posts', {'before': before});
 
   @override
+  Future<List<CommunityProfile>> searchCommunityPeople(String query) async =>
+      (await _get('/v1/community/users', {'q': query}))
+          .objects('items')
+          .map(CommunityProfile.fromJson)
+          .toList();
+
+  @override
   Future<int> setCommunityFollow(String userId, bool follow) async {
     _checkOnline();
     final path = '${_person(userId)}/follow';
@@ -419,7 +426,8 @@ class HttpRepository extends RadarRepository {
       String? pronouns,
       String? location,
       String? website,
-      String? accentColor}) async {
+      String? accentColor,
+      String? handle}) async {
     _checkOnline();
     return UserProfile.fromJson(await api.put('/v1/me', body: {
       'name': name,
@@ -429,6 +437,7 @@ class HttpRepository extends RadarRepository {
       if (location != null) 'location': location,
       if (website != null) 'website': website,
       if (accentColor != null) 'accentColor': accentColor,
+      if (handle != null) 'handle': handle,
       if (avatar != null) 'avatarBase64': base64Encode(avatar),
       if (removeAvatar) 'removeAvatar': true,
     }) as Json);

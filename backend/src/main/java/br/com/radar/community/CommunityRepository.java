@@ -2,6 +2,7 @@ package br.com.radar.community;
 
 import br.com.radar.common.ApiException;
 import br.com.radar.content.ContentModels.Page;
+import br.com.radar.user.Handles;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,6 +32,9 @@ public class CommunityRepository {
   static final int PHOTOS_PER_DAY = 40;
 
   static final int MAX_FOLLOWS = 2000;
+
+  /** Com uma letra só, a pesquisa traria quase todo mundo. */
+  static final int MIN_SEARCH = 2;
 
   private static final String VIEWER =
       """
@@ -66,7 +70,8 @@ public class CommunityRepository {
           select p.id, p.parent_id, p.author_id, p.body, p.created_at,
             coalesce((select string_agg(concat_ws(':', i.id, i.width, i.height), ',' order by i.position)
               from fionova.community_images i where i.post_id = p.id), '') as images,
-            coalesce(u.data->>'name', 'Leitor') as author, u.data->>'accentColor' as accent,
+            coalesce(u.data->>'name', 'Leitor') as author, u.handle,
+            u.data->>'accentColor' as accent,
             p.author_id = (select id from viewer) as mine,
           """
           + VERIFIED
@@ -97,6 +102,7 @@ public class CommunityRepository {
       String parentId,
       String authorId,
       String author,
+      String authorHandle,
       boolean authorVerified,
       String authorAccent,
       String body,
@@ -113,6 +119,7 @@ public class CommunityRepository {
   public record Profile(
       String id,
       String name,
+      String handle,
       String bio,
       String avatarBase64,
       String accentColor,
@@ -122,6 +129,17 @@ public class CommunityRepository {
       int posts,
       int followers,
       int following,
+      boolean followedByMe) {}
+
+  /** Pessoa no resultado da pesquisa: sem foto nem bio, que são pesadas para uma lista. */
+  public record Person(
+      String id,
+      String name,
+      String handle,
+      String accentColor,
+      boolean verified,
+      boolean mine,
+      int followers,
       boolean followedByMe) {}
 
   public record Reaction(int likeCount, boolean liked) {}
@@ -311,7 +329,8 @@ public class CommunityRepository {
         jdbc.query(
             VIEWER
                 + """
-                select u.id, coalesce(u.data->>'name', 'Leitor') as name, u.data->>'bio' as bio,
+                select u.id, coalesce(u.data->>'name', 'Leitor') as name, u.handle,
+                  u.data->>'bio' as bio,
                   u.data->>'avatarBase64' as avatar, u.data->>'accentColor' as accent,
                   (u.data->>'founderNumber')::bigint as founder,
                   u.id = (select id from viewer) as mine,
@@ -339,6 +358,7 @@ public class CommunityRepository {
                 new Profile(
                     rs.getString("id"),
                     rs.getString("name"),
+                    rs.getString("handle"),
                     rs.getString("bio"),
                     rs.getString("avatar"),
                     rs.getString("accent"),
@@ -353,6 +373,61 @@ public class CommunityRepository {
             id);
     if (found.isEmpty()) throw ApiException.missing();
     return found.getFirst();
+  }
+
+  /**
+   * Pessoas pelo começo do @ ou de qualquer palavra do nome, sem diferenciar acentos. Com "@" na
+   * frente, procura só pelo @. Fica de fora quem a pessoa bloqueou ou quem a bloqueou.
+   */
+  public List<Person> search(String viewer, String query) {
+    String text = Handles.plain(query).strip().replaceAll("\\s+", " ");
+    boolean onlyHandle = text.startsWith("@");
+    if (onlyHandle) text = text.substring(1).strip();
+    if (text.length() < MIN_SEARCH) return List.of();
+    String prefix = text.replaceAll("([\\\\%_])", "\\\\$1") + "%";
+    return jdbc.query(
+        VIEWER
+            + """
+            , found as (
+              select u.id, u.data, u.handle, u.search_name,
+                (select count(*) from fionova.community_follows f
+                  where f.followed_id = u.id) as followers,
+                exists (select 1 from fionova.community_follows f, viewer v
+                  where f.follower_id = v.id and f.followed_id = u.id) as followed
+              from fionova.users u
+              where u.owner_id = '' and u.handle is not null
+                and (u.handle like ? or (? and (u.search_name like ? or u.search_name like ?)))
+                and not exists (select 1 from muted m where m.author = u.id)
+              order by u.handle = ? desc, followed desc, followers desc, u.search_name, u.handle
+              limit ?)
+            select u.id, coalesce(u.data->>'name', 'Leitor') as name, u.handle,
+              u.data->>'accentColor' as accent, u.id = (select id from viewer) as mine,
+              u.followers, u.followed,
+            """
+            + VERIFIED
+            + """
+               as verified
+            from found u
+            order by u.handle = ? desc, u.followed desc, u.followers desc, u.search_name, u.handle
+            """,
+        (rs, i) ->
+            new Person(
+                rs.getString("id"),
+                rs.getString("name"),
+                rs.getString("handle"),
+                rs.getString("accent"),
+                rs.getBoolean("verified"),
+                rs.getBoolean("mine"),
+                rs.getInt("followers"),
+                rs.getBoolean("followed")),
+        viewer,
+        prefix,
+        !onlyHandle,
+        prefix,
+        "% " + prefix,
+        text,
+        PAGE_SIZE,
+        text);
   }
 
   @Transactional
@@ -483,6 +558,7 @@ public class CommunityRepository {
                 rs.getString("parent_id"),
                 rs.getString("author_id"),
                 rs.getString("author"),
+                rs.getString("handle"),
                 rs.getBoolean("verified"),
                 rs.getString("accent"),
                 rs.getString("body"),

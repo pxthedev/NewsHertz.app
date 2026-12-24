@@ -227,6 +227,11 @@ class _Header extends StatelessWidget {
             ],
           ],
         ),
+        if (profile.handle.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text('@${profile.handle}',
+              style: RText.subheadline.withColor(RColors.textSecondary)),
+        ],
         if (profile.founderNumber case final number?) ...[
           const SizedBox(height: RSpace.s),
           FounderBadge(number: number),

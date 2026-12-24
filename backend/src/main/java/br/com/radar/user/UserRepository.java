@@ -25,6 +25,7 @@ public class UserRepository {
   private final ContentRepository content;
   private final ContentCache cache;
   private final JdbcTemplate jdbc;
+  private final Handles handles;
 
   public UserRepository(
       PostgresStore store,
@@ -32,13 +33,15 @@ public class UserRepository {
       IdentityRepository identities,
       ContentRepository content,
       ContentCache cache,
-      JdbcTemplate jdbc) {
+      JdbcTemplate jdbc,
+      Handles handles) {
     this.store = store;
     this.json = json;
     this.identities = identities;
     this.content = content;
     this.cache = cache;
     this.jdbc = jdbc;
+    this.handles = handles;
   }
 
   public CollectionReference collection(String user, String name) {
@@ -57,12 +60,17 @@ public class UserRepository {
     String plan = Plans.of(data, now);
     boolean pro = Plans.PRO.equals(plan);
     String accent = u.getString("accentColor");
+    String handle = u.getString("handle");
+    if (handle == null && u.getString("email") != null)
+      handle = handles.ensure(user, u.getString("name"));
     var result =
         map(
             "id",
             u.getId(),
             "name",
             u.getString("name"),
+            "handle",
+            handle,
             "bio",
             u.getString("bio"),
             "avatarBase64",
@@ -137,7 +145,8 @@ public class UserRepository {
   }
 
   public Map<String, Object> updateProfile(String user, ProfileUpdate profile) {
-    if (identities.user(user).getString("email") == null) throw ApiException.unauthorized();
+    var account = identities.user(user);
+    if (account.getString("email") == null) throw ApiException.unauthorized();
     String name = profile.name().strip();
     if (name.isEmpty() || name.codePoints().anyMatch(Character::isISOControl)) {
       throw ApiException.invalid("Informe um nome válido.");
@@ -147,6 +156,9 @@ public class UserRepository {
     if (!pro) requireFree(profile);
 
     var changes = map("name", name, "bio", profile.bio().strip());
+    if (profile.handle() != null && !profile.handle().isBlank())
+      changes.put(
+          "handle", Handles.validated(profile.handle(), "ADMIN".equals(account.getString("role"))));
     optionalText(changes, "headline", profile.headline());
     optionalText(changes, "pronouns", profile.pronouns());
     optionalText(changes, "location", profile.location());
@@ -164,7 +176,11 @@ public class UserRepository {
     } else if (profile.removeAvatar()) {
       changes.put("avatarBase64", FieldValue.delete());
     }
-    await(identities.userRef(user).update(changes));
+    try {
+      await(identities.userRef(user).update(changes));
+    } catch (org.springframework.dao.DuplicateKeyException e) {
+      throw Handles.taken(); // o @ é o único campo do perfil que não pode repetir
+    }
     return profile(user);
   }
 

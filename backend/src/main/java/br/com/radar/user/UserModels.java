@@ -16,7 +16,9 @@ public final class UserModels {
       @Size(max = 30) String pronouns,
       @Size(max = 60) String location,
       @Size(max = 120) String website,
-      @Pattern(regexp = ACCENTS) String accentColor) {}
+      @Pattern(regexp = ACCENTS) String accentColor,
+      // @ da pessoa, com ou sem o "@"; null mantém o atual.
+      @Size(max = 30) String handle) {}
 
   /** Cores de destaque do perfil (paleta do app). */
   public static final String ACCENTS = "radar|link|purple|orange|urgent|teal|pink";

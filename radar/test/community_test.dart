@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:radar/app.dart';
@@ -8,7 +10,10 @@ import 'package:radar/routes.dart';
 import 'package:radar/screens/community_post_screen.dart';
 import 'package:radar/screens/community_profile_screen.dart';
 import 'package:radar/screens/community_screen.dart';
+import 'package:radar/screens/community_search_screen.dart';
+import 'package:radar/screens/edit_profile_screen.dart';
 import 'package:radar/state/app_state.dart';
+import 'package:radar/theme/tokens.dart';
 import 'package:radar/widgets/community.dart';
 import 'package:radar/widgets/social.dart';
 
@@ -16,6 +21,36 @@ class _Account extends AppState {
   _Account(RadarRepository repo) : super(repo: repo, onboarded: true);
   @override
   bool get isAccount => true;
+
+  /// O @ enviado em cada gravação do perfil.
+  final handles = <String?>[];
+
+  @override
+  Future<void> updateProfile(
+      {required String name,
+      required String bio,
+      Uint8List? avatar,
+      bool removeAvatar = false,
+      String? headline,
+      String? pronouns,
+      String? location,
+      String? website,
+      ProfileAccent? accent,
+      String? handle}) async {
+    handles.add(handle);
+    if (handle == 'analima') {
+      throw const RepoException('Já está em uso.', statusCode: 409);
+    }
+  }
+}
+
+class _FailingSearch extends MockRepository {
+  _FailingSearch() : super(latency: false);
+  bool failing = true;
+  @override
+  Future<List<CommunityProfile>> searchCommunityPeople(String query) => failing
+      ? throw const RepoException('Sem conexão.')
+      : super.searchCommunityPeople(query);
 }
 
 class _FailingLikes extends MockRepository {
@@ -193,6 +228,93 @@ void main() {
     await tester.tap(find.text('Spam ou propaganda'));
     await _settle(tester);
     expect(find.textContaining('Testei o novo modelo'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('pesquisa pessoas pelo nome e pelo @', (tester) async {
+    await _open(tester);
+    expect(_in(CommunityScreen, find.text('@analima')), findsOneWidget);
+    await tester.tap(_in(CommunityScreen, find.byIcon(Icons.search)));
+    await _settle(tester);
+    expect(find.text('Encontre pessoas'), findsOneWidget);
+
+    Future<void> type(String text) async {
+      await tester.enterText(
+          _in(CommunitySearchScreen, find.byType(TextField)), text);
+      await _settle(tester);
+    }
+
+    await type('@');
+    expect(find.text('Encontre pessoas'), findsOneWidget);
+    await type('@caio');
+    expect(find.byType(CommunityPersonTile), findsOneWidget);
+    expect(find.text('Caio Souza'), findsWidgets);
+    await type('zzz');
+    expect(find.text('Ninguém encontrado'), findsOneWidget);
+    await type('lima');
+    expect(find.text('@analima · 41 seguidores'), findsOneWidget);
+
+    // Seguir no perfil aparece no resultado ao voltar.
+    await tester.tap(find.byType(CommunityPersonTile));
+    await _settle(tester);
+    expect(_in(CommunityProfileScreen, find.text('@analima')), findsWidgets);
+    await tester.tap(find.text('Seguir'));
+    await _settle(tester);
+    await tester
+        .tap(_in(CommunityProfileScreen, find.byIcon(Icons.chevron_left)));
+    await _settle(tester);
+    expect(_in(CommunityPersonTile, find.text('Seguindo')), findsOneWidget);
+    expect(find.text('@analima · 42 seguidores'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('sem internet, a pesquisa avisa e tenta de novo', (tester) async {
+    final repo = _FailingSearch();
+    await _open(tester, repo: repo);
+    Routes.push(Routes.communitySearch);
+    await _settle(tester);
+    await tester.enterText(
+        _in(CommunitySearchScreen, find.byType(TextField)), 'ana');
+    await _settle(tester);
+    expect(find.text('Sem conexão.'), findsOneWidget);
+    repo.failing = false;
+    await tester.tap(find.text('Tentar de novo'));
+    await _settle(tester);
+    expect(find.byType(CommunityPersonTile), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('troca o @ no perfil e avisa quando já é de alguém',
+      (tester) async {
+    final state = await _open(tester) as _Account;
+    state.userHandle = 'pedro';
+    rootNavigatorKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const EditProfileScreen()));
+    await _settle(tester);
+    final field = find.widgetWithText(TextField, 'pedro');
+    await tester.enterText(field, 'P@');
+    await tester.pump();
+    await tester.tap(find.text('Salvar'));
+    await _settle(tester);
+    expect(find.textContaining('Use de 3 a 20 letras'), findsOneWidget);
+    expect(state.handles, isEmpty);
+
+    // Maiúsculas viram minúsculas e o que não vale nem entra.
+    await tester.enterText(find.widgetWithText(TextField, 'p'), '@Ana Lima');
+    await tester.pump();
+    await tester.tap(find.text('Salvar'));
+    await _settle(tester);
+    expect(state.handles, ['analima']);
+    expect(find.text('Já está em uso.'), findsOneWidget);
+    expect(find.byType(EditProfileScreen), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'analima'), 'pedro');
+    await tester.pump();
+    await tester.tap(find.text('Salvar'));
+    await _settle(tester);
+    expect(state.handles, ['analima', null]); // sem mudança, não é enviado
+    expect(find.byType(EditProfileScreen), findsNothing);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpWidget(const SizedBox());
   });

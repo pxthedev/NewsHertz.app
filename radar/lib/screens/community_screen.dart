@@ -51,6 +51,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (tab == 1 || !_all.loaded) _posts.refresh();
   }
 
+  void _searchPeople() => Routes.push(Routes.communitySearch);
+
   Future<void> _compose() async {
     final post = await showRSheet<CommunityPost>(context,
         builder: (_) => const CommunityComposeSheet());
@@ -117,6 +119,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                     ? RText.largeTitle
                                     : RText.title2)),
                       ),
+                      CircleButton(
+                          icon: Icons.search,
+                          label: context.tr('Pesquisar pessoas'),
+                          onTap: _searchPeople),
+                      const SizedBox(width: RSpace.m),
                       if (state.userId case final id?)
                         Pressable(
                           onTap: () => Routes.openPerson(id),
@@ -167,11 +174,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                         'Conte uma novidade, dê sua opinião ou faça uma pergunta.',
                                     actionLabel: 'Publicar',
                                     onAction: _compose)
-                                : const EmptyState(
+                                : EmptyState(
                                     icon: Icons.group_outlined,
                                     title: 'Nada por aqui ainda',
                                     message:
-                                        'Siga pessoas para ver as publicações delas aqui.'),
+                                        'Siga pessoas para ver as publicações delas aqui.',
+                                    actionLabel: 'Pesquisar pessoas',
+                                    onAction: _searchPeople),
                           ),
                         ),
                       ],

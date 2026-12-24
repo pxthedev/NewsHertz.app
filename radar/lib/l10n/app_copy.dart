@@ -1664,4 +1664,52 @@ const _translations = <String, (String, String)>{
     'Nvidia, Apple, Google, Meta and other giants, plus the banks.',
     'Nvidia, Apple, Google, Meta y otras gigantes, además de los bancos.',
   ),
+  'Pesquisar pessoas': (
+    'Search people',
+    'Buscar personas',
+  ),
+  'Nome ou @': (
+    'Name or @',
+    'Nombre o @',
+  ),
+  'Encontre pessoas': (
+    'Find people',
+    'Encuentra personas',
+  ),
+  'Digite o nome ou o @ de quem você procura.': (
+    'Type the name or @ of who you’re looking for.',
+    'Escribe el nombre o el @ de quien buscas.',
+  ),
+  'Ninguém encontrado': (
+    'No one found',
+    'No se encontró a nadie',
+  ),
+  'Confira o nome ou o @ e tente de novo.': (
+    'Check the name or @ and try again.',
+    'Revisa el nombre o el @ e inténtalo de nuevo.',
+  ),
+  'Você': (
+    'You',
+    'Tú',
+  ),
+  'Nome de usuário': (
+    'Username',
+    'Nombre de usuario',
+  ),
+  'seu_nome': (
+    'your_name',
+    'tu_nombre',
+  ),
+  'Use de 3 a 20 letras sem acento, números ou _, com pelo menos uma letra.': (
+    'Use 3 to 20 unaccented letters, numbers or _, with at least one letter.',
+    'Usa de 3 a 20 letras sin acento, números o _, con al menos una letra.',
+  ),
+  'Esse nome de usuário já está em uso. Escolha outro.': (
+    'That username is already taken. Choose another.',
+    'Ese nombre de usuario ya está en uso. Elige otro.',
+  ),
+  'Esse nome de usuário não pode ser usado. Escolha outro.': (
+    'That username can’t be used. Choose another.',
+    'Ese nombre de usuario no se puede usar. Elige otro.',
+  ),
 };

@@ -178,6 +178,8 @@ class RTextField extends StatefulWidget {
     this.autocorrect = true,
     this.hasError = false,
     this.counterWhenLeft = 100,
+    this.prefix,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -199,6 +201,10 @@ class RTextField extends StatefulWidget {
 
   /// O contador aparece quando faltam esta quantidade de caracteres ou menos.
   final int counterWhenLeft;
+
+  /// Texto fixo antes do que a pessoa digita (ex.: "@").
+  final String? prefix;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<RTextField> createState() => _RTextFieldState();
@@ -249,6 +255,12 @@ class _RTextFieldState extends State<RTextField> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              if (widget.prefix case final prefix?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: RSpace.m),
+                  child: Text(prefix,
+                      style: RText.callout.withColor(RColors.textSecondary)),
+                ),
               Expanded(
                 child: TextField(
                   controller: widget.controller,
@@ -262,6 +274,7 @@ class _RTextFieldState extends State<RTextField> {
                   textCapitalization: widget.textCapitalization,
                   keyboardType: widget.keyboardType,
                   autocorrect: widget.autocorrect,
+                  inputFormatters: widget.inputFormatters,
                   keyboardAppearance: Brightness.dark,
                   style: RText.callout,
                   cursorColor: RColors.radar,

@@ -329,6 +329,7 @@ class CommunityPost {
     required this.body,
     required this.createdAt,
     this.parentId,
+    this.authorHandle = '',
     this.authorVerified = false,
     this.accent,
     this.mine = false,
@@ -342,6 +343,9 @@ class CommunityPost {
   final String? parentId;
   final String authorId;
   final String author;
+
+  /// @ de quem publicou, sem o "@" (vazio se ainda não tem).
+  final String authorHandle;
   final bool authorVerified;
 
   /// Chave da cor de destaque do perfil ([ProfileAccent]).
@@ -360,6 +364,7 @@ class CommunityPost {
         parentId: parentId,
         authorId: authorId,
         author: author,
+        authorHandle: authorHandle,
         authorVerified: authorVerified,
         accent: accent,
         body: body,
@@ -376,6 +381,7 @@ class CommunityPost {
         parentId: j.strOrNull('parentId'),
         authorId: j.str('authorId'),
         author: j.strOrNull('author') ?? '',
+        authorHandle: j.strOrNull('authorHandle') ?? '',
         authorVerified: j.boolean('authorVerified'),
         accent: j.strOrNull('authorAccent'),
         body: j.str('body'),
@@ -399,6 +405,7 @@ class CommunityProfile {
   const CommunityProfile({
     required this.id,
     required this.name,
+    this.handle = '',
     this.bio = '',
     this.avatar,
     this.accent,
@@ -413,6 +420,9 @@ class CommunityProfile {
 
   final String id;
   final String name;
+
+  /// Sem o "@"; vazio se a pessoa ainda não tem.
+  final String handle;
   final String bio;
   final Uint8List? avatar;
   final String? accent;
@@ -428,6 +438,7 @@ class CommunityProfile {
       CommunityProfile(
         id: id,
         name: name,
+        handle: handle,
         bio: bio,
         avatar: avatar,
         accent: accent,
@@ -445,6 +456,7 @@ class CommunityProfile {
     return CommunityProfile(
       id: j.str('id'),
       name: j.str('name'),
+      handle: j.strOrNull('handle') ?? '',
       bio: j.strOrNull('bio') ?? '',
       avatar: raw == null ? null : base64Decode(raw),
       accent: j.strOrNull('accentColor'),
@@ -991,6 +1003,7 @@ class UserProfile {
     required this.name,
     required this.createdAt,
     this.email,
+    this.handle = '',
     this.bio = '',
     this.avatar,
     this.headline = '',
@@ -1009,6 +1022,9 @@ class UserProfile {
   final String name;
   final DateTime createdAt;
   final String? email;
+
+  /// @ da pessoa na Comunidade, sem o "@".
+  final String handle;
   final String bio;
   final Uint8List? avatar;
   final String headline;
@@ -1041,6 +1057,7 @@ class UserProfile {
       name: j.str('name'),
       createdAt: j.date('createdAt'),
       email: j.strOrNull('email'),
+      handle: j.strOrNull('handle') ?? '',
       bio: j.strOrNull('bio') ?? '',
       avatar: raw == null ? null : base64Decode(raw),
       headline: j.strOrNull('headline') ?? '',

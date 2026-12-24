@@ -127,6 +127,7 @@ próximo login social. Até lá, a exclusão desses vínculos no Supabase é man
 | `GET /v1/community/posts/{id}/replies?after=` | Bearer | Respostas, da mais antiga para a mais nova. |
 | `PUT\|DELETE /v1/community/posts/{id}/like` | conta | `{likeCount, liked}`. |
 | `POST /v1/community/posts/{id}/report` | conta | `{reason}`. Com 3 denúncias a publicação é ocultada até a revisão. |
+| `GET /v1/community/users?q=` | conta | `{items}`: até 20 pessoas pelo começo do nome ou do @ (com `@`, só pelo @); a partir de 2 letras. |
 | `GET /v1/community/users/{id}` e `/posts` | Bearer | Perfil público e publicações da pessoa. |
 | `PUT\|DELETE /v1/community/users/{id}/follow` | conta | `{followers, followedByMe}`. |
 | `POST /v1/community/users/{id}/block` | conta | Mesmo bloqueio dos comentários; desfaz o seguir nos dois sentidos. |

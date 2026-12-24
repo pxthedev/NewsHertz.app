@@ -276,6 +276,11 @@ class CommunityPostTile extends StatelessWidget {
                         style: RText.footnote.withColor(RColors.textTertiary)),
                   ],
                 ),
+                if (post.authorHandle.isNotEmpty)
+                  Text('@${post.authorHandle}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: RText.footnote.withColor(RColors.textTertiary)),
                 const SizedBox(height: 2),
                 if (post.body.isEmpty)
                   const SizedBox.shrink()

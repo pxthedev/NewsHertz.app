@@ -361,6 +361,13 @@ class _ProfileHeader extends StatelessWidget {
                   ],
                 ],
               ),
+              if (state.userHandle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text('@${state.userHandle}',
+                    textAlign: TextAlign.center,
+                    style:
+                        RText.subheadline.withColor(RColors.textSecondary)),
+              ],
               if (state.userHeadline.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(state.userHeadline,

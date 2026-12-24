@@ -64,6 +64,9 @@ class AppState extends ChangeNotifier {
   Uint8List? userAvatar;
   String userHeadline = '';
   String userPronouns = '';
+
+  /// @ da pessoa, sem o "@".
+  String userHandle = '';
   String userLocation = '';
   String userWebsite = '';
   ProfileAccent userAccent = ProfileAccent.radar;
@@ -276,6 +279,7 @@ class AppState extends ChangeNotifier {
     userAvatar = profile.avatar;
     userHeadline = profile.headline;
     userPronouns = profile.pronouns;
+    userHandle = profile.handle;
     userLocation = profile.location;
     userWebsite = profile.website;
     userAccent = ProfileAccent.fromKey(profile.accentColor);
@@ -362,7 +366,8 @@ class AppState extends ChangeNotifier {
       String? pronouns,
       String? location,
       String? website,
-      ProfileAccent? accent}) async {
+      ProfileAccent? accent,
+      String? handle}) async {
     final repository = repo;
     if (repository is! HttpRepository || !isAccount) {
       throw const RepoException('Entre na conta para editar o perfil.');
@@ -377,7 +382,8 @@ class AppState extends ChangeNotifier {
         pronouns: pronouns,
         location: location,
         website: website,
-        accentColor: accent?.key);
+        accentColor: accent?.key,
+        handle: handle);
     if (_disposed || revision != _profileRevision) return;
     _applyProfile(result);
     _schedulePersist();
@@ -474,6 +480,7 @@ class AppState extends ChangeNotifier {
     userAvatar = null;
     userHeadline = '';
     userPronouns = '';
+    userHandle = '';
     userLocation = '';
     userWebsite = '';
     userAccent = ProfileAccent.radar;
@@ -592,6 +599,7 @@ class AppState extends ChangeNotifier {
         'userBio': userBio,
         'userHeadline': userHeadline,
         'userPronouns': userPronouns,
+        'userHandle': userHandle,
         'userLocation': userLocation,
         'userWebsite': userWebsite,
         'userAccent': userAccent.key,
@@ -627,6 +635,7 @@ class AppState extends ChangeNotifier {
     userBio = j.strOrNull('userBio') ?? '';
     userHeadline = j.strOrNull('userHeadline') ?? '';
     userPronouns = j.strOrNull('userPronouns') ?? '';
+    userHandle = j.strOrNull('userHandle') ?? '';
     userLocation = j.strOrNull('userLocation') ?? '';
     userWebsite = j.strOrNull('userWebsite') ?? '';
     userAccent = ProfileAccent.fromKey(j.strOrNull('userAccent'));

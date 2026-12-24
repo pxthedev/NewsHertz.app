@@ -140,6 +140,9 @@ abstract class RadarRepository {
   Future<CommunityProfile> communityProfile(String userId);
   Future<CommunityPage> communityUserPosts(String userId, {String? before});
 
+  /// Pessoas pelo nome ou pelo @ (sem foto nem bio).
+  Future<List<CommunityProfile>> searchCommunityPeople(String query);
+
   /// Devolve quantas pessoas seguem [userId] depois da mudança.
   Future<int> setCommunityFollow(String userId, bool follow);
   Future<void> blockCommunityUser(String userId);

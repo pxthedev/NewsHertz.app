@@ -92,6 +92,7 @@ class MockRepository extends RadarRepository {
         id: '3',
         authorId: 'mock-ana',
         author: 'Ana Lima',
+        authorHandle: 'analima',
         authorVerified: true,
         accent: 'purple',
         body:
@@ -103,6 +104,7 @@ class MockRepository extends RadarRepository {
         id: '2',
         authorId: 'mock-ana',
         author: 'Ana Lima',
+        authorHandle: 'analima',
         parentId: '3',
         accent: 'purple',
         body: 'Spoiler: o JOIN continua sendo meu trabalho.',
@@ -112,6 +114,7 @@ class MockRepository extends RadarRepository {
         id: '1',
         authorId: 'mock-caio',
         author: 'Caio Souza',
+        authorHandle: 'caio_souza',
         accent: 'teal',
         body: 'Qual placa de vídeo vocês comprariam hoje pra rodar IA em casa?',
         createdAt: DateTime.now().subtract(const Duration(hours: 1)),
@@ -216,6 +219,7 @@ class MockRepository extends RadarRepository {
     return CommunityProfile(
         id: userId,
         name: mine ? profile.name : posts.first.author,
+        handle: mine ? profile.handle : posts.first.authorHandle,
         bio: mine ? '' : 'Vivo de tecnologia e café.',
         accent: mine ? null : posts.first.accent,
         verified: posts.any((p) => p.authorVerified),
@@ -230,6 +234,20 @@ class MockRepository extends RadarRepository {
   Future<CommunityPage> communityUserPosts(String userId,
           {String? before}) async =>
       _communityPage((p) => p.authorId == userId && p.parentId == null);
+
+  @override
+  Future<List<CommunityProfile>> searchCommunityPeople(String query) async {
+    _checkOnline();
+    final q = query.trim().toLowerCase();
+    final ids = {
+      for (final p in _community)
+        if (!p.mine &&
+            (p.authorHandle.startsWith(q.replaceFirst('@', '')) ||
+                ' ${p.author.toLowerCase()}'.contains(' $q')))
+          p.authorId
+    };
+    return [for (final id in ids) await communityProfile(id)];
+  }
 
   @override
   Future<int> setCommunityFollow(String userId, bool follow) async {

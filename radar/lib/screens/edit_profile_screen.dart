@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +23,7 @@ enum _PhotoAction { pick, remove }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _name;
+  late final TextEditingController _handle;
   late final TextEditingController _bio;
   late final TextEditingController _headline;
   late final TextEditingController _pronouns;
@@ -36,6 +36,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _saving = false;
   String? _error;
   String? _nameError;
+  String? _handleError;
   String? _websiteError;
 
   bool get _busy => _picking || _saving;
@@ -47,6 +48,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name = TextEditingController(text: state.userName)
       ..addListener(() {
         if (_nameError != null) setState(() => _nameError = null);
+      });
+    _handle = TextEditingController(text: state.userHandle)
+      ..addListener(() {
+        if (_handleError != null) setState(() => _handleError = null);
       });
     _bio = TextEditingController(text: state.userBio);
     _headline = TextEditingController(text: state.userHeadline);
@@ -62,6 +67,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _handle.dispose();
     _bio.dispose();
     _headline.dispose();
     _pronouns.dispose();
@@ -72,6 +78,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   String? _validateName() =>
       _name.text.trim().isEmpty ? 'Informe seu nome.' : null;
+
+  /// Só confere quando a pessoa mudou o @; vazio, para quem já tinha, não vale.
+  String? _validateHandle() {
+    final handle = _handle.text;
+    if (handle == AppScope.read(context).userHandle) return null;
+    return RegExp(r'^(?=.*[a-z])[a-z0-9_]{3,20}$').hasMatch(handle)
+        ? null
+        : 'Use de 3 a 20 letras sem acento, números ou _, com pelo menos uma letra.';
+  }
 
   String? _validateWebsite() {
     final v = _website.text.trim();
@@ -158,10 +173,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _save() async {
     final nameError = _validateName();
+    final handleError = _validateHandle();
     final websiteError = _validateWebsite();
-    if (nameError != null || websiteError != null) {
+    if (nameError != null || handleError != null || websiteError != null) {
       setState(() {
         _nameError = nameError;
+        _handleError = handleError;
         _websiteError = websiteError;
       });
       return;
@@ -183,12 +200,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         location: _location.text.trim(),
         website: _website.text.trim(),
         accent: _accent,
+        handle: _handle.text == state.userHandle ? null : _handle.text,
       );
       if (!mounted) return;
       state.showToast(context.tr('Perfil atualizado.'));
       Navigator.of(context).pop();
     } on RepoException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      // 409: o @ já é de outra pessoa.
+      if (mounted) {
+        setState(() =>
+            e.statusCode == 409 ? _handleError = e.message : _error = e.message);
+      }
     } on Exception {
       if (mounted) setState(() => _error = 'Não foi possível salvar o perfil.');
     } finally {
@@ -245,6 +267,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         counterWhenLeft: 15,
                         hasError: _nameError != null,
                         textCapitalization: TextCapitalization.words,
+                      ),
+                    ),
+                    const SizedBox(height: RSpace.l),
+                    _Field(
+                      label: 'Nome de usuário',
+                      error: _handleError,
+                      child: RTextField(
+                        controller: _handle,
+                        hint: 'seu_nome',
+                        prefix: '@',
+                        enabled: !_busy,
+                        maxLines: 1,
+                        maxLength: 20,
+                        counterWhenLeft: 5,
+                        hasError: _handleError != null,
+                        textCapitalization: TextCapitalization.none,
+                        autocorrect: false,
+                        inputFormatters: [
+                          TextInputFormatter.withFunction((_, now) =>
+                              now.copyWith(text: now.text.toLowerCase())),
+                          FilteringTextInputFormatter.allow(
+                              RegExp('[a-z0-9_]')),
+                        ],
                       ),
                     ),
                     const SizedBox(height: RSpace.l),
