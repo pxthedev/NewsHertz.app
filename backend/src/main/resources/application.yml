@@ -12,7 +12,9 @@ spring:
     password: ${SUPABASE_DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:12}
-      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      # A abertura do app faz 7 chamadas de uma vez; abrir conexão nova na hora custa caro.
+      minimum-idle: ${DB_POOL_MIN_IDLE:8}
+      keepalive-time: 120000
       connection-timeout: 10000
   flyway:
     enabled: ${DB_MIGRATIONS_ENABLED:true}

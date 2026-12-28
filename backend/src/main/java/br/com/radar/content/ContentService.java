@@ -29,11 +29,17 @@ public class ContentService {
 
   public Map<String, Object> home(boolean rumors, List<String> topics) {
     var key = new TreeSet<>(topics);
-    String hero = cache.get("hero:" + rumors + ":" + key, () -> analytics.heroId(rumors, topics));
+    Article hero =
+        cache.get(
+            "hero:" + rumors + ":" + key,
+            () -> {
+              String id = analytics.heroId(rumors, topics);
+              return id == null ? null : repo.find(id);
+            });
     var result =
         new LinkedHashMap<>(
             cache.<Map<String, Object>>get("home:" + rumors, () -> analytics.home(rumors)));
-    result.put("hero", hero == null ? null : repo.find(hero));
+    result.put("hero", hero);
     return result;
   }
 

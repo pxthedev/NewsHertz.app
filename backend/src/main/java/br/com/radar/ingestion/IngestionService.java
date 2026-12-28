@@ -265,7 +265,7 @@ public class IngestionService {
             store.transaction(
                 tx -> {
                   if (await(tx.get(imported)).exists()) return false;
-                  articles.save(article);
+                  articles.saveCollected(article);
                   tx.set(
                       imported,
                       map(

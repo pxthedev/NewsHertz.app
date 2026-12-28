@@ -56,7 +56,7 @@ public class ContentRepository {
           tx.update(ref, "payload", json.write(payload));
           return null;
         });
-    cache.invalidateAll();
+    cache.markChanged();
   }
 
   public void markSynopsisGenerated(String id) {
@@ -79,7 +79,7 @@ public class ContentRepository {
           tx.update(ref, "synopsisAt", time(Instant.now()));
           return null;
         });
-    cache.invalidateAll();
+    cache.markChanged();
   }
 
   /** Matérias dos últimos dias, das mais novas para as mais antigas. */
@@ -116,7 +116,7 @@ public class ContentRepository {
                   metadata(entities)));
           return null;
         });
-    cache.invalidateAll();
+    cache.markChanged();
   }
 
   private static List<String> companyKeys(List<Entity> entities) {
@@ -202,7 +202,7 @@ public class ContentRepository {
           tx.update(ref, "imageCheckedAt", time(Instant.now()));
           return null;
         });
-    cache.invalidateAll();
+    cache.markChanged();
   }
 
   public List<Article> byIds(List<String> ids) {
@@ -401,6 +401,17 @@ public class ContentRepository {
   }
 
   public void save(Article a) {
+    write(a);
+    cache.invalidateAll();
+  }
+
+  /** Matéria vinda da coleta: entra no feed na próxima renovação, sem esvaziar o cache. */
+  public void saveCollected(Article a) {
+    write(a);
+    cache.markChanged();
+  }
+
+  private void write(Article a) {
     if (a.sourceCount() < a.sources().size())
       throw ApiException.invalid("O total de fontes não pode ser menor que a lista de fontes.");
     if (a.entities().stream().map(Entity::id).distinct().count() != a.entities().size())
@@ -450,7 +461,6 @@ public class ContentRepository {
                     new ArrayList<>(terms),
                     "entities",
                     metadata(a.entities()))));
-    cache.invalidateAll();
   }
 
   public void delete(String id) {

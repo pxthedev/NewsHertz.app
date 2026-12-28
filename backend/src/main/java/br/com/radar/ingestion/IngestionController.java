@@ -3,6 +3,7 @@ package br.com.radar.ingestion;
 import static br.com.radar.common.PostgresStore.*;
 
 import br.com.radar.common.PostgresStore;
+import br.com.radar.content.ContentCache;
 import jakarta.validation.constraints.Pattern;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -13,10 +14,12 @@ import org.springframework.web.bind.annotation.*;
 public class IngestionController {
   private final IngestionService service;
   private final PostgresStore store;
+  private final ContentCache cache;
 
-  public IngestionController(IngestionService service, PostgresStore store) {
+  public IngestionController(IngestionService service, PostgresStore store, ContentCache cache) {
     this.service = service;
     this.store = store;
+    this.cache = cache;
   }
 
   @PutMapping("/{id}")
@@ -50,9 +53,12 @@ public class IngestionController {
             .toList());
   }
 
+  /** Coleta pedida no painel: quem pediu já vê o resultado na próxima leitura. */
   @PostMapping("/{id}/collect")
   Map<String, Integer> collect(@PathVariable String id) {
-    return service.run(id);
+    var result = service.run(id);
+    cache.invalidateAll();
+    return result;
   }
 
   @DeleteMapping("/{id}")

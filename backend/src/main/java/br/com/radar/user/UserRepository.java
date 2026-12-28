@@ -443,11 +443,10 @@ public class UserRepository {
   public Map<String, Object> weekly(String user) {
     LocalDate today = LocalDate.now(ContentService.ZONE),
         monday = today.minusDays(today.getDayOfWeek().getValue() - 1);
-    var rows =
-        store.query(
-            collection(user, "readingDays").whereGreaterThanOrEqualTo("day", monday.toString()));
+    // Os 90 dias mais recentes já trazem a semana e, quase sempre, a sequência inteira.
+    var recent = readingDays(user, today);
     var index = new HashMap<String, DocumentSnapshot>();
-    rows.forEach(d -> index.put(d.getId(), d));
+    recent.forEach(d -> index.put(d.getId(), d));
     var days = new ArrayList<Long>();
     long scoops = 0, lead = 0;
     for (int i = 0; i < 7; i++) {
@@ -463,12 +462,6 @@ public class UserRepository {
     // Uma consulta por bloco de 90 dias, para sequências longas sem ler todo o histórico.
     boolean started = false, done = false;
     while (!done) {
-      var recent =
-          store.query(
-              collection(user, "readingDays")
-                  .whereLessThanOrEqualTo("day", date.toString())
-                  .orderBy("day", Query.Direction.DESCENDING)
-                  .limit(90));
       if (recent.isEmpty()) break;
       for (var row : recent) {
         var actual = LocalDate.parse(row.getId());
@@ -481,7 +474,8 @@ public class UserRepository {
         streak++;
         date = date.minusDays(1);
       }
-      if (recent.size() < 90) break;
+      if (done || recent.size() < 90) break;
+      recent = readingDays(user, date);
     }
     return Map.of(
         "scoops",
@@ -492,6 +486,14 @@ public class UserRepository {
         streak,
         "perDay",
         days);
+  }
+
+  private List<DocumentSnapshot> readingDays(String user, LocalDate until) {
+    return store.query(
+        collection(user, "readingDays")
+            .whereLessThanOrEqualTo("day", until.toString())
+            .orderBy("day", Query.Direction.DESCENDING)
+            .limit(90));
   }
 
   public List<Map<String, Object>> alerts(String user) {
