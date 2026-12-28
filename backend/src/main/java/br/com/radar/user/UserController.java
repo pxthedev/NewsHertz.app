@@ -2,6 +2,7 @@ package br.com.radar.user;
 
 import static br.com.radar.user.UserModels.*;
 
+import br.com.radar.community.CommunityNotifications;
 import br.com.radar.waitlist.WaitlistService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
@@ -17,8 +18,14 @@ public class UserController {
   private final UserRepository users;
   private final AccountDeletion deletion;
   private final WaitlistService waitlist;
+  private final CommunityNotifications community;
 
-  public UserController(UserRepository users, AccountDeletion deletion, WaitlistService waitlist) {
+  public UserController(
+      UserRepository users,
+      AccountDeletion deletion,
+      WaitlistService waitlist,
+      CommunityNotifications community) {
+    this.community = community;
     this.users = users;
     this.deletion = deletion;
     this.waitlist = waitlist;
@@ -94,15 +101,23 @@ public class UserController {
     users.follow(jwt.getSubject(), id, false);
   }
 
+  /** Alertas de notícias e avisos da Comunidade juntos, do mais novo para o mais antigo. */
   @GetMapping("/me/alerts")
   Map<String, Object> alerts(@AuthenticationPrincipal Jwt jwt) {
-    return Map.of("items", users.alerts(jwt.getSubject()));
+    var items = new ArrayList<>(users.alerts(jwt.getSubject()));
+    community.recent(jwt.getSubject()).forEach(notice -> items.add(notice.alert()));
+    items.sort(
+        Comparator.comparing(
+                (Map<String, Object> a) -> java.time.Instant.parse(a.get("at").toString()))
+            .reversed());
+    return Map.of("items", items);
   }
 
   @PostMapping("/me/alerts/read")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void read(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReadAlerts r) {
     users.readAlerts(jwt.getSubject(), r.ids());
+    community.read(jwt.getSubject(), r.ids());
   }
 
   @PostMapping("/me/push-tokens")

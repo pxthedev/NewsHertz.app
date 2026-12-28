@@ -52,10 +52,13 @@ class _Repo extends MockRepository {
 
   @override
   Future<CommunityPost> postCommunity(String body,
-      {String? parentId, List<Uint8List> photos = const []}) async {
+      {String? parentId,
+      String? articleId,
+      List<Uint8List> photos = const []}) async {
     sent.add((body, photos.length));
     if (fail) throw const RepoException('A conexão está lenta.');
-    return super.postCommunity(body, parentId: parentId, photos: photos);
+    return super.postCommunity(body,
+        parentId: parentId, articleId: articleId, photos: photos);
   }
 }
 

@@ -55,6 +55,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     AppUpdater.instance.check();
     // Quem voltou do pagamento já encontra o Pro liberado.
     AppScope.read(context).refreshPlan();
+    AppScope.read(context).refreshAlerts();
   }
 
   void _select(int i) {

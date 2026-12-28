@@ -9,8 +9,19 @@ import '../utils/format.dart';
 import '../widgets/primitives.dart';
 
 /// 11 · Central de alertas
-class AlertsScreen extends StatelessWidget {
+class AlertsScreen extends StatefulWidget {
   const AlertsScreen({super.key});
+
+  @override
+  State<AlertsScreen> createState() => _AlertsScreenState();
+}
+
+class _AlertsScreenState extends State<AlertsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    AppScope.read(context).refreshAlerts();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +60,7 @@ class AlertsScreen extends StatelessWidget {
               const EmptyState(
                 icon: Icons.notifications_none,
                 title: 'Tudo em dia',
-                message: 'Quando nossa IA confirmar um furo dos seus tópicos, ele aparece aqui.',
+                message: 'Furos dos seus tópicos e novidades da Comunidade aparecem aqui.',
               ),
             if (today.isNotEmpty) ...[
               const GroupLabel('HOJE'),
@@ -102,7 +113,15 @@ class _AlertRow extends StatelessWidget {
         onTap: () {
           state.markAlertRead(alert.id);
           final id = alert.articleId;
-          if (id != null) Routes.openArticle(id, source: 'push');
+          if (id != null) {
+            Routes.openArticle(id, source: 'push');
+          } else if (alert.postId case final post?) {
+            Routes.openPostId(post);
+          } else if (alert.userId case final person?) {
+            Routes.openPerson(person);
+          } else if (alert.opensBriefing) {
+            Routes.push(Routes.briefing);
+          }
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

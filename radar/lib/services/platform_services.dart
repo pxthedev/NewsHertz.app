@@ -117,7 +117,7 @@ class PlatformServices {
     if (await review.isAvailable()) await review.requestReview();
   }
 
-  /// radar://materia/{id}, radar://topico/{slug}, radar://alertas.
+  /// Links radar:// e de compartilhamento (ver [Routes.fromUri]).
   /// Também trata o link que abriu o app (app fechado).
   void listenDeepLinks() {
     if (kIsWeb) return;

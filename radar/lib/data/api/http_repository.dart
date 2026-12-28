@@ -261,16 +261,32 @@ class HttpRepository extends RadarRepository {
 
   @override
   Future<CommunityPost> postCommunity(String body,
-      {String? parentId, List<Uint8List> photos = const []}) async {
+      {String? parentId,
+      String? articleId,
+      List<Uint8List> photos = const []}) async {
     _checkOnline();
     return _communityPost(await api.post('/v1/community/posts',
         body: {
           'body': body,
           if (parentId != null) 'parentId': parentId,
+          if (articleId != null) 'articleId': articleId,
           if (photos.isNotEmpty) 'photos': photos.map(base64Encode).toList(),
         },
         // Fotos numa rede de celular lenta demoram mais que o tempo normal.
         timeout: photos.isEmpty ? null : const Duration(seconds: 90)) as Json);
+  }
+
+  @override
+  Future<ArticleDebate> articleDebate(String articleId,
+      {String? before}) async {
+    final result = await _get(
+        '/v1/community/articles/${Uri.encodeComponent(articleId)}/posts',
+        {'before': before});
+    return (
+      items: result.objects('items').map(_communityPost).toList(),
+      nextCursor: result.strOrNull('nextCursor'),
+      total: result.integer('total'),
+    );
   }
 
   @override
@@ -546,11 +562,26 @@ class HttpRepository extends RadarRepository {
   ArticleAudio _playable(ArticleAudio audio) {
     final url = audio.url;
     if (url == null || !url.startsWith('/')) return audio;
-    // O backend devolve o caminho; no app ele fica no mesmo host da API.
-    final base = api.baseUrl.isEmpty ? Uri.base : Uri.parse(api.baseUrl);
     return ArticleAudio(audio.state,
-        url: base.resolve(url).toString(),
-        durationSeconds: audio.durationSeconds);
+        url: _onApi(url), durationSeconds: audio.durationSeconds);
+  }
+
+  /// O backend devolve o caminho; no app ele fica no mesmo host da API.
+  String _onApi(String path) =>
+      (api.baseUrl.isEmpty ? Uri.base : Uri.parse(api.baseUrl))
+          .resolve(path)
+          .toString();
+
+  @override
+  Future<Briefing> briefing({bool request = false}) async {
+    _checkOnline();
+    const path = '/v1/me/briefing';
+    final briefing = Briefing.fromJson(
+        (request ? await api.post(path) : await api.get(path)) as Json);
+    final url = briefing.url;
+    return url == null || !url.startsWith('/')
+        ? briefing
+        : briefing.at(_onApi(url));
   }
 
   @override

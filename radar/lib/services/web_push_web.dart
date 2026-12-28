@@ -73,26 +73,31 @@ abstract final class WebPush {
   static Uint8List _decode(String value) =>
       base64Url.decode(base64Url.normalize(value));
 
-  /// Matéria da notificação que abriu o app (`?materia=`). Sai do endereço
-  /// para um recarregamento não abrir a mesma matéria de novo.
-  static String? takeLaunchArticle() {
+  /// Destino da notificação que abriu o app (`?materia=` ou `?abrir=`). Sai do
+  /// endereço para um recarregamento não abrir a mesma tela de novo.
+  static Map<String, String> takeLaunch() {
     final uri = Uri.base;
-    final id = uri.queryParameters['materia'];
-    if (id == null) return null;
+    final query = uri.queryParameters;
+    if (!query.containsKey('materia') && !query.containsKey('abrir')) {
+      return const {};
+    }
     web.window.history.replaceState(web.window.history.state, '', uri.path);
-    return id;
+    return query;
   }
 
   /// Toque numa notificação com o app já aberto.
-  static void listen(void Function(String articleId) onOpen) {
+  static void listen(void Function(Map<String, String> target) onOpen) {
     if (!web.window.navigator.has('serviceWorker')) return;
     web.window.navigator.serviceWorker.addEventListener(
       'message',
       (web.MessageEvent event) {
         final data = event.data.dartify();
-        if (data is! Map || data['type'] != 'open-article') return;
-        final id = data['articleId'];
-        if (id is String) onOpen(id);
+        if (data is! Map) return;
+        if (data['type'] == 'open-article') {
+          if (data['articleId'] case final String id) onOpen({'materia': id});
+        } else if (data['type'] == 'open-target') {
+          if (data['target'] case final String to) onOpen({'abrir': to});
+        }
       }.toJS,
     );
   }

@@ -115,6 +115,7 @@ public class AccountDeletion {
       jdbc.update("delete from fionova." + table + " where owner_id = ?", user);
 
     jdbc.update("delete from fionova.user_audio_playlist where user_id = ?", user);
+    jdbc.update("delete from fionova.briefings where user_id = ?", user);
 
     // Entregas pendentes (push para a pessoa e emails para o endereço dela).
     jdbc.update(
@@ -139,6 +140,10 @@ public class AccountDeletion {
     jdbc.update("delete from fionova.community_reports where reporter_id = ?", user);
     jdbc.update(
         "delete from fionova.community_follows where follower_id = ? or followed_id = ?",
+        user,
+        user);
+    jdbc.update(
+        "delete from fionova.community_notifications where user_id = ? or actor_id = ?",
         user,
         user);
     jdbc.update("delete from fionova.community_posts where author_id = ?", user);

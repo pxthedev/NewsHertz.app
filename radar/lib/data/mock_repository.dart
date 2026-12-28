@@ -154,8 +154,11 @@ class MockRepository extends RadarRepository {
 
   @override
   Future<CommunityPost> postCommunity(String body,
-      {String? parentId, List<Uint8List> photos = const []}) async {
+      {String? parentId,
+      String? articleId,
+      List<Uint8List> photos = const []}) async {
     _checkOnline();
+    final article = articleId == null ? null : byId(articleId);
     final profile = await me();
     final post = CommunityPost(
         id: '${++_communitySequence}',
@@ -171,6 +174,7 @@ class MockRepository extends RadarRepository {
                 width: 4,
                 height: 3)
         ],
+        article: article == null ? null : CommunityArticle.of(article),
         mine: true);
     if (parentId != null) {
       final i = _communityIndex(parentId);
@@ -179,6 +183,14 @@ class MockRepository extends RadarRepository {
     }
     _community.insert(0, post);
     return post;
+  }
+
+  @override
+  Future<ArticleDebate> articleDebate(String articleId,
+      {String? before}) async {
+    _checkOnline();
+    final items = _community.where((p) => p.article?.id == articleId).toList();
+    return (items: items, nextCursor: null, total: items.length);
   }
 
   @override

@@ -5,9 +5,11 @@ import br.com.radar.common.ApiException;
 import br.com.radar.community.CommunityRepository.*;
 import br.com.radar.content.CommentFilter;
 import br.com.radar.content.ContentModels.Page;
+import br.com.radar.content.ContentRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,16 +27,23 @@ import org.springframework.web.bind.annotation.*;
 public class CommunityController {
   private final CommunityRepository community;
   private final IdentityRepository identities;
+  private final ContentRepository articles;
 
-  public CommunityController(CommunityRepository community, IdentityRepository identities) {
+  public CommunityController(
+      CommunityRepository community, IdentityRepository identities, ContentRepository articles) {
     this.community = community;
     this.identities = identities;
+    this.articles = articles;
   }
 
-  /** [photos] são imagens JPG ou PNG em Base64. Com foto, o texto é opcional. */
+  /**
+   * [photos] são imagens JPG ou PNG em Base64. Com foto, o texto é opcional. [articleId] é a
+   * matéria em debate, só na publicação principal.
+   */
   public record Input(
       @Size(max = 500) String body,
       @Positive Long parentId,
+      @Pattern(regexp = "[a-z0-9-]{1,100}") String articleId,
       @Size(max = CommunityPhoto.MAX_PER_POST)
           List<@NotBlank @Size(max = CommunityPhoto.MAX_BASE64) String> photos) {}
 
@@ -62,6 +71,15 @@ public class CommunityController {
     return community.replies(jwt.getSubject(), id, after);
   }
 
+  /** O que estão falando de uma matéria. */
+  @GetMapping("/articles/{id}/posts")
+  Debate debate(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable @Pattern(regexp = "[a-z0-9-]{1,100}") String id,
+      @RequestParam(required = false) @Positive Long before) {
+    return community.byArticle(jwt.getSubject(), published(id), before);
+  }
+
   @PostMapping("/posts")
   @ResponseStatus(HttpStatus.CREATED)
   Post publish(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Input input) {
@@ -77,7 +95,19 @@ public class CommunityController {
           HttpStatus.UNPROCESSABLE_ENTITY,
           "post_not_allowed",
           "Sua publicação tem termos que não são permitidos. Edite e tente de novo.");
-    return community.create(user, body, input.parentId(), CommunityPhoto.readAll(input.photos()));
+    if (input.articleId() != null && input.parentId() != null)
+      throw ApiException.invalid("Anexe a matéria à publicação principal.");
+    String article = input.articleId() == null ? null : published(input.articleId());
+    return community.create(
+        user, body, input.parentId(), article, CommunityPhoto.readAll(input.photos()));
+  }
+
+  /** Só matéria confirmada e no ar: o cartão aparece também para quem não vê rumores. */
+  private String published(String id) {
+    var article = articles.find(id);
+    if (!article.confirmed() || article.publishedAt().isAfter(Instant.now()))
+      throw ApiException.missing();
+    return article.id();
   }
 
   /** Aberta e com endereço impossível de adivinhar; some quando a publicação é ocultada. */

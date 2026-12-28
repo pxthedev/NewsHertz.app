@@ -121,6 +121,15 @@ class ProfileScreen extends StatelessWidget {
                   onChanged: state.setUrgentAlerts),
             ),
             _SettingRow(
+              icon: Icons.forum_outlined,
+              label: 'Avisos da Comunidade',
+              onTap: () => state.setCommunityAlerts(!state.communityAlerts),
+              trailing: RToggle(
+                  value: state.communityAlerts,
+                  label: 'Avisos da Comunidade',
+                  onChanged: state.setCommunityAlerts),
+            ),
+            _SettingRow(
               icon: Icons.schedule,
               label: 'Resumo 8h e 19h',
               onTap: () => state.setDigest(!state.digest),
@@ -534,7 +543,7 @@ class _ProCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             context.tr(
-                'Mais conversas com o Bip, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.'),
+                'Mais conversas com o Bip, briefing completo em áudio, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.'),
             style: RText.footnote.withColor(RColors.textSecondary),
           ),
           const SizedBox(height: 12),

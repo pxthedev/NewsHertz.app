@@ -77,14 +77,16 @@ Future<void> main() async {
   kIsWeb ? await _startWebPush(state) : await _startNewsAlerts(state);
 }
 
-/// Notificações do PWA: abre a matéria tocada e renova a inscrição, que o
+/// Notificações do PWA: abre o que foi tocado e renova a inscrição, que o
 /// navegador pode trocar sozinho.
 Future<void> _startWebPush(AppState state) async {
-  void open(String id) => PlatformServices.instance.openDeepLink(Uri(
-      scheme: 'radar', host: 'materia', path: '/$id', query: 'source=push'));
+  void open(Map<String, String> target) {
+    final uri = Routes.fromLaunch(target);
+    if (uri != null) PlatformServices.instance.openDeepLink(uri);
+  }
+
   WebPush.listen(open);
-  final launched = WebPush.takeLaunchArticle();
-  if (launched != null) open(launched);
+  open(WebPush.takeLaunch());
   if (!state.pushGranted) return;
   try {
     if (WebPush.permitted && await PlatformServices.instance.registerPush()) {

@@ -14,6 +14,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import 'community_photos.dart';
 import 'conversation.dart';
+import 'news.dart' show Thumbnail;
 import 'primitives.dart';
 import 'social.dart';
 import 'system.dart' show showRSheet;
@@ -209,6 +210,54 @@ Future<bool> communityPostMenu(BuildContext context, CommunityPost post) async {
   }
 }
 
+/// Cartão da matéria em debate. O toque abre a matéria.
+class CommunityArticleCard extends StatelessWidget {
+  const CommunityArticleCard(this.article, {super.key, this.opens = true});
+  final CommunityArticle article;
+  final bool opens;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        pressedScale: 0.98,
+        onTap: opens ? () => Routes.openArticle(article.id) : null,
+        child: RCard(
+          color: RColors.bgElevated,
+          radius: RRadius.thumb,
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Thumbnail(
+                  category: article.category,
+                  imageUrls: article.imageUrls,
+                  width: 56,
+                  height: 56,
+                  radius: RRadius.sm),
+              const SizedBox(width: RSpace.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(article.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: RText.footnoteEmph),
+                    const SizedBox(height: 2),
+                    Text(
+                        article.publisher.isEmpty
+                            ? context.tr(article.category.label)
+                            : article.publisher,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RText.caption1.withColor(RColors.textSecondary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 /// Uma publicação: avatar, nome, texto e ações. O toque abre a conversa.
 class CommunityPostTile extends StatelessWidget {
   const CommunityPostTile(
@@ -216,8 +265,12 @@ class CommunityPostTile extends StatelessWidget {
       required this.post,
       this.detail = false,
       this.openAuthor = true,
+      this.showArticle = true,
       this.onRemoved});
   final CommunityPost post;
+
+  /// false no debate da matéria, onde o cartão já está no topo.
+  final bool showArticle;
 
   /// Na tela da conversa: texto maior, selecionável e sem abrir de novo.
   final bool detail;
@@ -292,6 +345,10 @@ class CommunityPostTile extends StatelessWidget {
                   const SizedBox(height: RSpace.s),
                   CommunityPhotos(post.images),
                 ],
+                if (post.article case final article? when showArticle) ...[
+                  const SizedBox(height: RSpace.s),
+                  CommunityArticleCard(article),
+                ],
                 Row(
                   children: [
                     LikeAction(
@@ -350,10 +407,12 @@ class CommunityPostsSliver extends StatelessWidget {
       {super.key,
       required this.posts,
       required this.empty,
-      this.openAuthor = true});
+      this.openAuthor = true,
+      this.showArticle = true});
   final CommunityPosts posts;
   final Widget empty;
   final bool openAuthor;
+  final bool showArticle;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -379,7 +438,10 @@ class CommunityPostsSliver extends StatelessWidget {
                 return Column(
                   key: ValueKey(items[i].id),
                   children: [
-                    CommunityPostTile(post: items[i], openAuthor: openAuthor),
+                    CommunityPostTile(
+                        post: items[i],
+                        openAuthor: openAuthor,
+                        showArticle: showArticle),
                     const HairlineDivider(),
                   ],
                 );
@@ -404,7 +466,10 @@ class CommunityPostsSliver extends StatelessWidget {
 
 /// Folha de nova publicação. Se o envio falhar, o texto continua lá.
 class CommunityComposeSheet extends StatefulWidget {
-  const CommunityComposeSheet({super.key});
+  const CommunityComposeSheet({super.key, this.article});
+
+  /// Matéria em debate, que vai junto como cartão.
+  final CommunityArticle? article;
 
   @override
   State<CommunityComposeSheet> createState() => _CommunityComposeSheetState();
@@ -482,7 +547,8 @@ class _CommunityComposeSheetState extends State<CommunityComposeSheet> {
     });
     try {
       final post = await AppScope.read(context).repo
-          .postCommunity(body, photos: List.of(_photos));
+          .postCommunity(body,
+              articleId: widget.article?.id, photos: List.of(_photos));
       HapticFeedback.lightImpact();
       if (mounted) Navigator.of(context).pop(post);
     } on RepoException catch (e) {
@@ -510,7 +576,9 @@ class _CommunityComposeSheetState extends State<CommunityComposeSheet> {
           const SizedBox(height: RSpace.l),
           RTextField(
             controller: _text,
-            hint: 'O que está acontecendo na tecnologia?',
+            hint: widget.article == null
+                ? 'O que está acontecendo na tecnologia?'
+                : 'O que você achou da notícia?',
             minLines: 4,
             maxLines: 9,
             maxLength: communityMaxText,
@@ -520,6 +588,10 @@ class _CommunityComposeSheetState extends State<CommunityComposeSheet> {
             keyboardType: TextInputType.multiline,
           ),
           const SizedBox(height: RSpace.m),
+          if (widget.article case final article?) ...[
+            CommunityArticleCard(article, opens: false),
+            const SizedBox(height: RSpace.s),
+          ],
           if (_photos.isNotEmpty) ...[
             PhotoDrafts(
                 photos: _photos,

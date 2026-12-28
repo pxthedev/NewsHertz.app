@@ -485,7 +485,7 @@ public class ArticleAudio {
   }
 
   /** A voz, tentando de novo quando o Gemini limita a taxa ou falha de passagem. */
-  private GeminiSpeech.Pcm speak(String text) {
+  GeminiSpeech.Pcm speak(String text) {
     for (int attempt = 1; ; attempt++) {
       try {
         return speech.speak(text);
@@ -592,19 +592,24 @@ public class ArticleAudio {
     return chunks;
   }
 
-  /** Cabeçalho WAV (RIFF) para PCM 16 bits mono. */
+  /** WAV completo: cabeçalho e PCM 16 bits mono. */
   static byte[] wav(byte[] pcm, int sampleRate) {
+    var out = new byte[44 + pcm.length];
+    System.arraycopy(wavHeader(pcm.length, sampleRate), 0, out, 0, 44);
+    System.arraycopy(pcm, 0, out, 44, pcm.length);
+    return out;
+  }
+
+  /** Cabeçalho WAV (RIFF) para PCM 16 bits mono. */
+  static byte[] wavHeader(int length, int sampleRate) {
     var header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
-    header.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + pcm.length);
+    header.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + length);
     header.put("WAVE".getBytes(StandardCharsets.US_ASCII));
     header.put("fmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16);
     header.putShort((short) 1).putShort((short) 1).putInt(sampleRate).putInt(sampleRate * 2);
     header.putShort((short) 2).putShort((short) 16);
-    header.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(pcm.length);
-    var out = new byte[44 + pcm.length];
-    System.arraycopy(header.array(), 0, out, 0, 44);
-    System.arraycopy(pcm, 0, out, 44, pcm.length);
-    return out;
+    header.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(length);
+    return header.array();
   }
 
   static String url(String id, String hash) {

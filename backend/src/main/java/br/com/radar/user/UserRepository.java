@@ -273,7 +273,8 @@ public class UserRepository {
         p.quietHours(),
         p.showRumors(),
         p.urgentAlerts(),
-        following(user));
+        following(user),
+        !Boolean.FALSE.equals(p.communityAlerts()));
   }
 
   public List<String> topics(String user) {
@@ -291,7 +292,21 @@ public class UserRepository {
     return f instanceof List<?> ? (List<String>) f : List.of();
   }
 
-  public void savePrefs(String user, Prefs p) {
+  public void savePrefs(String user, Prefs prefs) {
+    Prefs p = prefs;
+    if (prefs.communityAlerts() == null) {
+      String raw = identities.user(user).getString("prefs");
+      p =
+          new Prefs(
+              prefs.topics(),
+              prefs.alertLevel(),
+              prefs.digestTimes(),
+              prefs.quietHours(),
+              prefs.showRumors(),
+              prefs.urgentAlerts(),
+              prefs.followedEntities(),
+              raw == null ? null : json.read(raw, Prefs.class).communityAlerts());
+    }
     await(
         identities
             .userRef(user)

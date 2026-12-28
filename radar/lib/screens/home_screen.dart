@@ -15,6 +15,7 @@ import '../services/news_widgets.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/bip.dart' show BipGlyph;
 import '../widgets/charts.dart';
 import '../widgets/news.dart';
 import '../widgets/primitives.dart';
@@ -330,6 +331,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         insights,
                       ],
                     ],
+                    const SizedBox(height: 14),
+                    const _BriefingCard(),
                     const SizedBox(height: 22),
                     ExploreStrip(refreshedAt: _loadedAt),
                     const SizedBox(height: 24),
@@ -569,6 +572,38 @@ class HeroCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Entrada do briefing em áudio do dia.
+class _BriefingCard extends StatelessWidget {
+  const _BriefingCard();
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Pressable(
+          pressedScale: 0.98,
+          onTap: () => Routes.push(Routes.briefing),
+          child: RCard(
+            child: Row(children: [
+              const BipGlyph(size: 30, color: RColors.radar),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('Briefing do Bip'), style: RText.headline),
+                    const SizedBox(height: 2),
+                    Text(context.tr('As notícias do seu dia, em áudio.'),
+                        style: RText.footnote.withColor(RColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Icon(Icons.headphones, size: 22, color: RColors.radar),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _AdvantageCard extends StatelessWidget {

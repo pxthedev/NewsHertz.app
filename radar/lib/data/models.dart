@@ -337,6 +337,7 @@ class CommunityPost {
     this.liked = false,
     this.replyCount = 0,
     this.images = const [],
+    this.article,
   });
 
   final String id;
@@ -358,6 +359,9 @@ class CommunityPost {
   final int replyCount;
   final List<CommunityImage> images;
 
+  /// Matéria em debate (null se não há ou se ela saiu do ar).
+  final CommunityArticle? article;
+
   CommunityPost copyWith({int? likeCount, bool? liked, int? replyCount}) =>
       CommunityPost(
         id: id,
@@ -374,6 +378,7 @@ class CommunityPost {
         liked: liked ?? this.liked,
         replyCount: replyCount ?? this.replyCount,
         images: images,
+        article: article,
       );
 
   factory CommunityPost.fromJson(Json j, {String base = ''}) => CommunityPost(
@@ -395,10 +400,56 @@ class CommunityPost {
             for (final image in j.objects('images'))
               CommunityImage.fromJson(image, base)
         ],
+        article: j['article'] is Map
+            ? CommunityArticle.fromJson(j.obj('article'))
+            : null,
       );
 }
 
 typedef CommunityPage = ({List<CommunityPost> items, String? nextCursor});
+
+/// O que estão falando de uma matéria; [total] conta todas as páginas.
+typedef ArticleDebate = ({
+  List<CommunityPost> items,
+  String? nextCursor,
+  int total
+});
+
+/// Matéria em debate: o cartão que acompanha a publicação.
+class CommunityArticle {
+  const CommunityArticle({
+    required this.id,
+    required this.title,
+    required this.category,
+    this.publisher = '',
+    this.imageUrls = const [],
+  });
+  final String id;
+  final String title;
+  final NewsCategory category;
+  final String publisher;
+
+  /// Fotos na ordem de tentativa.
+  final List<String> imageUrls;
+
+  factory CommunityArticle.of(Article a) => CommunityArticle(
+      id: a.id,
+      title: a.title,
+      category: a.category,
+      publisher: a.sources.firstOrNull?.name ?? '',
+      imageUrls: a.imageUrls);
+
+  factory CommunityArticle.fromJson(Json j) => CommunityArticle(
+        id: j.str('id'),
+        title: j.str('title'),
+        category: NewsCategory.fromSlug(j.str('category')),
+        publisher: j.strOrNull('publisher') ?? '',
+        imageUrls: [
+          for (final key in const ['imageUrl', 'imageFallbackUrl'])
+            if (j.strOrNull(key) case final url? when url.isNotEmpty) url
+        ],
+      );
+}
 
 /// Perfil público de uma pessoa na Comunidade.
 class CommunityProfile {
@@ -766,6 +817,9 @@ class AlertItem {
     required this.color,
     this.unread = false,
     this.articleId,
+    this.postId,
+    this.userId,
+    this.opensBriefing = false,
   });
   final String id;
   final String title;
@@ -776,14 +830,27 @@ class AlertItem {
   bool unread;
   final String? articleId;
 
+  /// Publicação da Comunidade que o toque abre (sempre a principal).
+  final String? postId;
+
+  /// Pessoa que respondeu, curtiu ou começou a seguir.
+  final String? userId;
+
+  /// O resumo do dia leva ao briefing em áudio.
+  final bool opensBriefing;
+
   /// O backend manda o tipo do alerta; ícone e cor são decididos aqui.
-  /// type: "urgent" | "scoop" | "digest" | "article" (este usa a cor da `category`).
+  /// type: "urgent" | "scoop" | "digest" | "article" (este usa a cor da `category`)
+  /// | "community_reply" | "community_like" | "community_follow".
   factory AlertItem.fromJson(Json j) {
     final category = j.strOrNull('category');
     final (icon, color) = switch (j.str('type')) {
       'urgent' => (Icons.notification_important_outlined, RColors.urgent),
       'scoop' => (Icons.bolt, RColors.radar),
       'digest' => (Icons.auto_awesome, RColors.link),
+      'community_reply' => (Icons.chat_bubble_outline_rounded, RColors.teal),
+      'community_like' => (Icons.favorite_border, RColors.pink),
+      'community_follow' => (Icons.person_add_alt, RColors.purple),
       _ when category != null => (
           NewsCategory.fromSlug(category).icon,
           NewsCategory.fromSlug(category).color
@@ -799,6 +866,10 @@ class AlertItem {
       color: color,
       unread: !j.boolean('read'),
       articleId: j.strOrNull('articleId'),
+      postId: j.strOrNull('postId'),
+      userId: j.strOrNull('userId'),
+      opensBriefing:
+          j.str('type') == 'digest' && j.strOrNull('articleId') == null,
     );
   }
 }
@@ -1105,6 +1176,7 @@ class UserPrefs {
     this.quietHours,
     required this.showRumors,
     required this.urgentAlerts,
+    this.communityAlerts = true,
     required this.followedEntities,
   });
   final List<NewsCategory> topics;
@@ -1115,6 +1187,9 @@ class UserPrefs {
   final ({String from, String to})? quietHours;
   final bool showRumors;
   final bool urgentAlerts;
+
+  /// Notificações de respostas, curtidas e seguidores na Comunidade.
+  final bool communityAlerts;
   final List<String> followedEntities;
 
   factory UserPrefs.fromJson(Json j) {
@@ -1128,6 +1203,7 @@ class UserPrefs {
           q is Map ? (from: q['from'] as String, to: q['to'] as String) : null,
       showRumors: j.boolean('showRumors'),
       urgentAlerts: j.boolean('urgentAlerts', fallback: true),
+      communityAlerts: j.boolean('communityAlerts', fallback: true),
       followedEntities: j.list('followedEntities').cast<String>(),
     );
   }
@@ -1141,6 +1217,7 @@ class UserPrefs {
             : {'from': quietHours!.from, 'to': quietHours!.to},
         'showRumors': showRumors,
         'urgentAlerts': urgentAlerts,
+        'communityAlerts': communityAlerts,
         'followedEntities': followedEntities,
       };
 }
@@ -1176,4 +1253,67 @@ class PlaylistItem {
 
   factory PlaylistItem.fromJson(Json j) => PlaylistItem(
       j.str('articleId'), ArticleAudio.fromJson(j.obj('audio')));
+}
+
+enum BriefingState { none, generating, ready, failed, empty, unavailable }
+
+/// Onde uma notícia começa dentro do áudio do briefing.
+class BriefingChapter {
+  const BriefingChapter({
+    required this.articleId,
+    required this.title,
+    required this.category,
+    this.imageUrl,
+    required this.start,
+  });
+  final String articleId;
+  final String title;
+  final NewsCategory category;
+  final String? imageUrl;
+  final Duration start;
+
+  factory BriefingChapter.fromJson(Json j) => BriefingChapter(
+        articleId: j.str('articleId'),
+        title: j.str('title'),
+        category: NewsCategory.fromSlug(j.str('category')),
+        imageUrl: j.strOrNull('imageUrl'),
+        start: Duration(milliseconds: (j.number('startSeconds') * 1000).round()),
+      );
+}
+
+/// Briefing do Bip: um áudio por dia com as principais notícias dos tópicos.
+class Briefing {
+  const Briefing(this.state,
+      {this.pro = false,
+      this.stories = 0,
+      this.url,
+      this.durationSeconds,
+      this.chapters = const []});
+  final BriefingState state;
+
+  /// Montado no tamanho do plano Pro.
+  final bool pro;
+  final int stories;
+
+  /// Endereço do WAV; o backend devolve só o caminho.
+  final String? url;
+  final int? durationSeconds;
+  final List<BriefingChapter> chapters;
+
+  factory Briefing.fromJson(Json j) => Briefing(
+        BriefingState.values.firstWhere((s) => s.name == j.strOrNull('status'),
+            orElse: () => BriefingState.unavailable),
+        pro: j.strOrNull('plan') == 'pro',
+        stories: j.integer('stories', fallback: 0),
+        url: j.strOrNull('url'),
+        durationSeconds: j.intOrNull('durationSeconds'),
+        chapters: j.objects('chapters').map(BriefingChapter.fromJson).toList(),
+      );
+
+  Briefing at(String url) => Briefing(state,
+      pro: pro,
+      stories: stories,
+      url: url,
+      durationSeconds: durationSeconds,
+      chapters: chapters);
 }

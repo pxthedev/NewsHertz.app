@@ -98,6 +98,9 @@ radar:
     max-concurrent: ${AUDIO_MAX_CONCURRENT:2}
     # Blocos da matéria adaptados e narrados ao mesmo tempo (mais = mais rápido, mais chamadas por minuto).
     parallel: ${AUDIO_PARALLEL:4}
+  briefing:
+    # Prepara o briefing antes do horário do resumo para quem ouviu algum nos últimos 7 dias.
+    morning-enabled: ${BRIEFING_MORNING_ENABLED:true}
   supabase:
     url: ${SUPABASE_URL:}
     publishable-key: ${SUPABASE_PUBLISHABLE_KEY:}
@@ -113,6 +116,8 @@ radar:
     # Contato exigido pelos servidores de push (https: ou mailto:).
     web-subject: ${WEB_PUSH_SUBJECT:https://appnewsai.discloud.app/suporte}
     web-delay-ms: ${WEB_PUSH_DELAY_MS:300000}
+    # De quanto em quanto tempo os avisos da Comunidade saem.
+    community-delay-ms: ${COMMUNITY_PUSH_DELAY_MS:30000}
   # Assinatura do NewsHertz Pro pela Asaas. Sem a chave, o checkout responde "indisponível".
   asaas:
     api-key: ${ASAAS_API_KEY:}

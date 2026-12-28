@@ -72,6 +72,11 @@ abstract class RadarRepository {
 
   Future<void> removeFromPlaylist(String articleId) async {}
 
+  /// Briefing de hoje. Com [request], pede ao backend para narrar (a pessoa
+  /// tocou em ouvir). Sem backend, não há narração.
+  Future<Briefing> briefing({bool request = false}) async =>
+      const Briefing(BriefingState.unavailable);
+
   @protected
   T remember<T>(T value) {
     switch (value) {
@@ -139,9 +144,15 @@ abstract class RadarRepository {
   /// Fotos por publicação.
   static const maxCommunityPhotos = 4;
 
-  /// Publica o texto, as fotos (JPG ou PNG) ou os dois.
+  /// Publica o texto, as fotos (JPG ou PNG) ou os dois. [articleId] é a
+  /// matéria em debate, só na publicação principal.
   Future<CommunityPost> postCommunity(String body,
-      {String? parentId, List<Uint8List> photos = const []});
+      {String? parentId,
+      String? articleId,
+      List<Uint8List> photos = const []});
+
+  /// O que estão falando de uma matéria.
+  Future<ArticleDebate> articleDebate(String articleId, {String? before});
   Future<void> deleteCommunityPost(String id);
   Future<int> setCommunityLike(String id, bool liked);
 

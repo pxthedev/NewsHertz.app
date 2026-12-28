@@ -140,6 +140,7 @@ class AppState extends ChangeNotifier {
   AlertLevel alertLevel = AlertLevel.balanced;
   bool quietHours = true;
   bool urgentAlerts = true;
+  bool communityAlerts = true;
   bool digest = true;
   bool showRumors = false; // rumores vêm desligados por padrão
   bool pushGranted = false;
@@ -162,6 +163,7 @@ class AppState extends ChangeNotifier {
 
   // Alertas e busca
   final List<AlertItem> alerts = [];
+  int _alertsRevision = 0;
   final List<RecentSearch> recentSearches = [...mockRecentSearches];
 
   // Pop-ups
@@ -406,6 +408,7 @@ class AppState extends ChangeNotifier {
         quietHours: quietHours ? (from: '23:00', to: '07:00') : null,
         showRumors: showRumors,
         urgentAlerts: urgentAlerts,
+        communityAlerts: communityAlerts,
         followedEntities: followedEntities.toList(),
       );
 
@@ -442,12 +445,7 @@ class AppState extends ChangeNotifier {
         week = await repo.weeklyStats();
         await StreakWidgets.linkIosDevice(repo.registerWidgetDevice);
       }),
-      _try(() async {
-        final list = await repo.alerts();
-        alerts
-          ..clear()
-          ..addAll(list);
-      }),
+      refreshAlerts(),
       refreshPlaylist(),
       if (savedIds.isEmpty && store?.readState()?['savedIds'] == null)
         _try(() async {
@@ -467,6 +465,20 @@ class AppState extends ChangeNotifier {
     await _try(() => repo.articles(savedIds));
     await _cacheSavedArticles();
   }
+
+  /// Traz os alertas de novo (ao voltar para o app e ao abrir a central).
+  Future<void> refreshAlerts() => _try(() async {
+        final revision = _alertsRevision;
+        final list = await repo.alerts();
+        // Leu um alerta ou trocou de conta durante a busca: a lista é velha.
+        if (_disposed || revision != _alertsRevision) return;
+        // Cópia: o repositório pode devolver a própria lista dele.
+        final fresh = List.of(list);
+        alerts
+          ..clear()
+          ..addAll(fresh);
+        notifyListeners();
+      });
 
   /// A sessão da conta foi recusada pelo servidor: avisa o leitor. Os dados
   /// ficam no aparelho até ele entrar de novo. Quem chama leva ao login.
@@ -515,6 +527,7 @@ class AppState extends ChangeNotifier {
     playlist.clear();
     confirmedReads.clear();
     readProgress.clear();
+    _alertsRevision++;
     alerts.clear();
     followedEntities.clear();
     recentSearches.clear();
@@ -532,6 +545,7 @@ class AppState extends ChangeNotifier {
     quietHours = true;
     showRumors = false;
     urgentAlerts = true;
+    communityAlerts = true;
     communityJoined = false;
     communityTeaserShownAt = null;
     articlesOpened = 0;
@@ -556,6 +570,7 @@ class AppState extends ChangeNotifier {
         quietHours = remotePrefs.quietHours != null;
         showRumors = remotePrefs.showRumors;
         urgentAlerts = remotePrefs.urgentAlerts;
+        communityAlerts = remotePrefs.communityAlerts;
         followedEntities.addAll(remotePrefs.followedEntities);
       }
     });
@@ -673,6 +688,7 @@ class AppState extends ChangeNotifier {
       quietHours = p.quietHours != null;
       showRumors = p.showRumors;
       urgentAlerts = p.urgentAlerts;
+      communityAlerts = p.communityAlerts;
       followedEntities
         ..clear()
         ..addAll(p.followedEntities);
@@ -775,6 +791,12 @@ class AppState extends ChangeNotifier {
   // ---- Ajustes
   void setUrgentAlerts(bool v) {
     urgentAlerts = v;
+    notifyListeners();
+    _schedulePrefsSync();
+  }
+
+  void setCommunityAlerts(bool v) {
+    communityAlerts = v;
     notifyListeners();
     _schedulePrefsSync();
   }
@@ -978,6 +1000,7 @@ class AppState extends ChangeNotifier {
 
   // ---- Alertas
   void markAlertRead(String id) {
+    _alertsRevision++;
     for (final a in alerts) {
       if (a.id == id) a.unread = false;
     }
@@ -986,6 +1009,7 @@ class AppState extends ChangeNotifier {
   }
 
   void markAllAlertsRead() {
+    _alertsRevision++;
     final ids = [
       for (final a in alerts)
         if (a.unread) a.id

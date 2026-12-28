@@ -15,6 +15,7 @@ import '../widgets/primitives.dart';
 import '../widgets/news.dart' show CategoryArt, CoverImage;
 import '../l10n/app_copy.dart';
 import '../widgets/article_comments.dart';
+import '../widgets/article_debate_card.dart';
 import '../widgets/conversation.dart' show SourceAvatar;
 import 'full_article_screen.dart';
 import '../services/article_text.dart';
@@ -428,6 +429,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       const SizedBox(height: RSpace.xl + RSpace.s),
                       _SourcesCard(article: article, onOpen: _openReadingLink),
                     ],
+                    // Rumor não vai a debate: o servidor também recusa.
+                    if (article.confirmed)
+                      ArticleDebateCard(
+                          key: ValueKey('debate-${article.id}'),
+                          article: article),
                     const SizedBox(height: RSpace.xl + RSpace.l),
                     ArticleComments(
                         key: ValueKey(article.id), articleId: article.id),

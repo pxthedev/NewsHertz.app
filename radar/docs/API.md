@@ -74,6 +74,8 @@ No MVP, todo usuário começa anônimo (um token por instalação). Login com Ap
 | PUT | `/v1/me/prefs` | `UserPrefs` (objeto inteiro) | 204 |
 | GET | `/v1/me/alerts` | | `{ "items": [Alert] }` (mais recentes primeiro, últimos 7 dias) |
 | POST | `/v1/me/alerts/read` | `{ "ids": ["al-1"] }` | 204 |
+| GET | `/v1/me/briefing` | | Situação do briefing de hoje, sem gerar nada |
+| POST | `/v1/me/briefing` | | Pede o briefing (toque em ouvir); depois o app consulta o GET até `ready` |
 | GET | `/v1/me/saved` | | `{ "items": [SavedEntry] }` |
 | PUT | `/v1/me/saved/{articleId}` | `{ "progress"?: 0.55, "archived"?: true }` (campos opcionais, upsert) | 204 |
 | DELETE | `/v1/me/saved/{articleId}` | | 204 |
@@ -98,7 +100,7 @@ No MVP, todo usuário começa anônimo (um token por instalação). Login com Ap
 
 ### Comunidade
 
-Rotas em `/v1/community` (tabela completa em `backend/README.md`): `posts`, `posts/{id}`, `posts/{id}/replies|like|report`, `users/{id}`, `users/{id}/posts|follow|block`. Publicar, curtir, seguir, denunciar e bloquear exigem conta (403 `account_required`). Texto com termos bloqueados responde 422 (`post_not_allowed`).
+Rotas em `/v1/community` (tabela completa em `backend/README.md`): `articles/{id}/posts` (debate da matéria), `posts`, `posts/{id}`, `posts/{id}/replies|like|report`, `users/{id}`, `users/{id}/posts|follow|block`. Publicar, curtir, seguir, denunciar e bloquear exigem conta (403 `account_required`). Texto com termos bloqueados responde 422 (`post_not_allowed`).
 
 Páginas públicas: `/privacidade`, `/termos`, `/suporte` (HTML).
 
@@ -267,19 +269,22 @@ type UserPrefs struct {
 	QuietHours       *QuietHours `json:"quietHours"`  // null = sem horário de silêncio
 	ShowRumors       bool        `json:"showRumors"`
 	UrgentAlerts     bool        `json:"urgentAlerts"` // NOVO: toggle "Urgentes" do Perfil
+	CommunityAlerts  bool        `json:"communityAlerts"` // push de respostas, curtidas e seguidores
 	FollowedEntities []string    `json:"followedEntities"`
 }
 
 // GET /v1/me/alerts (NOVO)
 type Alert struct {
 	ID        string    `json:"id"`
-	Type      string    `json:"type"`               // "urgent" | "scoop" | "digest" | "article"
+	Type      string    `json:"type"`               // "urgent" | "scoop" | "digest" | "article" | "community_reply" | "community_like" | "community_follow"
 	Category  *Category `json:"category,omitempty"` // usado quando type = "article" (define ícone e cor)
 	Title     string    `json:"title"`              // "Ataque hacker atinge banco digital"
 	Subtitle  string    `json:"subtitle"`           // "Urgente · primeiro no Brasil"
 	At        time.Time `json:"at"`
 	Read      bool      `json:"read"`
 	ArticleID *string   `json:"articleId,omitempty"` // toque abre a matéria
+	PostID    *string   `json:"postId,omitempty"`    // toque abre a publicação da Comunidade
+	UserID    *string   `json:"userId,omitempty"`    // sem postId, o toque abre o perfil
 }
 
 // GET /v1/me/saved (NOVO)
@@ -306,7 +311,7 @@ O payload de toda notificação precisa ter o link que abre a tela certa:
 }
 ```
 
-Links que o app entende: `radar://materia/{id}`, `radar://topico/{slug}`, `radar://alertas`. O `?source=` (`push` | `widget` | `live`) vai pro analytics.
+Links que o app entende: `radar://materia/{id}`, `radar://topico/{slug}`, `radar://alertas`, `radar://briefing`, `radar://comunidade/publicacao/{id}`, `radar://comunidade/perfil/{id}`. No PWA, a notificação abre `/app/?materia={id}` ou `/app/?abrir={destino}`, em que o destino é o link sem `radar://`. O `?source=` (`push` | `widget` | `live`) vai pro analytics.
 
 **Disponível:** alertas internos, tela de pré-permissão, registro de dispositivos e adaptador webhook no backend. O envio externo depende de um provedor de push e da implementação de `PushProvider` no aplicativo. Supabase não fornece FCM/APNs automaticamente.
 

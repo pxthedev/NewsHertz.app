@@ -15,6 +15,7 @@ import java.util.Set;
  * <ul>
  *   <li>mais conversas com o Bip por dia ({@link #bipDailyLimit});
  *   <li>mais áudio-notícias por dia ({@link #audioDailyLimit});
+ *   <li>briefing diário completo ({@link #briefingStories});
  *   <li>selo de verificação no perfil e nos comentários;
  *   <li>personalização completa do perfil ({@link #PRO_PROFILE_FIELDS}, {@link #FREE_ACCENTS});
  *   <li>roteiro de vídeo sobre as notícias feito pelo Bip.
@@ -37,6 +38,11 @@ public final class Plans {
 
   /** O Pro tem 20 áudio-notícias a mais por dia que o grátis. */
   public static final int AUDIO_DAILY_PRO = AUDIO_DAILY_FREE + 20;
+
+  /** Notícias no briefing diário: a versão curta do grátis e a completa do Pro. */
+  public static final int BRIEFING_STORIES_FREE = 3;
+
+  public static final int BRIEFING_STORIES_PRO = 8;
 
   /** Campos do perfil que só aparecem e só podem ser editados no Pro. */
   public static final Set<String> PRO_PROFILE_FIELDS = Set.of("headline", "location", "website");
@@ -72,6 +78,10 @@ public final class Plans {
 
   public static int audioDailyLimit(String plan) {
     return PRO.equals(plan) ? AUDIO_DAILY_PRO : AUDIO_DAILY_FREE;
+  }
+
+  public static int briefingStories(String plan) {
+    return PRO.equals(plan) ? BRIEFING_STORIES_PRO : BRIEFING_STORIES_FREE;
   }
 
   /** Selo: quem já foi verificado à mão (donos) ou quem é Pro. */

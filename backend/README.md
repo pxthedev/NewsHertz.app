@@ -122,6 +122,7 @@ próximo login social. Até lá, a exclusão desses vínculos no Supabase é man
 
 | `GET /v1/community/posts?feed=all\|following&before=` | Bearer | Publicações da Comunidade, 20 por página. |
 | `POST /v1/community/posts` | conta | `{body, parentId?, photos?}`. Até 500 caracteres e 6 por minuto (429). `photos`: até 4 imagens JPG ou PNG em Base64, 4 MB cada e 40 por dia; com foto o texto é opcional. Resposta só a publicação principal. |
+| `GET /v1/community/articles/{id}/posts?before=` | Bearer | O que estão falando da matéria: `{items, nextCursor, total}`. 404 se ela não existe, não foi confirmada ou ainda não saiu. |
 | `GET /v1/community/images/{id}` | aberto | Foto da publicação em JPEG (até 1280 px, sem metadados). 404 se a publicação foi ocultada. |
 | `GET\|DELETE /v1/community/posts/{id}` | Bearer | Uma publicação; só quem escreveu apaga. |
 | `GET /v1/community/posts/{id}/replies?after=` | Bearer | Respostas, da mais antiga para a mais nova. |
@@ -133,3 +134,48 @@ próximo login social. Até lá, a exclusão desses vínculos no Supabase é man
 | `POST /v1/community/users/{id}/block` | conta | Mesmo bloqueio dos comentários; desfaz o seguir nos dois sentidos. |
 | `GET /v1/admin/community/reports` | ADMIN | Denúncias abertas da Comunidade. |
 | `POST /v1/admin/community/posts/{id}/hide\|restore`, `DELETE /v1/admin/community/posts/{id}` | ADMIN | Moderação. |
+
+### Matéria em debate
+
+`POST /v1/community/posts` aceita `articleId`, só na publicação principal (com `parentId` dá 400) e só de
+matéria confirmada e no ar (senão 404). O texto ou a foto continuam obrigatórios. A publicação volta com
+`article: {id, title, category, publisher, imageUrl?, imageFallbackUrl?, publishedAt}`; o campo não vem
+quando não há matéria ou quando ela saiu do ar.
+
+### Avisos da Comunidade
+
+Respostas, curtidas e novos seguidores entram em `GET /v1/me/alerts`, junto dos alertas de notícias, e são
+marcados como lidos na mesma rota (`POST /v1/me/alerts/read`).
+
+| `type` | Abre | Campos |
+| --- | --- | --- |
+| `community_reply` | publicação | `postId` (a principal), `replyId`, `userId` |
+| `community_like` | publicação | `postId`, `replyId?` (curtiram uma resposta), `userId` (a curtida mais recente). Uma publicação gera um aviso só: "Ana e mais 2 pessoas curtiram…" |
+| `community_follow` | perfil | `userId` |
+
+O aviso some se a pessoa descurtir, deixar de seguir, apagar a resposta, for bloqueada ou for moderada.
+O push sai a cada 30 s (`COMMUNITY_PUSH_DELAY_MS`), no máximo 3 por rodada e o resto num resumo, espera o
+horário silencioso e respeita `communityAlerts` em `/v1/me/prefs` (ausente mantém o valor; o padrão é ligado).
+Vai por Web Push (`WEB_PUSH_*`) e, para o app nativo, pelo webhook (`PUSH_WEBHOOK_*`). A mensagem do Web Push
+traz `title`, `body`, `tag` e os campos acima.
+
+## Briefing do Bip
+
+Um áudio por dia com as principais notícias das últimas 24 horas nos temas da pessoa: 3 no grátis e 8 no Pro.
+Não gasta a cota da áudio-notícia. Cada matéria é narrada uma vez e o trecho serve a todos os briefings do
+dia, então o custo da voz cresce com o número de matérias, não de leitores. A cota do Gemini é a mesma da
+áudio-notícia.
+
+| Rota | Quem | Resposta |
+| --- | --- | --- |
+| `GET /v1/me/briefing` | Bearer | Situação do briefing de hoje, sem gerar nada. |
+| `POST /v1/me/briefing` | conta | Pede o briefing (o app chama ao tocar em ouvir) e depois consulta o `GET` até `ready`. |
+| `GET /v1/briefings/{id}/audio.wav` | aberto | O WAV, com suporte a Range. O endereço vem em `url`. |
+
+Resposta: `{status, day, plan, stories, url?, durationSeconds?, chapters: [{articleId, title, category, imageUrl?, startSeconds}]}`.
+`status`: `none`, `generating`, `ready`, `failed` (peça de novo depois de 2 minutos), `empty` (sem notícia nova
+nos temas) ou `unavailable` (sem `GEMINI_API_KEY`).
+
+Quem ouviu algum briefing nos últimos 7 dias tem o próximo preparado 15 minutos antes do primeiro horário de
+`digestTimes` e recebe um alerta `digest` e um push com `open: "briefing"`. Sem horário de resumo, não há preparo
+nem aviso. `BRIEFING_MORNING_ENABLED=false` desliga o preparo.

@@ -70,6 +70,11 @@ public class CommunityRepository {
           select p.id, p.parent_id, p.author_id, p.body, p.created_at,
             coalesce((select string_agg(concat_ws(':', i.id, i.width, i.height), ',' order by i.position)
               from fionova.community_images i where i.post_id = p.id), '') as images,
+            a.id as article_id, a.title as article_title, a.category as article_category,
+            a.payload->>'imageUrl' as article_image,
+            a.payload->>'imageFallbackUrl' as article_image_fallback,
+            a.payload->'sources'->0->>'name' as article_publisher,
+            a.payload->>'publishedAt' as article_published,
             coalesce(u.data->>'name', 'Leitor') as author, u.handle,
             u.data->>'accentColor' as accent,
             p.author_id = (select id from viewer) as mine,
@@ -87,6 +92,12 @@ public class CommunityRepository {
             ) as replies
           from fionova.community_posts p
           join fionova.users u on u.owner_id = '' and u.id = p.author_id
+          left join lateral (
+            select n.id, n.data->>'title' as title, n.data->>'category' as category,
+              (n.data->>'payload')::jsonb as payload
+            from fionova.articles n
+            where n.owner_id = '' and n.id = p.article_id and n.data->>'confirmed' = 'true'
+          ) a on true
           where
           """
           + visible("p")
@@ -111,7 +122,21 @@ public class CommunityRepository {
       int likeCount,
       boolean liked,
       int replyCount,
-      List<Image> images) {}
+      List<Image> images,
+      ArticleCard article) {}
+
+  /** Matéria em debate; ausente quando não há ou quando ela saiu do ar. */
+  public record ArticleCard(
+      String id,
+      String title,
+      String category,
+      String publisher,
+      String imageUrl,
+      String imageFallbackUrl,
+      String publishedAt) {}
+
+  /** Publicações sobre uma matéria e quantas são no total. */
+  public record Debate(List<Post> items, String nextCursor, int total) {}
 
   /** Foto de uma publicação; {@code url} é o caminho no próprio servidor. */
   public record Image(String url, int width, int height) {}
@@ -158,9 +183,11 @@ public class CommunityRepository {
       List<Image> images) {}
 
   private final JdbcTemplate jdbc;
+  private final CommunityNotifications notifications;
 
-  public CommunityRepository(JdbcTemplate jdbc) {
+  public CommunityRepository(JdbcTemplate jdbc, CommunityNotifications notifications) {
     this.jdbc = jdbc;
+    this.notifications = notifications;
   }
 
   /** Publicações das mais novas para as mais antigas, de todos ou só de quem a pessoa segue. */
@@ -185,6 +212,26 @@ public class CommunityRepository {
         author);
   }
 
+  /** O que estão falando de uma matéria, das publicações mais novas para as mais antigas. */
+  public Debate byArticle(String viewer, String article, Long before) {
+    var page =
+        page(
+            viewer,
+            "and p.parent_id is null and p.id < ? and p.article_id = ? order by p.id desc",
+            before == null ? Long.MAX_VALUE : before,
+            article);
+    int total =
+        count(
+            VIEWER
+                + "select count(*) from fionova.community_posts p"
+                + " join fionova.users u on u.owner_id = '' and u.id = p.author_id"
+                + " where p.parent_id is null and p.article_id = ? and "
+                + visible("p"),
+            viewer,
+            article);
+    return new Debate(page.items(), page.nextCursor(), total);
+  }
+
   /** Respostas na ordem da conversa (mais antigas primeiro). */
   public Page<Post> replies(String viewer, long post, Long after) {
     find(viewer, post);
@@ -199,7 +246,8 @@ public class CommunityRepository {
   }
 
   @Transactional
-  public Post create(String author, String body, Long parent, List<CommunityPhoto> photos) {
+  public Post create(
+      String author, String body, Long parent, String article, List<CommunityPhoto> photos) {
     // Uma pessoa publica uma coisa de cada vez: o limite vale também para pedidos simultâneos.
     jdbc.query("select pg_advisory_xact_lock(hashtext(?))", rs -> {}, "community:" + author);
     int recent =
@@ -228,12 +276,13 @@ public class CommunityRepository {
       throw ApiException.invalid("Responda à publicação principal.");
     Long id =
         jdbc.queryForObject(
-            "insert into fionova.community_posts (author_id, body, parent_id)"
-                + " values (?, ?, ?) returning id",
+            "insert into fionova.community_posts (author_id, body, parent_id, article_id)"
+                + " values (?, ?, ?, ?) returning id",
             Long.class,
             author,
             body,
-            parent);
+            parent,
+            article);
     for (int i = 0; i < photos.size(); i++) {
       var photo = photos.get(i);
       jdbc.update(
@@ -245,6 +294,7 @@ public class CommunityRepository {
           photo.height(),
           photo.jpeg());
     }
+    if (parent != null) notifications.replied(author, id);
     return find(author, id);
   }
 
@@ -282,13 +332,14 @@ public class CommunityRepository {
   @Transactional
   public Reaction like(String user, long id, boolean liked) {
     find(user, id);
-    if (liked)
+    if (liked) {
       jdbc.update(
           "insert into fionova.community_likes (post_id, user_id) values (?, ?)"
               + " on conflict do nothing",
           id,
           user);
-    else
+      notifications.liked(user, id);
+    } else
       jdbc.update(
           "delete from fionova.community_likes where post_id = ? and user_id = ?", id, user);
     return new Reaction(
@@ -443,6 +494,7 @@ public class CommunityRepository {
               + " on conflict do nothing",
           user,
           target);
+      notifications.followed(user, target);
     } else
       jdbc.update(
           "delete from fionova.community_follows where follower_id = ? and followed_id = ?",
@@ -567,7 +619,17 @@ public class CommunityRepository {
                 rs.getInt("likes"),
                 rs.getBoolean("liked"),
                 rs.getInt("replies"),
-                images(rs.getString("images"), "/v1/community/images/")),
+                images(rs.getString("images"), "/v1/community/images/"),
+                rs.getString("article_id") == null
+                    ? null
+                    : new ArticleCard(
+                        rs.getString("article_id"),
+                        rs.getString("article_title"),
+                        rs.getString("article_category"),
+                        rs.getString("article_publisher"),
+                        rs.getString("article_image"),
+                        rs.getString("article_image_fallback"),
+                        rs.getString("article_published"))),
         values.toArray());
   }
 }

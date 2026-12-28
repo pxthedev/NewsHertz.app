@@ -45,7 +45,7 @@ async function cacheFirst(request) {
 }
 
 async function networkFirst(event, request) {
-  // A página é uma só: login (?code=) e notificação (?materia=) não viram
+  // A página é uma só: login (?code=) e notificação (?materia=, ?abrir=) não viram
   // entradas próprias no cache.
   const key = request.mode === 'navigate' ? scope.href : request;
   const cache = await caches.open(SHELL);
@@ -71,24 +71,36 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(data.title || 'NewsHertz', {
     body: data.body || 'Tem notícia nova nos seus tópicos.',
     icon: 'icons/Icon-192.png',
-    tag: data.articleId || 'news',
-    data: { articleId: data.articleId || null },
+    tag: data.tag || data.articleId || 'news',
+    data: { articleId: data.articleId || null, target: targetOf(data) },
   }));
 });
 
+// Tela que o aviso abre, no formato dos deep links do app sem o radar://.
+function targetOf(data) {
+  if (data.articleId) return null;
+  if (data.postId) return 'comunidade/publicacao/' + data.postId;
+  if (data.userId) return 'comunidade/perfil/' + data.userId;
+  if (data.open === 'briefing') return 'briefing';
+  // Resumo de vários avisos da Comunidade.
+  return String(data.tag || '').startsWith('community-') ? 'alertas' : null;
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const id = event.notification.data && event.notification.data.articleId;
+  const { articleId: id, target: screen } = event.notification.data || {};
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = windows.find((client) => client.url.startsWith(scope.href));
     if (open) {
       await open.focus();
       if (id) open.postMessage({ type: 'open-article', articleId: id });
+      else if (screen) open.postMessage({ type: 'open-target', target: screen });
       return;
     }
     const target = new URL(scope.href);
     if (id) target.searchParams.set('materia', id);
+    else if (screen) target.searchParams.set('abrir', screen);
     await self.clients.openWindow(target.href);
   })());
 });

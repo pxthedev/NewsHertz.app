@@ -37,7 +37,29 @@ public final class UserModels {
       boolean showRumors,
       boolean urgentAlerts,
       @NotNull @Size(max = 200)
-          List<@NotNull @Pattern(regexp = "[a-z0-9-]{1,100}") String> followedEntities) {}
+          List<@NotNull @Pattern(regexp = "[a-z0-9-]{1,100}") String> followedEntities,
+      // Push da Comunidade (respostas, curtidas, seguidores). Versão antiga do app não manda: null
+      // mantém o valor guardado, e sem valor guardado fica ligado.
+      Boolean communityAlerts) {
+    public Prefs(
+        List<String> topics,
+        String alertLevel,
+        List<String> digestTimes,
+        QuietHours quietHours,
+        boolean showRumors,
+        boolean urgentAlerts,
+        List<String> followedEntities) {
+      this(
+          topics,
+          alertLevel,
+          digestTimes,
+          quietHours,
+          showRumors,
+          urgentAlerts,
+          followedEntities,
+          null);
+    }
+  }
 
   public record SavedPatch(
       @DecimalMin("0.0") @DecimalMax("1.0") Double progress, Boolean archived) {}

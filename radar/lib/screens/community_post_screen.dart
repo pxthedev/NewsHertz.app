@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
@@ -13,8 +14,11 @@ import '../widgets/social.dart';
 
 /// Uma publicação e as respostas dela, com o campo de responder embaixo.
 class CommunityPostScreen extends StatefulWidget {
-  const CommunityPostScreen({super.key, required this.post});
-  final CommunityPost post;
+  const CommunityPostScreen({super.key, required this.postId, this.post});
+  final String postId;
+
+  /// Quem abre por um alerta só tem o id: a publicação vem do servidor.
+  final CommunityPost? post;
 
   @override
   State<CommunityPostScreen> createState() => _CommunityPostScreenState();
@@ -24,14 +28,20 @@ class _CommunityPostScreenState extends State<CommunityPostScreen> {
   late final AppState _state = AppScope.read(context);
 
   /// Lista de um item só: recebe as mudanças feitas nas outras telas.
-  late final _root = CommunityPosts((_) async => (
-        items: [await _state.repo.communityPost(widget.post.id)],
-        nextCursor: null
-      ))
-    ..items = [widget.post]
-    ..loaded = true;
+  late final _root = CommunityPosts((_) async {
+    try {
+      final post = await _state.repo.communityPost(widget.postId);
+      return (items: [post], nextCursor: null);
+    } on RepoException catch (e) {
+      // Apagada ou ocultada depois do alerta.
+      if (e.statusCode != 404) rethrow;
+      return (items: const <CommunityPost>[], nextCursor: null);
+    }
+  })
+    ..items = [if (widget.post case final post?) post]
+    ..loaded = widget.post != null;
   late final _replies = CommunityPosts((cursor) =>
-      _state.repo.communityReplies(widget.post.id, after: cursor));
+      _state.repo.communityReplies(widget.postId, after: cursor));
   final _draft = TextEditingController();
   final _scroll = ScrollController();
   bool _busy = false;
@@ -40,6 +50,11 @@ class _CommunityPostScreenState extends State<CommunityPostScreen> {
   @override
   void initState() {
     super.initState();
+    _root.refresh();
+    _replies.refresh();
+  }
+
+  void _reload() {
     _root.refresh();
     _replies.refresh();
   }
@@ -62,7 +77,7 @@ class _CommunityPostScreenState extends State<CommunityPostScreen> {
     });
     try {
       final reply =
-          await _state.repo.postCommunity(body, parentId: widget.post.id);
+          await _state.repo.postCommunity(body, parentId: widget.postId);
       HapticFeedback.lightImpact();
       if (!mounted) return;
       _draft.clear();
@@ -135,9 +150,19 @@ class _CommunityPostScreenState extends State<CommunityPostScreen> {
                                         }
                                       }),
                                 if (_root.items.isEmpty)
-                                  const EmptyState(
-                                      icon: Icons.forum_outlined,
-                                      title: 'Publicação indisponível'),
+                                  if (_root.loading)
+                                    const Padding(
+                                        padding: EdgeInsets.all(RSpace.xl),
+                                        child: CupertinoActivityIndicator())
+                                  else if (!_root.loaded &&
+                                      _root.error != null)
+                                    ErrorLine(
+                                        message: _root.error!,
+                                        onRetry: _reload)
+                                  else
+                                    const EmptyState(
+                                        icon: Icons.forum_outlined,
+                                        title: 'Publicação indisponível'),
                                 const HairlineDivider(),
                               ],
                             ),

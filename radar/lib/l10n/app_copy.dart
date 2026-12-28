@@ -385,10 +385,6 @@ const _translations = <String, (String, String)>{
   ),
   'Tudo em dia': ('All caught up', 'Todo al día'),
   'Marcar como lidos': ('Mark as read', 'Marcar como leídos'),
-  'Quando nossa IA confirmar um furo dos seus tópicos, ele aparece aqui.': (
-    'Confirmed scoops on your topics will appear here.',
-    'Las primicias confirmadas de tus temas aparecerán aquí.'
-  ),
   'Compartilhar furo': ('Share article', 'Compartir artículo'),
   'Ouvir': ('Listen', 'Escuchar'),
   'Pausar': ('Pause', 'Pausar'),
@@ -685,11 +681,6 @@ const _translations = <String, (String, String)>{
   'A assinatura do Pro também é cancelada, e você perde o Pro na hora.': (
     'Your Pro subscription is also canceled, and you lose Pro right away.',
     'La suscripción a Pro también se cancela y pierdes Pro de inmediato.',
-  ),
-  'Mais conversas com o Bip, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.':
-      (
-    'More chats with Bip, a verified badge, a full profile and video scripts about the news.',
-    'Más charlas con Bip, insignia de verificado, perfil completo y guiones de video sobre las noticias.',
   ),
   'Adicionar foto': ('Add photo', 'Añadir foto'),
   'Trocar foto': ('Change photo', 'Cambiar foto'),
@@ -1783,5 +1774,109 @@ const _translations = <String, (String, String)>{
   'Esse nome de usuário não pode ser usado. Escolha outro.': (
     'That username can’t be used. Choose another.',
     'Ese nombre de usuario no se puede usar. Elige otro.',
+  ),
+  'Avisos da Comunidade': (
+    'Community alerts',
+    'Avisos de la Comunidad',
+  ),
+  'Furos dos seus tópicos e novidades da Comunidade aparecem aqui.': (
+    'Scoops from your topics and Community updates show up here.',
+    'Las primicias de tus temas y las novedades de la Comunidad aparecen aquí.',
+  ),
+  'Mais conversas com o Bip, briefing completo em áudio, selo de verificado, perfil completo e roteiros de vídeo sobre as notícias.': (
+    'More chats with Bip, the full audio briefing, a verified badge, a complete profile and video scripts about the news.',
+    'Más conversaciones con Bip, el briefing completo en audio, insignia de verificado, perfil completo y guiones de video sobre las noticias.',
+  ),
+  'Debater na Comunidade': (
+    'Discuss in the Community',
+    'Debatir en la Comunidad',
+  ),
+  'Debate da matéria': (
+    'Story discussion',
+    'Debate de la noticia',
+  ),
+  '1 publicação sobre esta matéria': (
+    '1 post about this story',
+    '1 publicación sobre esta noticia',
+  ),
+  '{n} publicações sobre esta matéria': (
+    '{n} posts about this story',
+    '{n} publicaciones sobre esta noticia',
+  ),
+  'Diga o que achou ou faça uma pergunta sobre a notícia.': (
+    'Say what you think or ask a question about the story.',
+    'Di qué te pareció o haz una pregunta sobre la noticia.',
+  ),
+  'Publicar sobre a matéria': (
+    'Post about this story',
+    'Publicar sobre la noticia',
+  ),
+  'Briefing do Bip': (
+    'Bip’s briefing',
+    'Briefing de Bip',
+  ),
+  'As notícias do seu dia, em áudio.': (
+    'Your day’s news, in audio.',
+    'Las noticias de tu día, en audio.',
+  ),
+  'As principais notícias das últimas 24 horas nos seus tópicos.': (
+    'The top news from the last 24 hours in your topics.',
+    'Las principales noticias de las últimas 24 horas en tus temas.',
+  ),
+  'Ouvir o briefing de hoje': (
+    'Listen to today’s briefing',
+    'Escuchar el briefing de hoy',
+  ),
+  'O Bip está narrando as notícias. Pode levar alguns minutos.': (
+    'Bip is narrating the news. It may take a few minutes.',
+    'Bip está narrando las noticias. Puede tardar unos minutos.',
+  ),
+  'Não deu para preparar o briefing': (
+    'Couldn’t prepare the briefing',
+    'No se pudo preparar el briefing',
+  ),
+  'Espere uns minutos e tente de novo.': (
+    'Wait a few minutes and try again.',
+    'Espera unos minutos e inténtalo de nuevo.',
+  ),
+  'Nada novo nos seus tópicos': (
+    'Nothing new in your topics',
+    'Nada nuevo en tus temas',
+  ),
+  'Siga mais tópicos para ter um briefing todo dia.': (
+    'Follow more topics to get a briefing every day.',
+    'Sigue más temas para tener un briefing cada día.',
+  ),
+  'Briefing indisponível agora': (
+    'Briefing unavailable right now',
+    'Briefing no disponible ahora',
+  ),
+  'Tente de novo mais tarde.': (
+    'Try again later.',
+    'Inténtalo de nuevo más tarde.',
+  ),
+  'Neste briefing': (
+    'In this briefing',
+    'En este briefing',
+  ),
+  'Abrir matéria': (
+    'Open story',
+    'Abrir noticia',
+  ),
+  'Montar a versão completa': (
+    'Build the full version',
+    'Crear la versión completa',
+  ),
+  'Briefing completo no Pro': (
+    'Full briefing on Pro',
+    'Briefing completo en Pro',
+  ),
+  'No plano grátis são até 3 notícias por dia. No Pro, até 8.': (
+    'The free plan has up to 3 stories a day. Pro has up to 8.',
+    'El plan gratis tiene hasta 3 noticias al día. Pro, hasta 8.',
+  ),
+  'Carregando…': (
+    'Loading…',
+    'Cargando…',
   ),
 };

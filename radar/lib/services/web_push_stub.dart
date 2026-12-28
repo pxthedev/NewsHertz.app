@@ -5,6 +5,6 @@ abstract final class WebPush {
   static Future<bool> requestPermission() async => false;
   static Future<String?> subscribe(String publicKey) async => null;
   static Future<String?> unsubscribe() async => null;
-  static String? takeLaunchArticle() => null;
-  static void listen(void Function(String articleId) onOpen) {}
+  static Map<String, String> takeLaunch() => const {};
+  static void listen(void Function(Map<String, String> target) onOpen) {}
 }
