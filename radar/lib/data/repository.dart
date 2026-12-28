@@ -17,9 +17,15 @@ enum FeedFilter {
 
 /// Falha de rede ou de servidor. [message] já vem pronta pra mostrar ao usuário.
 class RepoException implements Exception {
-  const RepoException(this.message, {this.offline = false, this.statusCode});
+  const RepoException(this.message,
+      {this.offline = false, this.slow = false, this.statusCode});
   final String message;
+
+  /// O servidor não respondeu: vale usar o que está guardado no aparelho.
   final bool offline;
+
+  /// A rede existe, mas a resposta não chegou a tempo.
+  final bool slow;
   final int? statusCode;
   @override
   String toString() => 'RepoException($statusCode): $message';
@@ -96,6 +102,15 @@ abstract class RadarRepository {
     }
     return value;
   }
+
+  /// O que a tela Agora mostrou por último com esses filtros. Aparece na hora
+  /// em que o app abre, enquanto as notícias novas chegam.
+  HomeSnapshot? homeSnapshot(
+          {Set<NewsCategory> topics = const {}, bool showRumors = false}) =>
+      null;
+
+  Future<void> saveHomeSnapshot(HomeSnapshot snapshot,
+      {Set<NewsCategory> topics = const {}, bool showRumors = false}) async {}
 
   // ---- Leitura
   /// [topics] = tópicos seguidos; o destaque sai deles (vazio = todos).

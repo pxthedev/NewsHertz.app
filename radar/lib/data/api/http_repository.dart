@@ -116,9 +116,27 @@ class HttpRepository extends RadarRepository {
       if (!e.offline || cursor != null) rethrow;
       final cached =
           store.cachedFeed().where((a) => showRumors || a.confirmed).toList();
-      return remember(FeedPage(items: cached, offline: true));
+      return remember(FeedPage(items: cached, offline: true, slow: e.slow));
     }
   }
+
+  static String _filters(Set<NewsCategory> topics, bool showRumors) =>
+      '${_topics(topics)}|$showRumors';
+
+  @override
+  HomeSnapshot? homeSnapshot(
+      {Set<NewsCategory> topics = const {}, bool showRumors = false}) {
+    final snapshot = store.homeSnapshot(_filters(topics, showRumors));
+    if (snapshot == null) return null;
+    remember(snapshot.items);
+    if (snapshot.home case final home?) remember(home);
+    return snapshot;
+  }
+
+  @override
+  Future<void> saveHomeSnapshot(HomeSnapshot snapshot,
+          {Set<NewsCategory> topics = const {}, bool showRumors = false}) =>
+      store.saveHomeSnapshot(_filters(topics, showRumors), snapshot);
 
   @override
   Future<int> newCount({

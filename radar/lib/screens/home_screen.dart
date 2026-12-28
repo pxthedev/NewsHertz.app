@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../l10n/app_copy.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -29,7 +30,13 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+/// Por que as notícias novas não chegaram.
+enum _Problem { offline, slow }
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  /// Segundos até tentar de novo, a cada falha seguida.
+  static const _retryAfter = [2, 5, 10, 20, 30];
+
   final _scroll = ScrollController();
   int _segment = 0;
   final List<Article> _items = [];
@@ -39,7 +46,17 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime _loadedAt = DateTime.now();
   bool _loading = true;
   bool _loadingMore = false;
-  bool _offline = false;
+  _Problem? _problem;
+  int _failures = 0;
+  Timer? _retryTimer;
+
+  /// Cada carga tem um número; resposta de carga antiga é descartada.
+  int _run = 0;
+  bool _loadedOnce = false;
+
+  /// false enquanto o topo na tela ainda é o guardado no aparelho.
+  bool _homeFresh = false;
+  DateTime _exploreAt = DateTime.now();
   int _pendingNew = 0;
   // Tópicos usados na última carga: se a pessoa seguir ou deixar de seguir um
   // tópico, o feed recarrega.
@@ -55,7 +72,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
+    _showSnapshot();
     _load();
     // Confere notícias novas com o app aberto (pílula "↑ 3 novas").
     _pollTimer =
@@ -72,8 +91,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkNew() async {
-    if (!mounted || _loading || _offline) return;
+    if (!mounted || _loading || !_loadedOnce || _failures > 0) return;
     final state = AppScope.read(context);
+    if (!_homeFresh) {
+      unawaited(_loadHome(_run, state.showRumors, {...state.topics}));
+    }
     try {
       final n = await _repo.newCount(
         since: _loadedAt,
@@ -89,45 +111,149 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
     _pollTimer?.cancel();
     _bannerTimer?.cancel();
     _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  /// Mostra na hora o que a pessoa viu por último, enquanto a rede responde.
+  void _showSnapshot() {
+    final state = AppScope.read(context);
+    final snapshot = _repo.homeSnapshot(
+        topics: state.topics, showRumors: state.showRumors);
+    if (snapshot == null || snapshot.items.isEmpty) return;
+    _items.addAll(snapshot.items);
+    _cursor = snapshot.nextCursor;
+    _home = snapshot.home;
+    _loadedAt = snapshot.savedAt;
+    _loading = false;
+  }
+
+  /// [byReader]: a pessoa pediu (puxou, tocou). Numa carga automática, a lista
+  /// não muda embaixo de quem já rolou: as novas ficam na pílula.
+  Future<void> _load({bool byReader = false}) async {
+    final run = ++_run;
+    _retryTimer?.cancel();
     final state = AppScope.read(context);
     final startedAt = DateTime.now();
-    _loadedTopics = {...state.topics};
-    final homeFuture = _loadHome(state.showRumors, state.topics);
+    final topics = {...state.topics};
+    final showRumors = state.showRumors;
+    final filter = _filter;
+    _loadedTopics = topics;
+    final homeFuture = _loadHome(run, showRumors, topics);
+    final FeedPage res;
     try {
-      final res = await _repo.feed(
-          filter: _filter, topics: state.topics, showRumors: state.showRumors);
-      final home = await homeFuture;
-      if (!mounted) return;
-      setState(() {
+      res = await _repo.feed(
+          filter: filter, topics: topics, showRumors: showRumors);
+    } on RepoException catch (e) {
+      if (!mounted || run != _run) return;
+      final unstable = (e.statusCode ?? 0) >= 500;
+      _loadFailed(
+          problem: e.offline && !e.slow
+              ? _Problem.offline
+              : e.slow || unstable
+                  ? _Problem.slow
+                  : null,
+          message: e.message,
+          byReader: byReader);
+      return;
+    }
+    if (!mounted || run != _run) return;
+    if (res.offline) {
+      _loadFailed(
+          problem: res.slow ? _Problem.slow : _Problem.offline,
+          saved: res.items,
+          byReader: byReader);
+      return;
+    }
+    final recovered = _failures > 0;
+    final reading = !byReader &&
+        !_loading &&
+        _items.isNotEmpty &&
+        _scroll.hasClients &&
+        _scroll.offset > 300;
+    setState(() {
+      if (reading) {
+        final shown = {for (final a in _items) a.id};
+        _pendingNew = res.items.where((a) => !shown.contains(a.id)).length;
+      } else {
         _items
           ..clear()
           ..addAll(res.items);
-        _home = home;
         _cursor = res.nextCursor;
-        _offline = res.offline;
-        _error = null;
-        _loading = false;
         _loadedAt = startedAt;
-      });
-      if (!res.offline && _filter == FeedFilter.forYou) {
-        unawaited(_syncOutside(state, res.items));
+        _pendingNew = 0;
       }
-    } on RepoException catch (e) {
-      final home = await homeFuture;
-      if (!mounted) return;
-      setState(() {
-        _home = home;
-        _error = e.message;
-        _loading = false;
-      });
+      _problem = null;
+      _failures = 0;
+      _error = null;
+      _loading = false;
+      // Na primeira carga a faixa Explorar já buscou os próprios números.
+      if (_loadedOnce || recovered) _exploreAt = startedAt;
+      _loadedOnce = true;
+    });
+    // Perfil, alertas e semana também podem ter falhado na abertura.
+    if (recovered) unawaited(state.refreshRemote());
+    if (filter != FeedFilter.forYou) return;
+    unawaited(_syncOutside(state, res.items));
+    await homeFuture;
+    if (!mounted || run != _run) return;
+    await _repo.saveHomeSnapshot(
+        HomeSnapshot(
+            items: res.items,
+            nextCursor: res.nextCursor,
+            home: _home,
+            savedAt: startedAt),
+        topics: topics,
+        showRumors: showRumors);
+  }
+
+  /// Mantém as notícias na tela e tenta de novo sozinho. O aviso só aparece se
+  /// a segunda tentativa também falhar, ou se foi a pessoa que pediu.
+  void _loadFailed(
+      {required _Problem? problem,
+      String? message,
+      List<Article> saved = const [],
+      required bool byReader}) {
+    setState(() {
+      _failures++;
+      if (_loading || _items.isEmpty) {
+        _items
+          ..clear()
+          ..addAll(saved);
+        _cursor = null;
+      }
+      _error = switch (problem) {
+        _ when _items.isNotEmpty => null,
+        _Problem.offline => 'Sem conexão. Tentando de novo…',
+        _Problem.slow =>
+          'O NewsHertz está demorando para responder. Tentando de novo…',
+        null => message,
+      };
+      if (byReader || _failures > 1 || _items.isEmpty) _problem = problem;
+      _loading = false;
+    });
+    if (problem == null) return;
+    final wait = _retryAfter[math.min(_failures, _retryAfter.length) - 1];
+    _retryTimer = Timer(Duration(seconds: wait), _retry);
+  }
+
+  void _retry() {
+    if (!mounted) return;
+    // Em segundo plano não insiste; ao voltar, didChangeAppLifecycleState tenta.
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life == AppLifecycleState.paused || life == AppLifecycleState.hidden) {
+      return;
     }
+    _load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _failures > 0) _load();
   }
 
   /// O que já está no feed não vira notificação, e os widgets mostram as
@@ -152,18 +278,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Sem conexão, mantém o topo que já estava na tela.
-  Future<HomeSummary?> _loadHome(
-      bool showRumors, Set<NewsCategory> topics) async {
+  Future<void> _loadHome(
+      int run, bool showRumors, Set<NewsCategory> topics) async {
     try {
-      return await _repo.home(showRumors: showRumors, topics: topics);
+      final home = await _repo.home(showRumors: showRumors, topics: topics);
+      if (!mounted || run != _run) return;
+      setState(() {
+        _home = home;
+        _homeFresh = true;
+      });
     } on RepoException {
-      return _home;
+      if (mounted && run == _run) _homeFresh = false;
     }
   }
 
   Future<void> _refresh() async {
     setState(() => _pendingNew = 0);
-    await _load();
+    await _load(byReader: true);
   }
 
   void _onScroll() {
@@ -177,6 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadMore() async {
     final state = AppScope.read(context);
+    final run = _run;
     setState(() => _loadingMore = true);
     try {
       final res = await _repo.feed(
@@ -187,9 +319,11 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _loadingMore = false;
+        // A lista foi trocada enquanto esta página vinha.
+        if (run != _run) return;
         _items.addAll(res.items);
         _cursor = res.nextCursor;
-        _loadingMore = false;
       });
     } on RepoException {
       // Mantém o cursor; rolar de novo tenta outra vez.
@@ -202,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_scroll.animateTo(0,
         duration: const Duration(milliseconds: 450),
         curve: Curves.easeOutCubic));
-    await _load();
+    await _load(byReader: true);
   }
 
   void _setSegment(int i) {
@@ -210,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _segment = i;
       _loading = true;
     });
-    _load();
+    _load(byReader: true);
   }
 
   @override
@@ -219,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!setEquals(state.topics, _loadedTopics)) {
       _loadedTopics = {...state.topics};
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _load();
+        if (mounted) _load(byReader: true);
       });
     }
     final top = MediaQuery.paddingOf(context).top;
@@ -293,7 +427,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            _home == null
+                            _home == null || (!_homeFresh && _problem == null)
                                 ? context.tr('Atualizando…')
                                 : context.tr(
                                     _home!.scoopsSinceLastNight == 1
@@ -306,9 +440,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    if (_offline) ...[
+                    if (_problem != null && _items.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      const _OfflineNotice()
+                      _SavedNotice(slow: _problem == _Problem.slow)
                     ],
                     if (insights != null) ...[
                       const SizedBox(height: 20),
@@ -334,7 +468,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 14),
                     const _BriefingCard(),
                     const SizedBox(height: 22),
-                    ExploreStrip(refreshedAt: _loadedAt),
+                    // Com chave, não recomeça quando o topo chega e a empurra.
+                    ExploreStrip(
+                        key: const ValueKey('explorar'),
+                        refreshedAt: _exploreAt),
                     const SizedBox(height: 24),
                     SectionHeader(
                       'Últimas',
@@ -352,13 +489,15 @@ class _HomeScreenState extends State<HomeScreen> {
               else if (_error != null && _items.isEmpty)
                 SliverToBoxAdapter(
                   child: EmptyState(
-                    icon: Icons.wifi_off,
+                    icon: _problem == _Problem.slow
+                        ? Icons.hourglass_empty
+                        : Icons.wifi_off,
                     title: _error!,
                     message: 'Puxe pra tentar de novo.',
                     actionLabel: 'Tentar de novo',
                     onAction: () {
                       setState(() => _loading = true);
-                      _load();
+                      _load(byReader: true);
                     },
                   ),
                 )
@@ -743,8 +882,11 @@ class _NewItemsPill extends StatelessWidget {
   }
 }
 
-class _OfflineNotice extends StatelessWidget {
-  const _OfflineNotice();
+class _SavedNotice extends StatelessWidget {
+  const _SavedNotice({required this.slow});
+
+  /// Lentidão não é falta de internet: o texto e o ícone dizem qual foi.
+  final bool slow;
 
   @override
   Widget build(BuildContext context) {
@@ -754,12 +896,14 @@ class _OfflineNotice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const Icon(Icons.wifi_off, color: RColors.textSecondary, size: 20),
+          Icon(slow ? Icons.hourglass_empty : Icons.wifi_off,
+              color: RColors.textSecondary, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-                context
-                    .tr('Sem conexão. Mostrando as últimas notícias salvas.'),
+                context.tr(slow
+                    ? 'O NewsHertz está demorando para responder. Mostrando as últimas notícias salvas.'
+                    : 'Sem conexão. Mostrando as últimas notícias salvas.'),
                 style: RText.footnote),
           ),
         ],

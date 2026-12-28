@@ -45,6 +45,7 @@ class LocalStore {
   static const _kState = 'app_state.v1';
   static const _kToken = 'api_token';
   static const _kFeed = 'feed_cache.v1';
+  static const _kHome = 'home_snapshot.v1';
   static const _kSavedArticles = 'saved_articles.v1';
   static const _kBip = 'bip_history.v1';
   static const _kScripts = 'video_scripts.v1';
@@ -129,7 +130,14 @@ class LocalStore {
   }
 
   Future<void> clearUserData() async {
-    for (final key in [_kState, _kFeed, _kSavedArticles, _kBip, _kScripts]) {
+    for (final key in [
+      _kState,
+      _kFeed,
+      _kHome,
+      _kSavedArticles,
+      _kBip,
+      _kScripts
+    ]) {
       await _p.remove(key);
     }
   }
@@ -139,6 +147,21 @@ class LocalStore {
 
   Future<void> cacheFeed(List<Article> items) =>
       _writeArticles(_kFeed, items.take(feedCacheSize).toList());
+
+  /// Última tela Agora. [filters] identifica os tópicos e filtros usados: se
+  /// mudaram, o que está guardado não serve.
+  HomeSnapshot? homeSnapshot(String filters) {
+    final j = _readJson(_kHome);
+    if (j == null || j['filters'] != filters) return null;
+    try {
+      return HomeSnapshot.fromJson(j);
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveHomeSnapshot(String filters, HomeSnapshot snapshot) =>
+      _writeJson(_kHome, {...snapshot.toJson(), 'filters': filters});
 
   List<Article> savedArticles() => _readArticles(_kSavedArticles);
 

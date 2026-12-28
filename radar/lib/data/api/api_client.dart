@@ -17,7 +17,11 @@ class ApiClient {
       {required String baseUrl,
       required this.store,
       http.Client? client,
-      this.timeout = const Duration(seconds: 15)})
+      this.timeout = const Duration(seconds: 15),
+      this.retryDelays = const [
+        Duration(milliseconds: 400),
+        Duration(milliseconds: 1200)
+      ]})
       : baseUrl = baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
@@ -26,6 +30,10 @@ class ApiClient {
   final String baseUrl;
   final LocalStore store;
   final Duration timeout;
+
+  /// Pausas antes de repetir uma leitura (GET) que falhou por queda rápida da
+  /// rede ou servidor reiniciando. Escritas nunca são repetidas.
+  final List<Duration> retryDelays;
   final http.Client _http;
   Future<void>? _authInFlight;
   Future<void>? _refreshInFlight;
@@ -261,6 +269,27 @@ class ApiClient {
       Object? body,
       Duration? timeout,
       bool auth = true}) async {
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await _once(method, path,
+            query: query, body: body, timeout: timeout, auth: auth);
+      } on RepoException catch (e) {
+        // Lentidão não se repete aqui: a pessoa já esperou o tempo inteiro.
+        final passing = (e.offline && !e.slow) ||
+            const {502, 503, 504}.contains(e.statusCode);
+        if (method != 'GET' || !passing || attempt >= retryDelays.length) {
+          rethrow;
+        }
+        await Future<void>.delayed(retryDelays[attempt]);
+      }
+    }
+  }
+
+  Future<dynamic> _once(String method, String path,
+      {required Map<String, Object?> query,
+      required Object? body,
+      required Duration? timeout,
+      required bool auth}) async {
     final req = http.Request(method, _uri(path, query))
       ..headers.addAll({
         'Accept': 'application/json',
@@ -282,8 +311,10 @@ class ApiClient {
     } on TimeoutException {
       throw const RepoException(
           'A conexão está lenta. Tente de novo em instantes.',
-          offline: true);
-    } on http.ClientException {
+          offline: true,
+          slow: true);
+    } on Exception {
+      // ClientException e também falhas de TLS, que o pacote http não embrulha.
       throw const RepoException(
           'Sem conexão. Mostrando as últimas notícias salvas.',
           offline: true);

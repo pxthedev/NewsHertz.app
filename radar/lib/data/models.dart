@@ -963,12 +963,19 @@ class RecentSearch {
 
 /// Página do feed. `nextCursor == null` = acabou.
 class FeedPage {
-  const FeedPage({required this.items, this.nextCursor, this.offline = false});
+  const FeedPage(
+      {required this.items,
+      this.nextCursor,
+      this.offline = false,
+      this.slow = false});
   final List<Article> items;
   final String? nextCursor;
 
   /// true quando veio do cache local por falta de conexão.
   final bool offline;
+
+  /// Com [offline]: a rede existe, mas a resposta não chegou a tempo.
+  final bool slow;
   bool get hasMore => nextCursor != null;
 
   factory FeedPage.fromJson(Json j) => FeedPage(
@@ -984,6 +991,7 @@ class TrendingTag {
   final int count;
   final List<int> perDay;
 
+  Json toJson() => {'tag': tag, 'count': count, 'perDay': perDay};
   factory TrendingTag.fromJson(Json j) => TrendingTag(
         tag: j.str('tag'),
         count: j.integer('count'),
@@ -1006,6 +1014,37 @@ class HomeSummary {
         scoopsSinceLastNight: j.integer('scoopsSinceLastNight'),
         trending: TrendingTag.fromJson(j.obj('trending')),
       );
+  Json toJson() => {
+        if (hero != null) 'hero': hero!.toJson(),
+        'scoopsSinceLastNight': scoopsSinceLastNight,
+        'trending': trending.toJson(),
+      };
+}
+
+/// Última tela Agora ("Pra você") guardada no aparelho.
+class HomeSnapshot {
+  const HomeSnapshot(
+      {required this.items,
+      required this.savedAt,
+      this.nextCursor,
+      this.home});
+  final List<Article> items;
+  final DateTime savedAt;
+  final String? nextCursor;
+  final HomeSummary? home;
+
+  factory HomeSnapshot.fromJson(Json j) => HomeSnapshot(
+        items: j.objects('items').map(Article.fromJson).toList(),
+        savedAt: DateTime.parse(j.str('savedAt')).toLocal(),
+        nextCursor: j.strOrNull('nextCursor'),
+        home: j['home'] == null ? null : HomeSummary.fromJson(j.obj('home')),
+      );
+  Json toJson() => {
+        'items': [for (final a in items) a.toJson()],
+        'savedAt': savedAt.toUtc().toIso8601String(),
+        if (nextCursor != null) 'nextCursor': nextCursor,
+        if (home != null) 'home': home!.toJson(),
+      };
 }
 
 /// Página de tópico (08).

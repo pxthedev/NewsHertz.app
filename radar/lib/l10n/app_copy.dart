@@ -346,6 +346,19 @@ const _translations = <String, (String, String)>{
     'Offline. Showing the latest saved news.',
     'Sin conexión. Mostrando las últimas noticias guardadas.'
   ),
+  'Sem conexão. Tentando de novo…': (
+    'Offline. Trying again…',
+    'Sin conexión. Reintentando…'
+  ),
+  'O NewsHertz está demorando para responder. Tentando de novo…': (
+    'NewsHertz is taking a while to respond. Trying again…',
+    'NewsHertz está tardando en responder. Reintentando…'
+  ),
+  'O NewsHertz está demorando para responder. Mostrando as últimas notícias salvas.':
+      (
+    'NewsHertz is taking a while to respond. Showing the latest saved news.',
+    'NewsHertz está tardando en responder. Mostrando las últimas noticias guardadas.'
+  ),
   'Essa matéria saiu do ar': (
     'This article is unavailable',
     'Este artículo no está disponible'

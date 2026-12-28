@@ -35,6 +35,10 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   /// A Comunidade só carrega (e conta como visitada) na primeira visita.
   late bool _communityOpened = _index == communityTab;
 
+  /// O Bip faz quatro consultas ao carregar; fora da tela, elas disputavam a
+  /// rede com a tela Agora na abertura do app.
+  late bool _bipOpened = _index == bipTab;
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +69,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     setState(() {
       _index = i;
       if (i == communityTab) _communityOpened = true;
+      if (i == bipTab) _bipOpened = true;
       _askVisible = true;
     });
   }
@@ -99,7 +104,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
                 child: _TabSwitcher(
                   index: _index,
                   children: [
-                    const BipScreen(),
+                    _bipOpened ? const BipScreen() : const SizedBox.shrink(),
                     const HomeScreen(),
                     _communityOpened
                         ? const CommunityScreen(tab: true)
