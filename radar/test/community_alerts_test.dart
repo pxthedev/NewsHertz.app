@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:radar/app.dart';
+import 'package:radar/data/mock_data.dart';
 import 'package:radar/data/mock_repository.dart';
 import 'package:radar/data/models.dart';
 import 'package:radar/data/repository.dart';
@@ -10,6 +11,8 @@ import 'package:radar/screens/article_screen.dart';
 import 'package:radar/screens/briefing_screen.dart';
 import 'package:radar/screens/community_post_screen.dart';
 import 'package:radar/screens/community_profile_screen.dart';
+import 'package:radar/screens/community_screen.dart';
+import 'package:radar/sheets/share_sheet.dart';
 import 'package:radar/state/app_state.dart';
 import 'package:radar/widgets/article_debate_card.dart';
 import 'package:radar/widgets/community.dart';
@@ -112,6 +115,55 @@ void main() {
     Routes.openPostId('99');
     await _settle(tester);
     expect(find.text('Publicação indisponível'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('compartilha a notícia como post na Comunidade', (tester) async {
+    final (repo, _) = await _open(tester);
+    final article = repo.byId('nvidia-fabrica')!;
+    Routes.openArticle(article.id);
+    await _settle(tester);
+    await tester.tap(find.bySemanticsLabel('Compartilhar').last);
+    await _settle(tester);
+    await tester.ensureVisible(find.text('Compartilhar como post'));
+    await _settle(tester);
+    await tester.tap(find.text('Compartilhar como post'));
+    await _settle(tester);
+    await _settle(tester);
+
+    // A folha de compartilhar sai e a publicação abre com a matéria anexada.
+    expect(find.byType(ShareSheet), findsNothing);
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    final sheet = find.byType(CommunityComposeSheet);
+    expect(sheet, findsOneWidget);
+    expect(
+        find.descendant(of: sheet, matching: find.text(article.title)),
+        findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'Olha essa notícia');
+    await tester.pump();
+    await tester.tap(
+        find.descendant(of: sheet, matching: find.text('Publicar')));
+    await _settle(tester);
+    expect(sheet, findsNothing);
+    expect(find.text('Olha essa notícia'), findsOneWidget);
+    final feed = await repo.communityFeed();
+    expect(feed.items.first.article?.id, article.id);
+
+    // Voltar leva de novo para a notícia.
+    rootNavigatorKey.currentState!.pop();
+    await _settle(tester);
+    expect(find.byType(ArticleScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('rumor não oferece compartilhar como post', (tester) async {
+    final rumor = buildMockArticles().firstWhere((a) => !a.confirmed);
+    final (_, _) = await _open(tester);
+    showShareSheet(rootNavigatorKey.currentContext!, rumor);
+    await _settle(tester);
+    expect(find.text('Compartilhar imagem'), findsOneWidget);
+    expect(find.text('Compartilhar como post'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

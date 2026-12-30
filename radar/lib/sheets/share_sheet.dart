@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models.dart';
+import '../routes.dart';
 import '../services/analytics.dart';
 import '../services/platform_services.dart';
 import '../services/story_share.dart';
@@ -112,6 +113,12 @@ class _ShareSheetState extends State<ShareSheet> {
     if (mounted) nav.pop();
   }
 
+  /// Fecha a folha e abre a Comunidade com a matéria pronta para publicar.
+  void _shareAsPost() {
+    Navigator.of(context).pop();
+    Routes.shareAsPost(CommunityArticle.of(widget.article));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -168,6 +175,14 @@ class _ShareSheetState extends State<ShareSheet> {
             icon: Icons.camera_alt_outlined,
             onPressed: _busy ? null : _shareStories),
         const SizedBox(height: 10),
+        // Rumor não vira post com a matéria: o servidor também recusa.
+        if (widget.article.confirmed) ...[
+          RButton('Compartilhar como post',
+              kind: RButtonKind.secondary,
+              icon: Icons.forum_outlined,
+              onPressed: _busy ? null : _shareAsPost),
+          const SizedBox(height: 10),
+        ],
         RButton('Compartilhar imagem',
             kind: RButtonKind.secondary,
             icon: Icons.ios_share,

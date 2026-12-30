@@ -507,6 +507,7 @@ const _translations = <String, (String, String)>{
     'No connection for this template',
     'Sin conexión para esta plantilla'
   ),
+  'Compartilhar como post': ('Share as a post', 'Compartir como publicación'),
   'Compartilhar imagem': ('Share image', 'Compartir imagen'),
   'Gerando imagem…': ('Creating image…', 'Creando imagen…'),
   'Painel enviado pros Stories': ('Sent to Stories', 'Enviado a Stories'),

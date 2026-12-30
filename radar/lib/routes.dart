@@ -81,7 +81,8 @@ abstract final class Routes {
       Routes.explore => const ExploreScreen(),
       Routes.list => ArticleListScreen(args: args as ListArgs),
       Routes.editTopics => const TopicsScreen(editing: true),
-      Routes.community => const CommunityScreen(),
+      Routes.community =>
+        CommunityScreen(share: args is CommunityArticle ? args : null),
       // Na web, recarregar a página perde o argumento: volta para o feed.
       Routes.communityPost => switch (args) {
           CommunityPost post => CommunityPostScreen(postId: post.id, post: post),
@@ -134,6 +135,10 @@ abstract final class Routes {
       _nav.pushNamed(communityPost, arguments: id);
   static Future<void> openDebate(CommunityArticle article) =>
       _nav.pushNamed(debate, arguments: article);
+
+  /// Comunidade com a nova publicação aberta e a matéria anexada.
+  static Future<void> shareAsPost(CommunityArticle article) =>
+      _nav.pushNamed(community, arguments: article);
   static Future<void> openPerson(String userId) =>
       _nav.pushNamed(person, arguments: userId);
   static Future<void> push(String name) => _nav.pushNamed(name);

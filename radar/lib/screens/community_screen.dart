@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../l10n/app_copy.dart';
 import '../routes.dart';
+import '../services/analytics.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/community.dart';
@@ -12,10 +13,13 @@ import '../widgets/system.dart' show showRSheet;
 
 /// Comunidade: publicações de todo mundo ou só de quem a pessoa segue.
 class CommunityScreen extends StatefulWidget {
-  const CommunityScreen({super.key, this.tab = false});
+  const CommunityScreen({super.key, this.tab = false, this.share});
 
   /// Aba da barra: sem botão de voltar e com espaço para a barra flutuante.
   final bool tab;
+
+  /// Matéria compartilhada como post: a nova publicação já abre com ela.
+  final CommunityArticle? share;
 
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
@@ -36,6 +40,23 @@ class _CommunityScreenState extends State<CommunityScreen> {
     super.initState();
     _state.openedCommunity();
     _all.refresh();
+    if (widget.share case final article?) {
+      // Depois da transição, para a folha não subir junto com a tela.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final entrance = mounted ? ModalRoute.of(context)?.animation : null;
+        if (entrance == null || entrance.isCompleted) {
+          if (mounted) _compose(article);
+          return;
+        }
+        void entered(AnimationStatus status) {
+          if (status.isAnimating) return;
+          entrance.removeStatusListener(entered);
+          if (mounted && status.isCompleted) _compose(article);
+        }
+
+        entrance.addStatusListener(entered);
+      });
+    }
   }
 
   @override
@@ -53,10 +74,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   void _searchPeople() => Routes.push(Routes.communitySearch);
 
-  Future<void> _compose() async {
+  Future<void> _compose([CommunityArticle? article]) async {
     final post = await showRSheet<CommunityPost>(context,
-        builder: (_) => const CommunityComposeSheet());
+        builder: (_) => CommunityComposeSheet(article: article));
     if (post == null || !mounted) return;
+    if (article != null) {
+      Analytics.log('article_shared', {'id': article.id, 'channel': 'post'});
+    }
     _all.insert(post);
     if (_following.loaded) _following.insert(post);
   }
