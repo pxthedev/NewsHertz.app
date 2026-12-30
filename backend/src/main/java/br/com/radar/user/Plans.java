@@ -14,7 +14,8 @@ import java.util.Set;
  *
  * <ul>
  *   <li>mais conversas com o Bip por dia ({@link #bipDailyLimit});
- *   <li>mais áudio-notícias por dia ({@link #audioDailyLimit});
+ *   <li>mais áudio-notícias por dia ({@link #audioDailyLimit}) e mais narrações novas por mês
+ *       ({@link #narrationsMonthlyLimit});
  *   <li>briefing diário completo ({@link #briefingStories});
  *   <li>selo de verificação no perfil e nos comentários;
  *   <li>personalização completa do perfil ({@link #PRO_PROFILE_FIELDS}, {@link #FREE_ACCENTS});
@@ -38,6 +39,14 @@ public final class Plans {
 
   /** O Pro tem 20 áudio-notícias a mais por dia que o grátis. */
   public static final int AUDIO_DAILY_PRO = AUDIO_DAILY_FREE + 20;
+
+  /**
+   * Narrações novas por mês: é a voz que custa. Só conta a matéria que ainda não tinha áudio; ouvir
+   * uma já narrada (por qualquer pessoa) gasta só a cota do dia.
+   */
+  public static final int NARRATIONS_MONTHLY_FREE = 10;
+
+  public static final int NARRATIONS_MONTHLY_PRO = 30;
 
   /** Notícias no briefing diário: a versão curta do grátis e a completa do Pro. */
   public static final int BRIEFING_STORIES_FREE = 3;
@@ -78,6 +87,10 @@ public final class Plans {
 
   public static int audioDailyLimit(String plan) {
     return PRO.equals(plan) ? AUDIO_DAILY_PRO : AUDIO_DAILY_FREE;
+  }
+
+  public static int narrationsMonthlyLimit(String plan) {
+    return PRO.equals(plan) ? NARRATIONS_MONTHLY_PRO : NARRATIONS_MONTHLY_FREE;
   }
 
   public static int briefingStories(String plan) {

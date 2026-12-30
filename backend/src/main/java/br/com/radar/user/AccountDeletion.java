@@ -115,6 +115,7 @@ public class AccountDeletion {
       jdbc.update("delete from fionova." + table + " where owner_id = ?", user);
 
     jdbc.update("delete from fionova.user_audio_playlist where user_id = ?", user);
+    jdbc.update("delete from fionova.audio_usage where user_id = ?", user);
     jdbc.update("delete from fionova.briefings where user_id = ?", user);
 
     // Entregas pendentes (push para a pessoa e emails para o endereço dela).

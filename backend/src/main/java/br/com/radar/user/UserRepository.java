@@ -116,6 +116,7 @@ public class UserRepository {
     info.put("renews", data != null && data.get("asaasSubscriptionId") != null);
     info.put("bipDailyLimit", Plans.bipDailyLimit(plan));
     info.put("audioDailyLimit", Plans.audioDailyLimit(plan));
+    info.put("narrationsMonthlyLimit", Plans.narrationsMonthlyLimit(plan));
     info.put("verifiedBadge", pro);
     info.put("videoScripts", pro);
     info.put("profileFields", pro ? List.of("headline", "location", "website") : List.of());

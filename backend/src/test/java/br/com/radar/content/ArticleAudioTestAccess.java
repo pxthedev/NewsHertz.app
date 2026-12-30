@@ -15,4 +15,13 @@ public final class ArticleAudioTestAccess {
       Executor executor) {
     return new ArticleAudio(jdbc, writer, speech, pages, executor, 1);
   }
+
+  /** Cota de áudio com o relógio parado numa data. */
+  public static AudioQuota quota(JdbcTemplate jdbc, java.time.Clock clock) {
+    return new AudioQuota(jdbc, clock);
+  }
+
+  public static void cleanUp(AudioQuota quota) {
+    quota.cleanUp();
+  }
 }

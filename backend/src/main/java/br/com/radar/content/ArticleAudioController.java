@@ -59,8 +59,9 @@ public class ArticleAudioController {
   record AudioRequest(@jakarta.validation.constraints.Size(max = 60_000) String text) {}
 
   /**
-   * Pede o áudio da matéria. Conta na cota diária do plano (cada matéria uma vez por dia); quando o
-   * áudio está desligado no servidor, não conta.
+   * Pede o áudio da matéria. Conta na cota diária do plano (cada matéria uma vez por dia) e, se ela
+   * ainda não tinha áudio, no teto mensal de narrações; com o áudio desligado no servidor, não
+   * conta.
    */
   @PostMapping("/v1/articles/{id}/audio")
   ArticleAudio.Status request(
@@ -71,7 +72,11 @@ public class ArticleAudioController {
           @jakarta.validation.Valid
           AudioRequest body) {
     var article = published(id);
-    if (audio.enabled()) quota.charge(jwt.getSubject(), users.plan(jwt.getSubject()), article.id());
+    if (audio.enabled()) {
+      String current = audio.status(article).status();
+      boolean narration = !current.equals("ready") && !current.equals("generating");
+      quota.charge(jwt.getSubject(), users.plan(jwt.getSubject()), article.id(), narration);
+    }
     return audio.request(article, body == null ? null : body.text());
   }
 

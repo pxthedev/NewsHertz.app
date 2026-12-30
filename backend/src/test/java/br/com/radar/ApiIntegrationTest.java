@@ -2117,7 +2117,7 @@ class ApiIntegrationTest {
     var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
     var quota = new br.com.radar.content.AudioQuota(jdbc);
     String person = "quota-" + UUID.randomUUID();
-    quota.charge(person, "free", id);
+    quota.charge(person, "free", id, true);
     assertThat(quota.usage(person, "free").used()).isEqualTo(1);
     var audio =
         br.com.radar.content.ArticleAudioTestAccess.create(
@@ -2126,6 +2126,7 @@ class ApiIntegrationTest {
     audio.request(stored);
     assertThat(audio.status(stored).status()).isEqualTo("failed");
     assertThat(quota.usage(person, "free").used()).isZero();
+    assertThat(quota.usage(person, "free").month().used()).isZero();
   }
 
   @Test
@@ -2135,13 +2136,13 @@ class ApiIntegrationTest {
             new org.springframework.jdbc.core.JdbcTemplate(dataSource));
     String person = "quota-" + UUID.randomUUID();
     for (int i = 1; i <= br.com.radar.user.Plans.AUDIO_DAILY_FREE; i++)
-      quota.charge(person, "free", "materia-" + i);
+      quota.charge(person, "free", "materia-" + i, false);
     // A mesma matéria de novo não gasta.
-    quota.charge(person, "free", "materia-1");
+    quota.charge(person, "free", "materia-1", false);
     var usage = quota.usage(person, "free");
     assertThat(usage.used()).isEqualTo(br.com.radar.user.Plans.AUDIO_DAILY_FREE);
     assertThat(usage.remaining()).isZero();
-    assertThatThrownBy(() -> quota.charge(person, "free", "materia-nova"))
+    assertThatThrownBy(() -> quota.charge(person, "free", "materia-nova", false))
         .isInstanceOfSatisfying(
             br.com.radar.common.ApiException.class,
             e -> {
@@ -2149,13 +2150,55 @@ class ApiIntegrationTest {
               assertThat(e.status.value()).isEqualTo(429);
             });
     // Virando Pro no mesmo dia, ganha as 20 a mais.
-    quota.charge(person, "pro", "materia-nova");
+    quota.charge(person, "pro", "materia-nova", false);
     assertThat(quota.usage(person, "pro").remaining())
         .isEqualTo(br.com.radar.user.Plans.AUDIO_DAILY_PRO - 4);
 
     mvc.perform(get("/v1/audio/usage").header("Authorization", "Bearer " + user))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.limit").value(br.com.radar.user.Plans.AUDIO_DAILY_FREE));
+        .andExpect(jsonPath("$.limit").value(br.com.radar.user.Plans.AUDIO_DAILY_FREE))
+        .andExpect(
+            jsonPath("$.month.limit").value(br.com.radar.user.Plans.NARRATIONS_MONTHLY_FREE));
+  }
+
+  @Test
+  void newNarrationsHaveAMonthlyCapButReadyAudioDoesNot() {
+    var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
+    String person = "teto-" + UUID.randomUUID();
+    int cap = br.com.radar.user.Plans.NARRATIONS_MONTHLY_PRO;
+    // 15 por dia em dois dias: chega ao teto do mês sem passar do limite do dia.
+    for (int i = 0; i < cap; i++)
+      quotaAt(jdbc, i < 15 ? "2027-03-10" : "2027-03-11").charge(person, "pro", "nova-" + i, true);
+    var later = quotaAt(jdbc, "2027-03-20");
+    assertThat(later.usage(person, "pro").month().remaining()).isZero();
+    assertThat(later.usage(person, "pro").month().resetsAt()).isEqualTo("2027-04-01T00:00:00Z");
+    assertThatThrownBy(() -> later.charge(person, "pro", "mais-uma", true))
+        .isInstanceOfSatisfying(
+            br.com.radar.common.ApiException.class,
+            e -> {
+              assertThat(e.code).isEqualTo("rate_limited");
+              assertThat(e.getMessage()).contains("narrações novas este mês");
+            });
+    // Matéria já narrada continua liberada e não mexe no teto.
+    later.charge(person, "pro", "ja-pronta", false);
+    assertThat(later.usage(person, "pro").used()).isEqualTo(1);
+    assertThat(later.usage(person, "pro").month().used()).isEqualTo(cap);
+
+    // A limpeza diária guarda o que conta no mês e apaga o resto; no mês seguinte zera.
+    br.com.radar.content.ArticleAudioTestAccess.cleanUp(quotaAt(jdbc, "2027-03-25"));
+    assertThat(quotaAt(jdbc, "2027-03-25").usage(person, "pro").month().used()).isEqualTo(cap);
+    var april = quotaAt(jdbc, "2027-04-01");
+    assertThat(april.usage(person, "pro").month().used()).isZero();
+    april.charge(person, "pro", "mais-uma", true);
+    assertThat(april.usage(person, "pro").month().used()).isEqualTo(1);
+  }
+
+  private static br.com.radar.content.AudioQuota quotaAt(
+      org.springframework.jdbc.core.JdbcTemplate jdbc, String day) {
+    return br.com.radar.content.ArticleAudioTestAccess.quota(
+        jdbc,
+        java.time.Clock.fixed(
+            java.time.Instant.parse(day + "T12:00:00Z"), java.time.ZoneOffset.UTC));
   }
 
   @Test

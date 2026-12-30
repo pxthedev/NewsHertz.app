@@ -48,6 +48,9 @@ class PlansTest {
     assertThat(Plans.audioDailyLimit(Plans.FREE)).isEqualTo(3);
     assertThat(Plans.audioDailyLimit(Plans.PRO)).isEqualTo(23);
     assertThat(Plans.audioDailyLimit(null)).isEqualTo(3);
+    // Narrações novas por mês: 10 no grátis e 30 no Pro.
+    assertThat(Plans.narrationsMonthlyLimit(null)).isEqualTo(10);
+    assertThat(Plans.narrationsMonthlyLimit(Plans.PRO)).isEqualTo(30);
   }
 
   @Test
