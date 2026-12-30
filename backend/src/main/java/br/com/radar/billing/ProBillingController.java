@@ -23,7 +23,7 @@ public class ProBillingController {
     this.webhookToken = webhookToken.strip();
   }
 
-  /** Chamado pela página /pro/ do site (sem login): devolve {@code {url}} da fatura na Asaas. */
+  /** Chamado pela página /pro/ do site (sem login): devolve {@code {url, trialDays}}. */
   @PostMapping("/pro/checkout")
   Map<String, String> checkout(@RequestBody ProBilling.Checkout body) {
     return billing.checkout(body);

@@ -115,13 +115,17 @@ class ProBillingTest {
 
   private final FakeAsaas asaas = new FakeAsaas();
   private final MemoryAccounts accounts = new MemoryAccounts();
-  private final ProBilling billing =
-      new ProBilling(
-          asaas,
-          accounts,
-          new BigDecimal("12.90"),
-          "https://site/",
-          Clock.fixed(NOW, ZoneOffset.UTC));
+  private final ProBilling billing = billing("19.90", 7, NOW);
+
+  private ProBilling billing(String price, int trialDays, Instant now) {
+    return new ProBilling(
+        asaas,
+        accounts,
+        new BigDecimal(price),
+        trialDays,
+        "https://site/",
+        Clock.fixed(now, ZoneOffset.UTC));
+  }
 
   ProBillingTest() {
     accounts.users.put("conta-123", new HashMap<>(Map.of("email", "ana@teste.com", "name", "Ana")));
@@ -156,7 +160,7 @@ class ProBillingTest {
 
     assertThat(result).containsEntry("url", "https://asaas.com/checkoutSession/show?id=chk-1");
     assertThat(asaas.calls)
-        .containsExactly("checkout 12.90 2026-12-18 conta-123 https://site/pro/?pago=1");
+        .containsExactly("checkout 19.90 2026-12-25 conta-123 https://site/pro/?pago=1");
     assertThat(accounts.users.get("conta-123"))
         .containsEntry("asaasCheckouts", List.of("chk-1"))
         .containsEntry("asaasCheckoutAt", NOW.toString());
@@ -337,6 +341,101 @@ class ProBillingTest {
     asaas.failure = new AsaasApi.Failure(404, "asaas_http_404");
     assertThat(billing.cancelIfActive("conta-123")).isTrue();
     assertThat(accounts.users.get("conta-123")).doesNotContainKey("asaasSubscriptionId");
+  }
+
+  private static JsonNode created(String type) throws Exception {
+    return event(
+        type.equals("SUBSCRIPTION_CREATED")
+            ? "{'event':'SUBSCRIPTION_CREATED','subscription':{'id':'sub_1',"
+                + "'externalReference':'conta-123'}}"
+            : "{'event':'PAYMENT_CREATED','payment':{'id':'pay_1','subscription':'sub_1',"
+                + "'checkoutSession':'chk-1','dueDate':'2026-12-25','value':19.9}}");
+  }
+
+  @Test
+  void firstCheckoutOffersATrialThatStartsWhenTheSubscriptionIsCreated() throws Exception {
+    for (String type : List.of("SUBSCRIPTION_CREATED", "PAYMENT_CREATED")) {
+      accounts.users.put("conta-123", new HashMap<>(Map.of("email", "ana@teste.com")));
+      asaas.created = 0;
+      assertThat(billing.checkout(checkout("conta-123"))).containsEntry("trialDays", "7");
+      // O link reaproveitado continua dizendo que tem teste.
+      assertThat(billing.checkout(checkout("conta-123"))).containsEntry("trialDays", "7");
+      // Só abrir o checkout não libera nada.
+      assertThat(accounts.users.get("conta-123")).doesNotContainKey("plan");
+
+      billing.webhook(created(type));
+      // Primeira cobrança em 25/12 + 3 dias de folga.
+      assertThat(accounts.users.get("conta-123"))
+          .containsEntry("plan", Plans.PRO)
+          .containsEntry("planExpiresAt", "2026-12-29T03:00:00Z")
+          .containsEntry("asaasSubscriptionId", "sub_1")
+          .doesNotContainKey("asaasTrialDue");
+    }
+
+    // Avisos repetidos, mesmo dias depois, não esticam o teste.
+    var later = billing("19.90", 7, NOW.plusSeconds(5 * 86_400L));
+    later.webhook(created("SUBSCRIPTION_CREATED"));
+    later.webhook(created("PAYMENT_CREATED"));
+    assertThat(accounts.users.get("conta-123"))
+        .containsEntry("planExpiresAt", "2026-12-29T03:00:00Z");
+
+    // A primeira cobrança paga leva o Pro até um mês depois dela.
+    later.webhook(paid("PAYMENT_CONFIRMED", "pay_1", "2026-12-25", "19.90"));
+    assertThat(accounts.users.get("conta-123"))
+        .containsEntry("planExpiresAt", "2027-01-29T03:00:00Z");
+  }
+
+  @Test
+  void trialCanBeCancelledAndHappensOnlyOnce() throws Exception {
+    billing.checkout(checkout("conta-123"));
+    billing.webhook(created("SUBSCRIPTION_CREATED"));
+    billing.cancel("conta-123");
+    assertThat(asaas.calls).contains("cancel sub_1");
+    assertThat(accounts.users.get("conta-123"))
+        .containsEntry("planExpiresAt", "2026-12-29T03:00:00Z");
+
+    var later = billing("19.90", 7, NOW.plusSeconds(20 * 86_400L));
+    assertThat(Plans.pro(accounts.users.get("conta-123"), NOW.plusSeconds(20 * 86_400L))).isFalse();
+    assertThat(later.checkout(checkout("conta-123"))).containsEntry("trialDays", "0");
+    assertThat(asaas.calls).last().asString().startsWith("checkout 19.90 2027-01-07 ");
+    // Sem teste, a assinatura criada ainda não libera: só a cobrança paga.
+    later.webhook(created("SUBSCRIPTION_CREATED"));
+    assertThat(Plans.pro(accounts.users.get("conta-123"), NOW.plusSeconds(20 * 86_400L))).isFalse();
+  }
+
+  @Test
+  void whoAlreadyPaidOrWithTheTrialOffIsChargedToday() throws Exception {
+    billing.checkout(checkout("conta-123"));
+    billing.webhook(paid("PAYMENT_CONFIRMED", "pay_1", "2026-12-18", "19.90"));
+    billing.webhook(paid("PAYMENT_REFUNDED", "pay_1", "2026-12-18", "19.90"));
+    accounts.users.get("conta-123").remove("asaasSubscriptionId");
+    var later = billing("19.90", 7, NOW.plusSeconds(7200));
+    assertThat(later.checkout(checkout("conta-123"))).containsEntry("trialDays", "0");
+
+    accounts.users.put("conta-456", new HashMap<>(Map.of("email", "bia@teste.com")));
+    assertThat(billing("19.90", 0, NOW).checkout(checkout("conta-456")))
+        .containsEntry("trialDays", "0");
+    assertThat(asaas.calls).last().asString().startsWith("checkout 19.90 2026-12-18 conta-456");
+  }
+
+  @Test
+  void whoSubscribedAtTheFirstPriceKeepsProOnRenewal() throws Exception {
+    accounts
+        .users
+        .get("conta-123")
+        .putAll(
+            Map.of(
+                "plan",
+                Plans.PRO,
+                "planExpiresAt",
+                "2026-12-20T03:00:00Z",
+                "asaasSubscriptionId",
+                "sub_1",
+                "asaasPayments",
+                List.of("pay_1")));
+    billing.webhook(paid("PAYMENT_CONFIRMED", "pay_2", "2026-12-18", "12.90"));
+    assertThat(accounts.users.get("conta-123"))
+        .containsEntry("planExpiresAt", "2027-01-22T03:00:00Z");
   }
 
   @Test

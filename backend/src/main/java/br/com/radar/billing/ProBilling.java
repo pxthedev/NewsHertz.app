@@ -32,10 +32,16 @@ import org.springframework.stereotype.Service;
  * folga); estorno tira o Pro. A cobrança chega à conta pela referência externa ou pelo checkout que
  * criou a assinatura ({@code checkoutSession}).
  *
+ * <p>Teste grátis: na primeira assinatura da conta, a primeira cobrança fica para daqui a {@code
+ * PRO_TRIAL_DAYS} dias. A pessoa informa o cartão no checkout e o Pro começa quando a Asaas avisa
+ * que a assinatura foi criada. Quem já testou ou já pagou assina com a cobrança no dia.
+ *
  * <p>Campos no documento da pessoa: {@code asaasCheckouts} (últimos checkouts abertos), {@code
  * asaasCheckoutLink}/{@code asaasCheckoutAt} (para reaproveitar o link recente), {@code
- * asaasSubscriptionId} e {@code asaasPayments} (cobranças já aplicadas, para o webhook repetido não
- * contar duas vezes).
+ * asaasSubscriptionId}, {@code asaasPayments} (cobranças já aplicadas, para o webhook repetido não
+ * contar duas vezes), {@code asaasTrialDue} (dia da primeira cobrança do teste oferecido no último
+ * checkout, ainda não começado) e {@code asaasTrialAt} (quando o teste começou; só há um por
+ * conta).
  */
 @Service
 public class ProBilling {
@@ -48,6 +54,13 @@ public class ProBilling {
   static final int CHECKOUT_MINUTES = 60;
   static final int REUSE_MINUTES = 45;
   static final int KEEP_CHECKOUTS = 5;
+
+  /**
+   * O primeiro preço do Pro. Quem assinou por ele continua pagando esse valor na Asaas, então as
+   * renovações valem mesmo depois de o preço subir.
+   */
+  static final BigDecimal FIRST_PRICE = new BigDecimal("12.90");
+
   static final Set<String> PAID = Set.of("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED");
   static final Set<String> REVERSED =
       Set.of("PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE");
@@ -59,6 +72,7 @@ public class ProBilling {
   private final AsaasApi asaas;
   private final ProAccounts accounts;
   private final BigDecimal price;
+  private final int trialDays;
   private final String site;
   private final Clock clock;
 
@@ -66,20 +80,31 @@ public class ProBilling {
   public ProBilling(
       AsaasApi asaas,
       ProAccounts accounts,
-      @Value("${radar.asaas.pro-price:12.90}") BigDecimal price,
+      @Value("${radar.asaas.pro-price:19.90}") BigDecimal price,
+      @Value("${radar.asaas.pro-trial-days:7}") int trialDays,
       @Value("${radar.asaas.site-url:https://www.newshertz.app}") String site) {
-    this(asaas, accounts, price, site, Clock.systemUTC());
+    this(asaas, accounts, price, trialDays, site, Clock.systemUTC());
   }
 
-  ProBilling(AsaasApi asaas, ProAccounts accounts, BigDecimal price, String site, Clock clock) {
+  ProBilling(
+      AsaasApi asaas,
+      ProAccounts accounts,
+      BigDecimal price,
+      int trialDays,
+      String site,
+      Clock clock) {
     this.asaas = asaas;
     this.accounts = accounts;
     this.price = price;
+    this.trialDays = Math.max(0, trialDays);
     this.site = site.strip().replaceAll("/+$", "");
     this.clock = clock;
   }
 
-  /** Cria o Checkout da Asaas (ou reaproveita o aberto há pouco) e devolve o link. */
+  /**
+   * Cria o Checkout da Asaas (ou reaproveita o aberto há pouco) e devolve o link ({@code url}) e os
+   * dias de teste grátis dele ({@code trialDays}, "0" quando a cobrança é no dia).
+   */
   public synchronized Map<String, String> checkout(Checkout request) {
     if (!asaas.configured()) {
       throw new ApiException(
@@ -116,9 +141,12 @@ public class ProBilling {
     if (recent != null
         && openedAt != null
         && openedAt.isAfter(now.minusSeconds(60L * REUSE_MINUTES))) {
-      return Map.of("url", recent);
+      return link(recent, data.get("asaasTrialDue") != null);
     }
 
+    boolean trial = trialAvailable(data);
+    LocalDate today = LocalDate.now(clock.withZone(BRAZIL));
+    LocalDate firstCharge = trial ? today.plusDays(trialDays) : today;
     try {
       var created =
           asaas.createCheckout(
@@ -126,7 +154,7 @@ public class ProBilling {
                   NAME,
                   DESCRIPTION,
                   price,
-                  LocalDate.now(clock.withZone(BRAZIL)),
+                  firstCharge,
                   CHECKOUT_MINUTES,
                   site + "/pro/?pago=1",
                   site + "/pro/",
@@ -137,9 +165,10 @@ public class ProBilling {
       changes.put("asaasCheckouts", last(checkouts, KEEP_CHECKOUTS));
       changes.put("asaasCheckoutLink", created.link());
       changes.put("asaasCheckoutAt", now.toString());
+      changes.put("asaasTrialDue", trial ? firstCharge.toString() : FieldValue.delete());
       accounts.update(user, changes);
       log.info("Pro: checkout {} criado para a conta {}", created.id(), user);
-      return Map.of("url", created.link());
+      return link(created.link(), trial);
     } catch (AsaasApi.Failure e) {
       log.warn("Pro: checkout da conta {} falhou na Asaas: {} {}", user, e.status, e.getMessage());
       throw new ApiException(
@@ -151,6 +180,18 @@ public class ProBilling {
     }
   }
 
+  private Map<String, String> link(String url, boolean trial) {
+    return Map.of("url", url, "trialDays", String.valueOf(trial ? trialDays : 0));
+  }
+
+  /** Um teste por conta, e só para quem nunca pagou o Pro (nem com a cobrança estornada). */
+  private boolean trialAvailable(Map<String, Object> data) {
+    return trialDays > 0
+        && data.get("asaasTrialAt") == null
+        && data.get("asaasPayments") == null
+        && data.get("asaasSubscriptionId") == null;
+  }
+
   /**
    * Aplica um evento do webhook da Asaas. Eventos desconhecidos ou de outras cobranças são
    * ignorados.
@@ -158,7 +199,43 @@ public class ProBilling {
   public synchronized void webhook(JsonNode event) {
     String type = event.path("event").asText("");
     if (PAID.contains(type) || REVERSED.contains(type)) payment(type, event.path("payment"));
-    else if (ENDED.contains(type)) ended(event.path("subscription"));
+    else if (type.equals("SUBSCRIPTION_CREATED")) {
+      var subscription = event.path("subscription");
+      startTrial(subscription, subscription.path("id").asText(""));
+    } else if (type.equals("PAYMENT_CREATED")) {
+      var payment = event.path("payment");
+      startTrial(payment, payment.path("subscription").asText(""));
+    } else if (ENDED.contains(type)) ended(event.path("subscription"));
+  }
+
+  /**
+   * Começa o teste grátis oferecido no checkout: o Pro vale até a primeira cobrança, mais a folga
+   * para ela ser confirmada. A Asaas avisa a assinatura e a primeira cobrança dela; vale o que
+   * chegar antes. Assinatura sem teste não ganha nada aqui, só quando for paga.
+   */
+  private void startTrial(JsonNode source, String subscription) {
+    if (subscription.isEmpty()) return;
+    String user =
+        owner(
+            source.path("externalReference").asText(null),
+            source.path("checkoutSession").asText(null),
+            subscription);
+    var data = user == null ? null : accounts.find(user);
+    if (data == null || data.get("asaasTrialDue") == null || data.get("asaasTrialAt") != null)
+      return;
+    Instant now = clock.instant();
+    Instant ends = afterGrace(LocalDate.parse(data.get("asaasTrialDue").toString()));
+    Instant current = currentExpiry(data, now);
+    var changes = new LinkedHashMap<String, Object>();
+    changes.put("plan", Plans.PRO);
+    changes.put(
+        "planExpiresAt", (current != null && current.isAfter(ends) ? current : ends).toString());
+    changes.put("asaasSubscriptionId", subscription);
+    changes.put("asaasTrialAt", now.toString());
+    changes.put("asaasTrialDue", FieldValue.delete());
+    changes.put("asaasCheckoutLink", FieldValue.delete()); // já usado: não serve para outra vez
+    accounts.update(user, changes);
+    log.info("Pro: teste grátis da conta {} até {} (assinatura {})", user, ends, subscription);
   }
 
   private void payment(String type, JsonNode payment) {
@@ -180,7 +257,7 @@ public class ProBilling {
     if (PAID.contains(type)) {
       if (applied.contains(id)) return;
       BigDecimal value = payment.path("value").decimalValue();
-      if (value.compareTo(price) < 0) {
+      if (value.compareTo(price.min(FIRST_PRICE)) < 0) {
         log.warn("Pro: cobrança {} de R$ {} abaixo do preço; ignorada", id, value);
         return;
       }
@@ -191,6 +268,7 @@ public class ProBilling {
       changes.put("planExpiresAt", expires.toString());
       changes.put("asaasSubscriptionId", subscription);
       changes.put("asaasPayments", last(applied, KEEP_PAYMENTS));
+      changes.put("asaasTrialDue", FieldValue.delete());
       accounts.update(user, changes);
       log.info("Pro: conta {} paga até {} (cobrança {})", user, expires, id);
     } else if (applied.contains(id)) {
@@ -272,9 +350,14 @@ public class ProBilling {
 
   /** Novo fim do Pro: um mês depois do vencimento pago, mais a folga; nunca encurta o atual. */
   static Instant extend(Instant current, LocalDate due, Instant now) {
-    Instant paid = due.plusMonths(1).plusDays(GRACE_DAYS + 1).atStartOfDay(BRAZIL).toInstant();
+    Instant paid = afterGrace(due.plusMonths(1));
     Instant result = paid.isAfter(now) ? paid : now.plusSeconds(86_400L * GRACE_DAYS);
     return current != null && current.isAfter(result) ? current : result;
+  }
+
+  /** Fim do último dia de folga depois de {@code day}, em Brasília. */
+  private static Instant afterGrace(LocalDate day) {
+    return day.plusDays(GRACE_DAYS + 1).atStartOfDay(BRAZIL).toInstant();
   }
 
   private static Instant currentExpiry(Map<String, Object> data, Instant now) {

@@ -127,7 +127,9 @@ radar:
     api-url: ${ASAAS_API_URL:https://api.asaas.com/v3}
     # Token que a Asaas manda no cabeçalho asaas-access-token (configurado no painel do webhook).
     webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
-    pro-price: ${PRO_PRICE:12.90}
+    pro-price: ${PRO_PRICE:19.90}
+    # Dias de teste grátis na primeira assinatura da conta (o cartão é pedido já no checkout). 0 desliga.
+    pro-trial-days: ${PRO_TRIAL_DAYS:7}
     # Site da página /pro/: a Asaas volta para cá depois do pagamento (ou do cancelamento).
     site-url: ${PRO_SITE_URL:https://www.newshertz.app}
     # Endereços do site: podem chamar /v1/pro/checkout (página /pro/) e /v1/waitlist (início).
