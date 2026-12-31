@@ -1300,6 +1300,47 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void aiNewsOffTopicLeavesTheFeedWithoutBeingDeleted() {
+    String suffix = UUID.randomUUID().toString().substring(0, 8);
+    String off = "rss-off-" + suffix, on = "rss-on-" + suffix, tech = "rss-tech-" + suffix;
+    for (String id : List.of(off, on, tech)) {
+      var a = article(id, true, "normal", 1);
+      a.put("title", id + " iPhone");
+      a.put("category", "ia");
+      contentRepository.save(
+          json.convertValue(a, br.com.radar.content.ContentModels.Article.class));
+    }
+    var relevance = org.mockito.Mockito.mock(br.com.radar.ingestion.AiRelevance.class);
+    org.mockito.Mockito.when(relevance.enabled()).thenReturn(true);
+    org.mockito.Mockito.when(relevance.judge(org.mockito.ArgumentMatchers.anyList()))
+        .thenAnswer(
+            call -> {
+              List<br.com.radar.ingestion.AiRelevance.Item> items = call.getArgument(0);
+              return java.util.Optional.of(
+                  items.stream()
+                      .map(
+                          i ->
+                              i.title().startsWith(off)
+                                  ? br.com.radar.ingestion.AiRelevance.Verdict.OFF
+                                  : i.title().startsWith(tech)
+                                      ? br.com.radar.ingestion.AiRelevance.Verdict.TECH
+                                      : br.com.radar.ingestion.AiRelevance.Verdict.AI)
+                      .toList());
+            });
+    var backfill = new br.com.radar.ingestion.AiRelevanceBackfill(contentRepository, relevance);
+    assertThat(backfill.review()).isEqualTo(1);
+
+    var visible =
+        contentRepository.since(Instant.now().minus(Duration.ofDays(2)), 2000).stream()
+            .map(br.com.radar.content.ContentModels.Article::id)
+            .toList();
+    assertThat(visible).contains(on, tech).doesNotContain(off);
+    assertThat(contentRepository.find(off).id()).isEqualTo(off); // quem salvou ainda abre
+    assertThat(contentRepository.find(tech).category()).isEqualTo("gadgets");
+    assertThat(backfill.review()).isZero(); // cada matéria é avaliada uma vez
+  }
+
+  @Test
   void collectsBlueskyWithoutXAndSkipsWhatIsAlreadyKnown() {
     String now = Instant.now().minus(Duration.ofMinutes(10)).toString();
     String key = "3" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);

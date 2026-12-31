@@ -156,6 +156,50 @@ public class ContentRepository {
         .toList();
   }
 
+  /** A matéria já passou pela avaliação de tema (AiRelevance). */
+  public void markRelevanceChecked(String id) {
+    await(store.doc("articles", id).update("relevanceAt", time(Instant.now())));
+  }
+
+  /** Matérias coletadas de um tópico que ainda não passaram pela avaliação de tema. */
+  public List<Article> relevanceBacklog(String category, int limit, Duration maxAge) {
+    return store
+        .query(
+            store
+                .collection("articles")
+                .whereEqualTo("category", category)
+                .whereEqualTo("confirmed", true) // rumores têm o próprio filtro
+                .whereEqualTo("relevanceAt", null)
+                .whereGreaterThan("publishedAt", time(Instant.now().minus(maxAge)))
+                .orderBy("publishedAt", Query.Direction.DESCENDING)
+                .limit(limit * 4))
+        .stream()
+        .filter(doc -> doc.getId().startsWith("rss-"))
+        .limit(limit)
+        .map(this::decode)
+        .toList();
+  }
+
+  /** Tira a matéria do feed e da busca sem apagar: quem salvou continua abrindo. */
+  public void hide(String id) {
+    await(store.doc("articles", id).update("hiddenAt", time(Instant.now())));
+    cache.markChanged();
+  }
+
+  public void recategorize(String id, String category) {
+    var ref = store.doc("articles", id);
+    store.transaction(
+        tx -> {
+          var doc = await(tx.get(ref));
+          if (!doc.exists()) return null;
+          var payload = json.read(doc.getString("payload"), ObjectNode.class);
+          payload.put("category", category);
+          tx.update(ref, map("payload", json.write(payload), "category", category));
+          return null;
+        });
+    cache.markChanged();
+  }
+
   public void markSynopsisTried(String id) {
     await(store.doc("articles", id).update("synopsisTriedAt", time(Instant.now())));
   }
@@ -258,6 +302,7 @@ public class ContentRepository {
             .collection("articles")
             .wherePrimaryArticleSourceMatches(FEED_SOURCES)
             .whereArticleHasBodyOrSynopsis()
+            .whereEqualTo("hiddenAt", null)
             .whereLessThanOrEqualTo("publishedAt", time(Instant.now()));
     return rumors ? q : q.whereEqualTo("confirmed", true);
   }

@@ -46,6 +46,7 @@ public class GoogleNewsCollector {
   private final GoogleNewsLinks links;
   private final ContentRepository articles;
   private final ArticleSynopses synopses;
+  private final AiRelevance relevance;
   private final Set<String> sites;
   private final Set<String> fullTextHosts;
   private final int perTopic;
@@ -56,6 +57,7 @@ public class GoogleNewsCollector {
       GoogleNewsLinks links,
       ContentRepository articles,
       ArticleSynopses synopses,
+      AiRelevance relevance,
       @Value("${radar.ingestion.google-news.sites:" + DEFAULT_SITES + "}") String sites,
       @Value("${radar.ingestion.google-news.full-text-hosts:agenciabrasil.ebc.com.br}")
           String fullTextHosts,
@@ -65,6 +67,7 @@ public class GoogleNewsCollector {
     this.links = links;
     this.articles = articles;
     this.synopses = synopses;
+    this.relevance = relevance;
     this.sites = hosts(sites);
     this.fullTextHosts = hosts(fullTextHosts);
     this.perTopic = Math.max(1, Math.min(perTopic, 30));
@@ -221,6 +224,18 @@ public class GoogleNewsCollector {
       var fetched = fetcher.page(canonical);
       var cover = fetched.cover(List.of());
       String page = fetched.text();
+      // Citar IA não basta: a matéria tem que ser sobre tecnologia.
+      AiRelevance.Verdict verdict = null;
+      if ("ia".equals(category)) {
+        verdict =
+            relevance.judge(title, page.substring(0, Math.min(page.length(), 400))).orElse(null);
+        if (verdict == AiRelevance.Verdict.OFF) {
+          stats.offTopic++;
+          markSeen(seen, topic, canonical);
+          continue;
+        }
+        if (verdict == AiRelevance.Verdict.TECH) category = TechFeeds.withoutAi(title);
+      }
       String body =
           fullTextHosts.contains(link.getHost().toLowerCase(Locale.ROOT)) && openBody(page)
               ? page
@@ -280,6 +295,7 @@ public class GoogleNewsCollector {
         inserted++;
         stats.imported++;
         articles.markSynopsisGenerated(id);
+        if (verdict != null) articles.markRelevanceChecked(id);
       }
     }
     return inserted;

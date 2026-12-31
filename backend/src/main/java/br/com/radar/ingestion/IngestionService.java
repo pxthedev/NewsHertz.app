@@ -23,6 +23,7 @@ public class IngestionService {
   private final ArticleSynopses synopses;
   private final ArticleTranslation translation;
   private final BlueskyClient bluesky;
+  private final AiRelevance relevance;
 
   public IngestionService(
       PostgresStore store,
@@ -30,13 +31,15 @@ public class IngestionService {
       ContentRepository articles,
       ArticleSynopses synopses,
       ArticleTranslation translation,
-      BlueskyClient bluesky) {
+      BlueskyClient bluesky,
+      AiRelevance relevance) {
     this.store = store;
     this.fetcher = fetcher;
     this.articles = articles;
     this.synopses = synopses;
     this.translation = translation;
     this.bluesky = bluesky;
+    this.relevance = relevance;
   }
 
   /** Matérias novas por rodada: as de fora custam duas chamadas de IA cada. */
@@ -213,6 +216,26 @@ public class IngestionService {
           continue;
         }
 
+        // Citar IA não basta: a matéria tem que ser sobre tecnologia.
+        AiRelevance.Verdict verdict = null;
+        if (feed != null && "ia".equals(category)) {
+          verdict = relevance.judge(title, excerpt).orElse(null);
+          if (verdict == AiRelevance.Verdict.OFF) {
+            // Registro sem matéria: não volta a ser avaliada nem importada.
+            await(
+                imported.set(
+                    map(
+                        "sourceId",
+                        sourceId,
+                        "url",
+                        canonical,
+                        "importedAt",
+                        time(Instant.now()))));
+            continue;
+          }
+          if (verdict == AiRelevance.Verdict.TECH) category = TechFeeds.withoutAi(title);
+        }
+
         // Sinopse = resumo real da matéria; o trecho do feed fica só como fallback.
         String generated =
             synopses
@@ -298,6 +321,7 @@ public class IngestionService {
         if (saved) {
           inserted++;
           if (generated != null) articles.markSynopsisGenerated(id);
+          if (verdict != null) articles.markRelevanceChecked(id);
         }
       }
       await(

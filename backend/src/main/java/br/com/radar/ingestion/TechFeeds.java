@@ -164,7 +164,7 @@ public final class TechFeeds {
               "cybersecurity|ransomware|malware|phishing|data breach|vulnerabilit(?:y|ies)|vulnerabilidade[s]?|vazamento de dados|ciberseguranca|ataque hacker|ataques hackers|hacker[s]?|spyware|criptografia|golpe[s]? digita(?:l|is)|golpe[s]? (?:online|virtual|virtuais|pela internet|no whatsapp|via whatsapp)"),
           new Rule(
               "ia",
-              "ai|ia|llm[s]?|chatgpt|openai|anthropic|claude|gemini|artificial intelligence|inteligencia artificial|machine learning"),
+              "llm[s]?|chatgpt|openai|anthropic|claude|gemini|artificial intelligence|inteligencia artificial|machine learning"),
           new Rule(
               "chips",
               "chip[s]?|chipset[s]?|semiconductor[s]?|semicondutor(?:es)?|gpu[s]?|cpu[s]?|processador(?:es)?|nvidia|tsmc|qualcomm|computacao quantica|computador(?:es)? quantico[s]?|tecnologia quantica|pos-quantica|huawei"),
@@ -224,13 +224,28 @@ public final class TechFeeds {
     String normalizedTitle = normalize(title);
     if (PROMOTION.matcher(normalizedTitle).find()) return null;
     if ("dados".equals(fallback)) return fallback;
-    for (String text : List.of(normalizedTitle, normalize(excerpt))) {
+    for (String raw : List.of(title, excerpt)) {
+      String text = normalize(raw);
+      // A sigla só vale em maiúsculas: "ia" também é o verbo ir ("ele ia para casa").
+      boolean acronym = UPPERCASE_AI.matcher(raw).find();
       for (Rule rule : RULES) {
-        if (rule.pattern().matcher(text).find()) return rule.category();
+        if (rule.pattern().matcher(text).find() || (acronym && rule.category().equals("ia")))
+          return rule.category();
       }
     }
     return fallback;
   }
+
+  /** Tópico de uma matéria de tecnologia que cita IA, mas não é sobre IA. */
+  static String withoutAi(String title) {
+    String text = normalize(title);
+    for (Rule rule : RULES)
+      if (!rule.category().equals("ia") && rule.pattern().matcher(text).find())
+        return rule.category();
+    return "bigtech";
+  }
+
+  private static final Pattern UPPERCASE_AI = Pattern.compile("\\b(?:IAs?|AIs?)\\b");
 
   /**
    * Regras da checagem estrita do Google News, aplicadas só ao título. Mais exigentes que RULES:
