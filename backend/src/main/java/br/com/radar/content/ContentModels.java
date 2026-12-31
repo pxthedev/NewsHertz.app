@@ -44,7 +44,7 @@ public final class ContentModels {
       @Min(1) Integer audioMinutes,
       @NotNull @Size(max = 50) List<@NotNull @Valid Entity> entities,
       @Size(max = 80) String trendingTag,
-      // Rumor vindo do X (Twitter) que ainda pode virar furo; o app mostra o ícone de "possível
+      // Rumor vindo do X ou do Bluesky que ainda pode virar furo; o app mostra o ícone de "possível
       // furo".
       Boolean possibleScoop) {
     public Article(

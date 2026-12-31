@@ -6,7 +6,10 @@ import static br.com.radar.content.ContentModels.*;
 import br.com.radar.common.*;
 import br.com.radar.common.PostgresStore.*;
 import br.com.radar.content.*;
+import br.com.radar.rumors.BlueskyClient;
+import com.rometools.rome.feed.synd.SyndContentImpl;
 import com.rometools.rome.feed.synd.SyndEntry;
+import com.rometools.rome.feed.synd.SyndEntryImpl;
 import java.net.URI;
 import java.time.*;
 import java.util.*;
@@ -19,18 +22,21 @@ public class IngestionService {
   private final ContentRepository articles;
   private final ArticleSynopses synopses;
   private final ArticleTranslation translation;
+  private final BlueskyClient bluesky;
 
   public IngestionService(
       PostgresStore store,
       RssFetcher fetcher,
       ContentRepository articles,
       ArticleSynopses synopses,
-      ArticleTranslation translation) {
+      ArticleTranslation translation,
+      BlueskyClient bluesky) {
     this.store = store;
     this.fetcher = fetcher;
     this.articles = articles;
     this.synopses = synopses;
     this.translation = translation;
+    this.bluesky = bluesky;
   }
 
   /** Matérias novas por rodada: as de fora custam duas chamadas de IA cada. */
@@ -118,9 +124,11 @@ public class IngestionService {
     try {
       String sourceUrl = source.getString("url");
       var entries =
-          feed != null && feed.url().equals(sourceUrl)
-              ? fetcher.fetch(sourceUrl, feed.host())
-              : fetcher.fetch(sourceUrl);
+          feed != null && feed.bluesky()
+              ? entries(bluesky.links(feed.host(), 50), feed.host())
+              : feed != null && feed.url().equals(sourceUrl)
+                  ? fetcher.fetch(sourceUrl, feed.host())
+                  : fetcher.fetch(sourceUrl);
       Instant now = Instant.now();
       for (SyndEntry entry : entries.stream().limit(100).toList()) {
         if (feed != null && inserted >= (foreign ? MAX_NEW_FOREIGN : MAX_NEW)) break;
@@ -298,6 +306,33 @@ public class IngestionService {
     return Map.of("imported", inserted);
   }
 
+  /**
+   * Posts do Bluesky no formato de um item de RSS. Só os que levam direto ao site do próprio
+   * veículo: link encurtado ou de outro site fica de fora.
+   */
+  static List<SyndEntry> entries(List<BlueskyClient.Link> links, String domain) {
+    var entries = new ArrayList<SyndEntry>();
+    for (var link : links) {
+      String host;
+      try {
+        host = URI.create(link.url()).getHost();
+      } catch (IllegalArgumentException e) {
+        continue;
+      }
+      if (host == null || !(host.equals(domain) || host.endsWith("." + domain))) continue;
+      var entry = new SyndEntryImpl();
+      entry.setLink(link.url());
+      // "Título | VideoCardz.com": o nome do site já aparece como fonte.
+      entry.setTitle(link.title().replaceFirst("\\s+\\|\\s+[^|]{1,30}$", ""));
+      var description = new SyndContentImpl();
+      description.setValue(link.description());
+      entry.setDescription(description);
+      entry.setPublishedDate(Date.from(link.postedAt()));
+      entries.add(entry);
+    }
+    return entries;
+  }
+
   private static String fullText(SyndEntry entry, String excerpt) {
     return entry.getContents().stream()
         .map(content -> RssFetcher.articleText(content.getValue()))
@@ -345,6 +380,7 @@ public class IngestionService {
                           q ->
                               !q.toLowerCase(Locale.ROOT).startsWith("utm_")
                                   && !q.startsWith("fbclid=")
+                                  && !q.startsWith("mrfcid=")
                                   && !q.startsWith("ocid=")
                                   && !q.startsWith("at_medium=")
                                   && !q.startsWith("at_campaign="))

@@ -25,6 +25,14 @@ public final class TechFeeds {
       return ForeignPublishers.contains(url);
     }
 
+    /**
+     * Veículo lido pelos posts dele no Bluesky, em vez de RSS. O nome de usuário lá é o próprio
+     * domínio do site, o que garante que a conta é do veículo.
+     */
+    boolean bluesky() {
+      return id.startsWith("bsky-");
+    }
+
     /** Editoria geral de economia: a matéria só entra se o título falar de tecnologia ou bancos. */
     boolean titleOnly() {
       return id.endsWith("-economia");
@@ -115,7 +123,33 @@ public final class TechFeeds {
               "CNBC",
               "https://www.cnbc.com/id/10000664/device/rss/rss.html",
               "bigtech",
-              true));
+              true),
+          bluesky("9to5mac", "9to5Mac", "9to5mac.com"),
+          bluesky("9to5google", "9to5Google", "9to5google.com"),
+          bluesky("bleeping", "BleepingComputer", "bleepingcomputer.com"),
+          bluesky("videocardz", "VideoCardz", "videocardz.com"),
+          bluesky("404media", "404 Media", "404media.co"),
+          bluesky("engadget", "Engadget", "engadget.com"));
+
+  private static Feed bluesky(String id, String name, String domain) {
+    return new Feed("bsky-" + id, name, "https://" + domain + "/", null, false);
+  }
+
+  /**
+   * Matéria de um dos veículos lidos pelo Bluesky. Eles também publicam vazamentos, então nem toda
+   * matéria deles confirma um rumor.
+   */
+  public static boolean fromBlueskyOutlet(String url) {
+    try {
+      String host = URI.create(url).getHost();
+      return host != null
+          && CATALOG.stream()
+              .anyMatch(
+                  f -> f.bluesky() && (host.equals(f.host()) || host.endsWith("." + f.host())));
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
+  }
 
   private record Rule(String category, Pattern pattern) {
     Rule(String category, String terms) {

@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Coleta de rumores no X e conferência de furos, ligadas por X_RUMORS_ENABLED. */
+/** Coleta de rumores no X e no Bluesky e conferência de furos, ligadas por X_RUMORS_ENABLED. */
 @Component
 @ConditionalOnProperty(name = "radar.rumors.enabled", havingValue = "true")
 public class RumorScheduler {
@@ -26,7 +26,7 @@ public class RumorScheduler {
     try {
       collector.run();
     } catch (Exception e) {
-      LOG.warn("Rumores do X: rodada falhou: {}", e.getClass().getSimpleName());
+      LOG.warn("Rumores: rodada falhou: {}", e.getClass().getSimpleName());
     }
   }
 

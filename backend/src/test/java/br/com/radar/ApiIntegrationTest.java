@@ -1265,6 +1265,108 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void collectsBlueskyWithoutXAndSkipsWhatIsAlreadyKnown() {
+    String now = Instant.now().minus(Duration.ofMinutes(10)).toString();
+    String key = "3" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    String leak = "Leak: Microsoft plans the Xbox " + key + " handheld with Ryzen chip and OLED";
+    var author = new br.com.radar.rumors.XClient.Author("d", "tomwarren.co.uk", "Tom", true, null);
+    java.util.function.BiFunction<String, String, br.com.radar.rumors.XClient.Post> post =
+        (id, text) ->
+            new br.com.radar.rumors.XClient.Post(
+                "at://did:plc:abc/app.bsky.feed.post/" + id,
+                text,
+                Instant.parse(now),
+                "en",
+                author,
+                5,
+                0,
+                0,
+                0,
+                List.of(),
+                "https://bsky.app/profile/tomwarren.co.uk/post/" + id);
+    var bluesky = org.mockito.Mockito.mock(br.com.radar.rumors.BlueskyClient.class);
+    org.mockito.Mockito.when(
+            bluesky.posts(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyInt()))
+        .thenReturn(List.of(post.apply(key, leak), post.apply(key + "b", "Playing Xbox tonight")));
+    var x = org.mockito.Mockito.mock(br.com.radar.rumors.XClient.class);
+    var photos = org.mockito.Mockito.mock(br.com.radar.rumors.PhotoTranscriber.class);
+    var collector =
+        new br.com.radar.rumors.RumorCollector(
+            x, bluesky, rumorRepository, rumorArticles, photos, db, "", "", 50, 50, true, "a.com");
+    var first = collector.run();
+    assertThat(first.saved()).isEqualTo(1);
+    assertThat(first.rejected()).isEqualTo(1);
+    assertThat(first.errors()).containsExactly("not_configured");
+    assertThat(collector.run().saved()).isZero();
+    String id =
+        br.com.radar.rumors.RumorRepository.blueskyId("at://did:plc:abc/app.bsky.feed.post/" + key);
+    assertThat(contentRepository.find(id).possibleScoop()).isTrue();
+
+    // A mesma notícia pelo X, depois: não repete no feed.
+    org.mockito.Mockito.when(x.configured()).thenReturn(true);
+    String tweet = String.valueOf(System.nanoTime());
+    org.mockito.Mockito.when(
+            x.search(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyInt()))
+        .thenReturn(
+            new br.com.radar.rumors.XClient.SearchResult(
+                List.of(
+                    new br.com.radar.rumors.XClient.Post(
+                        tweet,
+                        leak,
+                        Instant.parse(now),
+                        "en",
+                        new br.com.radar.rumors.XClient.Author("1", "tomwarren", "Tom", true, null),
+                        500,
+                        0,
+                        0,
+                        0,
+                        List.of(),
+                        "https://x.com/tomwarren/status/" + tweet)),
+                null));
+    assertThat(collector.run().saved()).isZero();
+    assertThat(rumorRepository.exists(br.com.radar.rumors.RumorRepository.id(tweet))).isFalse();
+    rumorArticles.remove(id);
+    await(db.doc("rumors", id).delete());
+  }
+
+  @Test
+  void rumorFromBlueskyShowsInTheFeedWithItsSource() throws Exception {
+    String key = "3" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    String id =
+        br.com.radar.rumors.RumorRepository.blueskyId("at://did:plc:abc/app.bsky.feed.post/" + key);
+    String url = "https://bsky.app/profile/tomwarren.co.uk/post/" + key;
+    String text = "Microsoft is planning a new Xbox handheld, sources say";
+    var posted = Instant.now().minus(Duration.ofMinutes(5));
+    var data = new LinkedHashMap<String, Object>();
+    data.put("text", text);
+    data.put("url", url);
+    data.put("author", Map.of("username", "tomwarren.co.uk", "name", "Tom Warren"));
+    data.put("postedAt", posted);
+    data.put("category", "games");
+    data.put("status", "rumor");
+    rumorRepository.save(id, data);
+    rumorArticles.publish(id, text, url, "tomwarren.co.uk", null, "games", posted, null, "");
+    mvc.perform(get("/v1/feed?limit=50").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[?(@.id == '" + id + "')].possibleScoop").value(true));
+    mvc.perform(get("/v1/articles/" + id).header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sources[0].name").value("@tomwarren.co.uk no Bluesky"));
+    mvc.perform(get("/v1/rumors/" + id).header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.author.url").value("https://bsky.app/profile/tomwarren.co.uk"));
+    mvc.perform(
+            post("/v1/admin/rumors/" + id + "/discard").header("Authorization", "Bearer " + admin))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/v1/articles/" + id).header("Authorization", "Bearer " + user))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void rumorFromXBecomesAScoopWhenALaterArticleConfirmsIt() throws Exception {
     for (var doc : db.query(db.collection("rumors"))) await(doc.getReference().delete());
     String tweet = String.valueOf(System.nanoTime());

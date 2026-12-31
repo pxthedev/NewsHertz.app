@@ -91,9 +91,35 @@ class TechFeedsTest {
   }
 
   @Test
+  void blueskyOutletsBringOnlyLinksToTheirOwnSite() {
+    var posted = java.time.Instant.parse("2026-12-01T12:00:00Z");
+    java.util.function.Function<String, br.com.radar.rumors.BlueskyClient.Link> link =
+        url ->
+            new br.com.radar.rumors.BlueskyClient.Link(
+                url, "Nvidia launches a GPU | VideoCardz.com", "About", posted);
+    var entries =
+        IngestionService.entries(
+            java.util.List.of(
+                link.apply("https://www.videocardz.com/newz/gpu"),
+                link.apply("https://buff.ly/abc"),
+                link.apply("https://evilvideocardz.com/x")),
+            "videocardz.com");
+    assertThat(entries).hasSize(1);
+    assertThat(entries.getFirst().getTitle()).isEqualTo("Nvidia launches a GPU");
+    assertThat(
+            IngestionService.canonical(
+                java.net.URI.create("https://www.engadget.com/1/a/?mrfcid=20261&utm_campaign=b")))
+        .isEqualTo("https://www.engadget.com/1/a/");
+    assertThat(entries.getFirst().getPublishedDate().toInstant()).isEqualTo(posted);
+    assertThat(TechFeeds.catalog(false).stream().filter(TechFeeds.Feed::bluesky))
+        .hasSize(6)
+        .allMatch(TechFeeds.Feed::foreign);
+  }
+
+  @Test
   void requiresOptInForLicensedPublishers() {
-    assertThat(TechFeeds.catalog(false)).hasSize(15).noneMatch(TechFeeds.Feed::licensedOnly);
-    assertThat(TechFeeds.catalog(true)).hasSize(20);
+    assertThat(TechFeeds.catalog(false)).hasSize(21).noneMatch(TechFeeds.Feed::licensedOnly);
+    assertThat(TechFeeds.catalog(true)).hasSize(26);
     assertThat(TechFeeds.catalog(false).stream().filter(TechFeeds.Feed::openFullText))
         .extracting(TechFeeds.Feed::id)
         .containsExactly("rss-wikimedia-tech");

@@ -25,16 +25,19 @@ public class IngestionScheduler {
   private final IngestionService service;
   private final boolean catalogEnabled;
   private final boolean licensedFeeds;
+  private final boolean blueskyNews;
 
   public IngestionScheduler(
       PostgresStore store,
       IngestionService service,
       @Value("${radar.ingestion.tech-feeds-enabled}") boolean catalogEnabled,
-      @Value("${radar.ingestion.licensed-feeds-enabled}") boolean licensedFeeds) {
+      @Value("${radar.ingestion.licensed-feeds-enabled}") boolean licensedFeeds,
+      @Value("${radar.ingestion.bluesky-enabled:true}") boolean blueskyNews) {
     this.store = store;
     this.service = service;
     this.catalogEnabled = catalogEnabled;
     this.licensedFeeds = licensedFeeds;
+    this.blueskyNews = blueskyNews;
   }
 
   @Scheduled(fixedDelayString = "${radar.ingestion.delay-ms}")
@@ -52,6 +55,7 @@ public class IngestionScheduler {
   private void collectAll() {
     if (catalogEnabled) {
       for (var feed : TechFeeds.catalog(licensedFeeds)) {
+        if (feed.bluesky() && !blueskyNews) continue;
         if (BrazilianPublishers.contains(feed.url())
             || ForeignPublishers.contains(feed.url())
             || feed.id().equals("rss-cnn-brasil")) collect(feed.id(), () -> service.run(feed));

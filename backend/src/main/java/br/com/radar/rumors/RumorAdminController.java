@@ -48,7 +48,7 @@ public class RumorAdminController {
 
   @PostMapping("/{id}/confirm")
   RumorRepository.Rumor confirm(
-      @PathVariable @Pattern(regexp = "x-\\d{1,30}") String id,
+      @PathVariable @Pattern(regexp = RumorRepository.ID) String id,
       @RequestBody @jakarta.validation.Valid ConfirmRequest body) {
     matcher.confirmManually(id, body.articleId());
     return rumors.find(id);
@@ -56,7 +56,7 @@ public class RumorAdminController {
 
   @PostMapping("/{id}/discard")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void discard(@PathVariable @Pattern(regexp = "x-\\d{1,30}") String id) {
+  void discard(@PathVariable @Pattern(regexp = RumorRepository.ID) String id) {
     rumors.raw(id);
     rumors.merge(id, Map.of("status", RumorRepository.DISCARDED, "checkedAt", Instant.now()));
     feed.remove(id);

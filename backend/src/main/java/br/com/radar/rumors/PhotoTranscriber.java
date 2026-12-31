@@ -28,7 +28,7 @@ public class PhotoTranscriber {
 
   static final String INSTRUCTIONS =
       """
-      Você lê fotos de posts do X sobre tecnologia para um app de notícias brasileiro.
+      Você lê fotos de posts de redes sociais sobre tecnologia para um app de notícias brasileiro.
       Responda em JSON com dois campos:
       - "description": uma frase curta, em português do Brasil, dizendo o que a foto mostra
         (ex.: "Render do suposto iPhone 18 Fold aberto", "Print de documento interno da Samsung").
@@ -58,7 +58,8 @@ public class PhotoTranscriber {
   private final Set<String> hosts;
 
   public PhotoTranscriber(
-      GeminiClient gemini, @Value("${radar.rumors.x.media-hosts:pbs.twimg.com}") String hosts) {
+      GeminiClient gemini,
+      @Value("${radar.rumors.media-hosts:pbs.twimg.com,cdn.bsky.app}") String hosts) {
     this.gemini = gemini;
     var set = new HashSet<String>();
     for (String h : hosts.split(",")) if (!h.isBlank()) set.add(h.strip().toLowerCase(Locale.ROOT));
@@ -126,7 +127,10 @@ public class PhotoTranscriber {
     }
   }
 
-  /** Só baixa dos hosts de mídia do X, por HTTPS (HTTP apenas em loopback, para teste local). */
+  /**
+   * Só baixa dos hosts de mídia do X e do Bluesky, por HTTPS (HTTP apenas em loopback, para teste
+   * local).
+   */
   static boolean allowed(URI uri, Set<String> hosts) {
     String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
     if (!hosts.contains(host)) return false;

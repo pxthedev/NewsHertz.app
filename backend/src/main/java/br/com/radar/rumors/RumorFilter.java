@@ -11,10 +11,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Decide se um post do X é um rumor de tecnologia: fala de tecnologia, traz sinal de informação
- * ainda não oficial (vazamento, "segundo fontes", "deve anunciar"...) e não é propaganda nem
- * anúncio já feito. Também extrai as palavras usadas para achar, depois, a matéria que confirma o
- * rumor.
+ * Decide se um post é um rumor de tecnologia: fala de tecnologia, traz sinal de informação ainda
+ * não oficial (vazamento, "segundo fontes", "deve anunciar"...) e não é propaganda nem anúncio já
+ * feito. Também extrai as palavras usadas para achar, depois, a matéria que confirma o rumor.
  */
 public final class RumorFilter {
   /** Resultado da análise de um post. {@code category} é null quando o post não é rumor. */
@@ -64,7 +63,7 @@ public final class RumorFilter {
   /** Anúncio já oficial ou cobertura de algo que já aconteceu: não é rumor. */
   private static final Pattern OFFICIAL =
       Pattern.compile(
-          "\\b(?:officially (?:announced|launched|confirmed|unveiled)|announced today"
+          "\\b(?:it['’]?s official|officially (?:announced|launched|confirmed|unveiled)|announced today"
               + "|just (?:announced|launched|released)|now available|available now"
               + "|ja (?:esta )?disponivel|anunciou oficialmente|lancou oficialmente"
               + "|confirmou oficialmente|acaba de (?:anunciar|lancar)|press release)\\b");
@@ -371,6 +370,14 @@ public final class RumorFilter {
     confidence += Math.min(30, signals.size() * 12);
     if (likes > 0) confidence += (int) Math.min(20, Math.round(Math.log10(likes + 1) * 5));
     return new Verdict(category, Math.min(100, confidence), List.copyOf(signals));
+  }
+
+  /** O texto fala de vazamento, rumor ou fontes: repete o rumor, não confirma. */
+  static boolean unconfirmed(String text) {
+    String folded = fold(text);
+    return SIGNALS.stream()
+        .filter(s -> Set.of("vazamento", "rumor", "fontes").contains(s.name()))
+        .anyMatch(s -> s.pattern().matcher(folded).find());
   }
 
   private static Verdict reject() {

@@ -220,15 +220,16 @@ public class ContentRepository {
   }
 
   /**
-   * Veículos autorizados (do Brasil e de fora) ou o post do X de um rumor de tecnologia (possível
-   * furo).
+   * Veículos autorizados (do Brasil e de fora) ou o post do X ou do Bluesky de um rumor de
+   * tecnologia (possível furo).
    */
   static final String FEED_SOURCES =
       "(?:"
           + BrazilianPublishers.URL_PATTERN
           + ")|(?:"
           + ForeignPublishers.URL_PATTERN
-          + ")|^https://x\\.com/[A-Za-z0-9_]{1,15}/status/[0-9]{1,30}$";
+          + ")|^https://x\\.com/[A-Za-z0-9_]{1,15}/status/[0-9]{1,30}$"
+          + "|^https://bsky\\.app/profile/[A-Za-z0-9.-]{3,253}/post/[a-z0-9]{1,20}$";
 
   public Query base(boolean rumors) {
     Query q =

@@ -53,11 +53,8 @@ public class XClient {
       long reposts,
       long replies,
       long quotes,
-      List<Media> media) {
-    public String url() {
-      return "https://x.com/" + author.username() + "/status/" + id;
-    }
-  }
+      List<Media> media,
+      String url) {}
 
   public record SearchResult(List<Post> posts, String newestId) {}
 
@@ -170,7 +167,8 @@ public class XClient {
               metrics.path("retweet_count").asLong(0),
               metrics.path("reply_count").asLong(0),
               metrics.path("quote_count").asLong(0),
-              List.copyOf(attached)));
+              List.copyOf(attached),
+              Network.X.profile(author.username()) + "/status/" + tweet.path("id").asText()));
     }
     String newest = root.path("meta").path("newest_id").asText(null);
     return new SearchResult(posts, newest);

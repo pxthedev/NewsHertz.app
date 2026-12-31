@@ -8,6 +8,7 @@ import br.com.radar.common.PostgresStore.DocumentSnapshot;
 import br.com.radar.common.PostgresStore.Query;
 import br.com.radar.content.ContentModels.Article;
 import br.com.radar.content.ContentRepository;
+import br.com.radar.ingestion.TechFeeds;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -73,6 +74,7 @@ public class ScoopMatcher {
     for (var doc : store.query(recent)) {
       var article = articles.decode(doc);
       if (RumorArticles.fromRumor(article)) continue; // rumor não confirma rumor
+      if (repeatsRumor(article)) continue;
       candidates.add(
           new Candidate(
               article,
@@ -93,6 +95,12 @@ public class ScoopMatcher {
         scoops,
         expired);
     return new Stats(open.size(), candidates.size(), scoops, expired);
+  }
+
+  /** Matéria dos veículos lidos pelo Bluesky que ainda fala em vazamento ou fontes. */
+  static boolean repeatsRumor(Article article) {
+    return TechFeeds.fromBlueskyOutlet(article.sources().getFirst().url())
+        && RumorFilter.unconfirmed(article.title() + " " + String.join(" ", article.summary()));
   }
 
   record Candidate(Article article, Set<String> tokens) {}

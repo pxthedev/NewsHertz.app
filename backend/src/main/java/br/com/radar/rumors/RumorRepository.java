@@ -14,13 +14,17 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Repository;
 
-/** Rumores guardados na tabela fionova.rumors (um documento por post do X). */
+/** Rumores guardados na tabela fionova.rumors (um documento por post do X ou do Bluesky). */
 @Repository
 public class RumorRepository {
   public static final String RUMOR = "rumor";
   public static final String SCOOP = "furo";
   public static final String EXPIRED = "expirado";
   public static final String DISCARDED = "descartado";
+
+  /** Id de rumor: post do X ({@code x-123}) ou do Bluesky ({@code bs-} e o hash do endereço). */
+  public static final String ID = "x-\\d{1,30}|bs-[0-9a-f]{24}";
+
   public static final String STATUS = RUMOR + "|" + SCOOP + "|" + EXPIRED + "|" + DISCARDED;
 
   public record Author(String username, String name, boolean verified, String image, String url) {}
@@ -58,7 +62,12 @@ public class RumorRepository {
   }
 
   public static String id(String tweetId) {
-    return "x-" + tweetId;
+    return Network.X.prefix + tweetId;
+  }
+
+  /** O endereço at:// tem caracteres que não cabem no id de uma matéria; o hash cabe. */
+  public static String blueskyId(String uri) {
+    return Network.BLUESKY.prefix + hash(uri).substring(0, 24);
   }
 
   public boolean exists(String id) {
@@ -93,6 +102,16 @@ public class RumorRepository {
             .whereEqualTo("status", RUMOR)
             .whereGreaterThanOrEqualTo("postedAt", time(since))
             .orderBy("postedAt")
+            .limit(limit));
+  }
+
+  /** Rumores de qualquer situação postados depois de {@code since}. */
+  public List<DocumentSnapshot> recent(Instant since, int limit) {
+    return store.query(
+        store
+            .collection("rumors")
+            .whereGreaterThanOrEqualTo("postedAt", time(since))
+            .orderBy("postedAt", Query.Direction.DESCENDING)
             .limit(limit));
   }
 
@@ -139,8 +158,7 @@ public class RumorRepository {
       String[] parts =
           new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8)
               .split("\\|", -1);
-      if (parts.length != 2 || !parts[1].matches("x-\\d{1,30}"))
-        throw new IllegalArgumentException();
+      if (parts.length != 2 || !parts[1].matches(ID)) throw new IllegalArgumentException();
       return q.startAfter(time(Instant.parse(parts[0])), parts[1]);
     } catch (Exception e) {
       throw ApiException.invalid("O cursor é inválido. Atualize a lista.");
@@ -222,7 +240,7 @@ public class RumorRepository {
             (String) author.get("name"),
             Boolean.TRUE.equals(author.get("verified")),
             (String) author.get("image"),
-            "https://x.com/" + username),
+            Network.of(doc.getId()).profile(username)),
         doc.getInstant("postedAt"),
         doc.getString("category"),
         Math.toIntExact(Objects.requireNonNullElse(doc.getLong("confidence"), 0L)),

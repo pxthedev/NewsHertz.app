@@ -10,8 +10,9 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Rumores de tecnologia vindos do X. {@code status=rumor} são os ainda não confirmados; {@code
- * status=furo} os que uma matéria confirmou depois. Sem status, a lista traz os dois.
+ * Rumores de tecnologia vindos do X e do Bluesky. {@code status=rumor} são os ainda não
+ * confirmados; {@code status=furo} os que uma matéria confirmou depois. Sem status, a lista traz os
+ * dois.
  */
 @Validated
 @RestController
@@ -41,7 +42,7 @@ public class RumorController {
   }
 
   @GetMapping("/{id}")
-  RumorRepository.Rumor get(@PathVariable @Pattern(regexp = "x-\\d{1,30}") String id) {
+  RumorRepository.Rumor get(@PathVariable @Pattern(regexp = RumorRepository.ID) String id) {
     var rumor = rumors.find(id);
     if (RumorRepository.DISCARDED.equals(rumor.status()))
       throw br.com.radar.common.ApiException.missing();

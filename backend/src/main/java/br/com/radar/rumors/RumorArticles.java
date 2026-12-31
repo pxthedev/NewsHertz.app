@@ -25,9 +25,9 @@ public class RumorArticles {
     this.articles = articles;
   }
 
-  /** True para a matéria criada a partir de um post do X (não serve para confirmar outro rumor). */
+  /** True para a matéria criada a partir de um post (não serve para confirmar outro rumor). */
   public static boolean fromRumor(Article article) {
-    return article.possibleScoop() != null || article.id().startsWith("x-");
+    return article.possibleScoop() != null || article.id().matches(RumorRepository.ID);
   }
 
   public void publish(
@@ -42,13 +42,13 @@ public class RumorArticles {
       String photoSection) {
     String clean = SPACES.matcher(URL.matcher(text).replaceAll(" ")).replaceAll(" ").strip();
     if (clean.isEmpty()) clean = text.strip();
-    String handle = "@" + username;
+    String source = "@" + username + " no " + Network.of(id).label;
     articles.save(
         new Article(
             id,
             headline(clean),
             List.of(
-                "Post de " + handle + " no X, ainda sem confirmação da imprensa.",
+                "Post de " + source + ", ainda sem confirmação da imprensa.",
                 "Se uma matéria confirmar o assunto depois, o rumor vira furo.",
                 "Trate como possível furo até a confirmação."),
             body(clean, photoSection),
@@ -58,7 +58,7 @@ public class RumorArticles {
             null,
             Instant.now(),
             postedAt,
-            List.of(new Source(handle + " no X", url, image(authorImage), null)),
+            List.of(new Source(source, url, image(authorImage), null)),
             1,
             false,
             null,
@@ -87,7 +87,7 @@ public class RumorArticles {
             a.id(),
             a.title(),
             List.of(
-                a.sources().getFirst().name() + " antecipou o assunto no X.",
+                a.sources().getFirst().name() + " antecipou o assunto.",
                 "Uma matéria da imprensa confirmou depois.",
                 "O post saiu " + leadMinutes + " min antes."),
             a.body(),

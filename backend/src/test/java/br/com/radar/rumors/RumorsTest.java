@@ -135,6 +135,140 @@ class RumorsTest {
   }
 
   @Test
+  void parsesBlueskyPostsWithFullLinksAndSkipsRepostsAndHiddenAuthors() throws Exception {
+    String post =
+        """
+        {"post":{"uri":"at://did:plc:abc/app.bsky.feed.post/%s",
+          "author":{"did":"did:plc:abc","handle":"tomwarren.co.uk","displayName":"Tom Warren",
+            "verification":{"verifiedStatus":"valid"},"labels":[%s]},
+          "record":{"createdAt":"2026-12-01T12:00:00Z","langs":["en"],
+            "text":"é a leak: site.com/no… wow",
+            "facets":[{"index":{"byteStart":11,"byteEnd":25},
+              "features":[{"uri":"https://site.com/noticia"}]}]},
+          "embed":{"images":[{"fullsize":"https://cdn.bsky.app/img/a","alt":"Render"}]},
+          "likeCount":42,"repostCount":3,"indexedAt":"2026-12-01T12:00:01Z"}%s}
+        """;
+    String body =
+        "{\"feed\":["
+            + post.formatted("3aaa", "", "")
+            + ","
+            + post.formatted("3bbb", "", ",\"reason\":{\"by\":{}}")
+            + ","
+            + post.formatted("3ccc", "{\"val\":\"!no-unauthenticated\"}", "")
+            + "]}";
+    var posts = BlueskyClient.parse(new ObjectMapper().readTree(body));
+    assertThat(posts).hasSize(1);
+    var read = posts.getFirst();
+    assertThat(read.text()).isEqualTo("é a leak: https://site.com/noticia wow");
+    assertThat(read.url()).isEqualTo("https://bsky.app/profile/tomwarren.co.uk/post/3aaa");
+    assertThat(read.author().verified()).isTrue();
+    assertThat(read.likes()).isEqualTo(42);
+    assertThat(read.media())
+        .containsExactly(new XClient.Media("photo", "https://cdn.bsky.app/img/a", "Render"));
+    String id = RumorRepository.blueskyId(read.id());
+    assertThat(id).matches(RumorRepository.ID).matches("[a-z0-9-]{1,100}");
+    assertThat(Network.of(id)).isEqualTo(Network.BLUESKY);
+    assertThat(Network.of("x-123")).isEqualTo(Network.X);
+  }
+
+  @Test
+  void readsTheArticlesThatOutletsPostOnBluesky() throws Exception {
+    String body =
+        """
+        {"feed":[
+          {"post":{"uri":"at://did:plc:a/app.bsky.feed.post/3a","author":{},
+            "record":{"createdAt":"2026-12-01T12:00:00Z","text":"x"},
+            "indexedAt":"2026-12-01T12:00:01Z",
+            "embed":{"external":{"uri":"https://videocardz.com/a","title":"Title | VideoCardz.com",
+              "description":"About"}}}},
+          {"post":{"record":{"createdAt":"2026-12-01T12:00:00Z","text":"sem link"},
+            "indexedAt":"2026-12-01T12:00:01Z"}}]}
+        """;
+    assertThat(BlueskyClient.parseLinks(new ObjectMapper().readTree(body)))
+        .containsExactly(
+            new BlueskyClient.Link(
+                "https://videocardz.com/a", "Title | VideoCardz.com", "About", POSTED));
+  }
+
+  @Test
+  void outletArticleAboutALeakDoesNotConfirmARumor() {
+    assertThat(ScoopMatcher.repeatsRumor(from("https://9to5mac.com/x", "iPhone 20 Pro vazou")))
+        .isTrue();
+    assertThat(
+            ScoopMatcher.repeatsRumor(from("https://9to5mac.com/x", "Apple lança o iPhone 20 Pro")))
+        .isFalse();
+    assertThat(ScoopMatcher.repeatsRumor(from("https://g1.globo.com/x", "iPhone 20 Pro vazou")))
+        .isFalse();
+  }
+
+  private static Article from(String url, String title) {
+    var a = candidate("a", title, POSTED).article();
+    return new Article(
+        a.id(),
+        a.title(),
+        List.of("Resumo."),
+        "",
+        "gadgets",
+        null,
+        null,
+        null,
+        POSTED,
+        POSTED,
+        List.of(new Source("Site", url, null, null)),
+        1,
+        false,
+        null,
+        "normal",
+        true,
+        1,
+        null,
+        null,
+        List.of(),
+        null);
+  }
+
+  @Test
+  void blueskyAccountsNeedARumorSignalButNoLikes() {
+    assertThat(RumorCollector.blueskyVerdict(bluesky("Nvidia RTX 5090 is so expensive")).accepted())
+        .isFalse();
+    var leak =
+        RumorCollector.blueskyVerdict(
+            bluesky("Apple is set to launch the iPhone 20 Pro, sources say"));
+    assertThat(leak.accepted()).isTrue();
+    assertThat(leak.signals()).contains("fontes", "lancamento-futuro");
+    assertThat(
+            RumorCollector.blueskyVerdict(
+                    bluesky("it’s official, the leaked Xbox game is coming to Nintendo Switch"))
+                .accepted())
+        .isFalse();
+  }
+
+  @Test
+  void recognizesTheSamePostPublishedOnBothNetworks() {
+    String x = "NEW: Apple is set to launch the iPhone 20 Pro in March, sources say";
+    assertThat(RumorCollector.samePost(x, x + " https://bloomberg.com/x")).isTrue();
+    assertThat(RumorCollector.samePost(x + ". The price goes up and the screen grows", x)).isTrue();
+    assertThat(
+            RumorCollector.samePost(x, "Apple is planning an iPhone 20 Pro with a bigger screen"))
+        .isFalse();
+  }
+
+  private static XClient.Post bluesky(String text) {
+    return new XClient.Post(
+        "at://did:plc:abc/app.bsky.feed.post/3aaa",
+        text,
+        POSTED,
+        "en",
+        new XClient.Author("did:plc:abc", "tomwarren.co.uk", "Tom Warren", true, null),
+        0,
+        0,
+        0,
+        0,
+        List.of(),
+        "https://bsky.app/profile/tomwarren.co.uk/post/3aaa");
+  }
+
+  @Test
   void downloadsPhotosOnlyFromXMediaHosts() {
     var hosts = java.util.Set.of("pbs.twimg.com", "127.0.0.1");
     assertThat(

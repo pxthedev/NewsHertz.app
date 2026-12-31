@@ -10,7 +10,8 @@ public final class ForeignPublishers {
   public static final String URL_PATTERN =
       "^https?://([a-z0-9-]+\\.)*(techcrunch\\.com|arstechnica\\.com|wired\\.com|theverge\\.com"
           + "|technologyreview\\.com|bbc\\.com|bbc\\.co\\.uk|theguardian\\.com|nytimes\\.com"
-          + "|cnbc\\.com)([/?#]|$)";
+          + "|cnbc\\.com|9to5mac\\.com|9to5google\\.com|bleepingcomputer\\.com|videocardz\\.com"
+          + "|404media\\.co|engadget\\.com)([/?#]|$)";
   private static final Pattern URL = Pattern.compile(URL_PATTERN, Pattern.CASE_INSENSITIVE);
 
   private ForeignPublishers() {}
