@@ -20,6 +20,7 @@ import '../widgets/conversation.dart' show SourceAvatar;
 import 'full_article_screen.dart';
 import '../services/article_text.dart';
 import '../widgets/hidden_article_reader.dart';
+import '../widgets/translation_toggle.dart';
 import '../widgets/confirm_read_button.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../widgets/floating_bip.dart';
@@ -40,6 +41,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Article? _article;
   bool _fetching = false;
   bool _listening = false;
+
+  /// Título e resumo no idioma do veículo, em vez da tradução.
+  bool _showOriginal = false;
   String? _error;
 
   @override
@@ -121,15 +125,53 @@ class _ArticleScreenState extends State<ArticleScreen> {
     });
   }
 
-  void _openPublisherText(Article article, ({String name, Uri url}) publisher) {
+  /// Tradução do texto do veículo; guardada para reabrir sem esperar.
+  Future<List<String>>? _textTranslation;
+  String? _textTranslationLanguage;
+
+  Future<List<String>> _translateText(
+      Article article, List<String> blocks, String language) {
+    if (_textTranslationLanguage != language) _textTranslation = null;
+    _textTranslationLanguage = language;
+    return _textTranslation ??= () async {
+      try {
+        final translated = await Repo.instance.translateText(
+            article.id, blocks.map(ArticleText.plain).toList(), language);
+        return [
+          for (final (i, text) in translated.indexed)
+            ArticleText.isHeading(blocks[i])
+                ? '${ArticleText.headingMark}$text'
+                : text
+        ];
+      } on Object {
+        _textTranslation = null; // "Tentar de novo" pede outra vez.
+        rethrow;
+      }
+    }();
+  }
+
+  void _openPublisherText(Article article, String title,
+      ({String name, Uri url}) publisher) {
     final paragraphs = _publisherText;
     if (paragraphs == null || paragraphs.isEmpty) return;
+    final state = AppScope.read(context);
+    final language = state.language;
+    // O texto desses veículos é em inglês. Para outro idioma que não o
+    // português, a tradução depende da permissão de IA.
+    final translate = article.isForeign &&
+        language != AppLanguage.english &&
+        (language == AppLanguage.portuguese || state.aiConsent);
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => FullArticleScreen(
         articleId: article.id,
-        title: article.title,
+        title: title,
         paragraphs: paragraphs,
         publisher: publisher,
+        originalTitle: article.original?.title,
+        startInOriginal: _showOriginal,
+        translate: translate
+            ? () => _translateText(article, paragraphs, language.code)
+            : null,
       ),
     ));
   }
@@ -238,9 +280,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
         .map((paragraph) => paragraph.trim())
         .where((paragraph) => paragraph.isNotEmpty)
         .toList();
-    final synopsis = _synopsis(
-        translation == null ? article.summary : [translation.synopsis],
-        paragraphs);
+    final title = translation?.title ?? article.title;
+    final original = _showOriginal ? article.original : null;
+    final synopsis = original != null
+        ? _synopsis([original.synopsis], const [])
+        : _synopsis(
+            translation == null ? article.summary : [translation.synopsis],
+            paragraphs);
     final openSource = article.sources
         .where(
             (source) => Uri.tryParse(source.url)?.host == 'diff.wikimedia.org')
@@ -302,7 +348,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     ],
                     Semantics(
                         header: true,
-                        child: Text(translation?.title ?? article.title,
+                        child: Text(original?.title ?? title,
                             style: RText.largeTitle)),
                     const SizedBox(height: 12),
                     if (publisher != null)
@@ -330,6 +376,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
                             'Rumor não confirmado · {n} fonte(s) até agora',
                             {'n': article.sourceCount}),
                       ),
+                    if (article.original != null) ...[
+                      const SizedBox(height: 10),
+                      TranslationToggle(
+                        showingOriginal: _showOriginal,
+                        onChanged: (value) =>
+                            setState(() => _showOriginal = value),
+                      ),
+                    ],
                     if (article.firstInBrazil &&
                         article.leadMinutes != null) ...[
                       const SizedBox(height: 20),
@@ -403,7 +457,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           icon: Icons.arrow_forward,
                           onPressed: _publisherText == null
                               ? null
-                              : () => _openPublisherText(article, readOn),
+                              : () =>
+                                  _openPublisherText(article, title, readOn),
                         )
                       else ...[
                         Text(

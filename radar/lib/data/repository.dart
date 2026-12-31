@@ -187,6 +187,12 @@ abstract class RadarRepository {
           String id, String language) async =>
       throw const RepoException('Tradução indisponível.');
 
+  /// Texto completo de uma matéria estrangeira no idioma pedido: um parágrafo
+  /// por entrada, na mesma ordem.
+  Future<List<String>> translateText(
+          String id, List<String> paragraphs, String language) async =>
+      throw const RepoException('Tradução indisponível.');
+
   /// Bate-papo com o Bip (Gemini no servidor). [messages] = a conversa até
   /// aqui, terminando na fala da pessoa; o servidor aceita até 12.
   /// [articleId] = a matéria aberta na tela, quando a conversa é sobre ela.

@@ -21,6 +21,10 @@ public final class ContentModels {
       @NotBlank @Pattern(regexp = "[a-z0-9-]{1,100}") String id,
       @NotBlank @Size(max = 100) String name) {}
 
+  /** Título e resumo como o veículo estrangeiro (ou o post) publicou, no idioma dele. */
+  public record Original(
+      @NotBlank @Size(max = 240) String title, @Size(max = 1000) String synopsis) {}
+
   public record Article(
       @NotBlank @Pattern(regexp = "[a-z0-9-]{1,100}") String id,
       @NotBlank @Size(max = 240) String title,
@@ -46,7 +50,9 @@ public final class ContentModels {
       @Size(max = 80) String trendingTag,
       // Rumor vindo do X ou do Bluesky que ainda pode virar furo; o app mostra o ícone de "possível
       // furo".
-      Boolean possibleScoop) {
+      Boolean possibleScoop,
+      // Só em conteúdo traduzido: o app oferece "Ver original".
+      @Valid Original original) {
     public Article(
         String id,
         String title,
@@ -91,7 +97,35 @@ public final class ContentModels {
           audioMinutes,
           entities,
           trendingTag,
+          null,
           null);
+    }
+
+    public Article withOriginal(Original original) {
+      return new Article(
+          id,
+          title,
+          summary,
+          body,
+          category,
+          kicker,
+          imageUrl,
+          imageFallbackUrl,
+          detectedAt,
+          publishedAt,
+          sources,
+          sourceCount,
+          firstInBrazil,
+          leadMinutes,
+          urgency,
+          confirmed,
+          readingMinutes,
+          audioUrl,
+          audioMinutes,
+          entities,
+          trendingTag,
+          possibleScoop,
+          original);
     }
 
     public Article {

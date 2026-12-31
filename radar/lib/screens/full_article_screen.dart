@@ -14,6 +14,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/confirm_read_button.dart';
 import '../widgets/primitives.dart';
+import '../widgets/translation_toggle.dart';
 
 class FullArticleScreen extends StatefulWidget {
   const FullArticleScreen({
@@ -24,6 +25,9 @@ class FullArticleScreen extends StatefulWidget {
     this.openSource,
     this.translated = false,
     this.publisher,
+    this.originalTitle,
+    this.startInOriginal = false,
+    this.translate,
   });
 
   final String articleId;
@@ -35,6 +39,13 @@ class FullArticleScreen extends StatefulWidget {
   /// Veículo de onde o texto foi extraído no modo leitura (crédito no fim).
   final ({String name, Uri url})? publisher;
 
+  /// Título no idioma do veículo, para o "Ver original".
+  final String? originalTitle;
+  final bool startInOriginal;
+
+  /// Traduz [paragraphs] (um por entrada). Null quando não há o que traduzir.
+  final Future<List<String>> Function()? translate;
+
   @override
   State<FullArticleScreen> createState() => _FullArticleScreenState();
 }
@@ -42,11 +53,44 @@ class FullArticleScreen extends StatefulWidget {
 class _FullArticleScreenState extends State<FullArticleScreen> {
   final _scroll = ScrollController();
   bool _finished = false;
+  late bool _showOriginal = widget.startInOriginal;
+  List<String>? _translated;
+  bool _translating = false;
+  bool _translationFailed = false;
+
+  /// Esperando a tradução: a tela ainda não tem o texto que a pessoa vai ler.
+  bool get _waiting => _translating && !_showOriginal;
+
+  Future<void> _translate() async {
+    final translate = widget.translate;
+    if (translate == null || _translating || _translated != null) return;
+    setState(() {
+      _translating = true;
+      _translationFailed = false;
+    });
+    try {
+      final translated = await translate();
+      if (mounted) setState(() => _translated = translated);
+    } on Object {
+      if (mounted) setState(() => _translationFailed = true);
+    } finally {
+      if (mounted) {
+        setState(() => _translating = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _trackReading());
+      }
+    }
+  }
+
+  void _setOriginal(bool value) {
+    setState(() => _showOriginal = value);
+    if (!value) _translate();
+  }
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_trackReading);
+    if (!_showOriginal) _translate();
     WidgetsBinding.instance.addPostFrameCallback((_) => _trackReading());
   }
 
@@ -57,7 +101,7 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
   }
 
   void _trackReading() {
-    if (!mounted || !_scroll.hasClients) return;
+    if (!mounted || !_scroll.hasClients || _waiting) return;
     final position = _scroll.position;
     final extent = position.maxScrollExtent;
     final progress =
@@ -83,8 +127,11 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
   Widget build(BuildContext context) {
     final gutter =
         math.max(RSpace.screen, (MediaQuery.sizeOf(context).width - 680) / 2);
+    final translated = _showOriginal ? null : _translated;
+    // Sem tradução (falhou ou não se aplica), o texto é o do veículo.
+    final inOriginal = widget.translate != null && translated == null;
     final blocks = [
-      for (final block in widget.paragraphs)
+      for (final block in translated ?? widget.paragraphs)
         if (ArticleText.plain(block).trim().isNotEmpty) block
     ];
     final words = blocks
@@ -129,27 +176,58 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
                 ],
                 Semantics(
                   header: true,
-                  child: Text(widget.title, style: RText.title1),
+                  child: Text(
+                      inOriginal && !_waiting
+                          ? widget.originalTitle ?? widget.title
+                          : widget.title,
+                      style: RText.title1),
                 ),
                 const SizedBox(height: 14),
                 Row(children: [
                   const Icon(TablerIcons.clock,
                       size: 16, color: RColors.textSecondary),
                   const SizedBox(width: 6),
-                  Text(context.tr('{n} min de leitura', {'n': minutes}),
-                      style: RText.footnote.withColor(RColors.textSecondary)),
-                  if (widget.translated) ...[
-                    Text('  ·  ',
-                        style: RText.footnote.withColor(RColors.textTertiary)),
-                    Text(context.tr('Traduzido'),
+                  Expanded(
+                    child: Text(
+                        [
+                          context.tr('{n} min de leitura', {'n': minutes}),
+                          if (widget.translated || translated != null)
+                            context.tr('Traduzido'),
+                        ].join('  ·  '),
                         style: RText.footnote.withColor(RColors.textSecondary)),
-                  ],
+                  ),
                 ]),
+                if (widget.translate != null) ...[
+                  const SizedBox(height: 10),
+                  TranslationToggle(
+                      // Se a tradução falhou, o que está na tela é o original.
+                      showingOriginal: _showOriginal || _translationFailed,
+                      onChanged: _setOriginal),
+                  if (_translationFailed && !_showOriginal)
+                    Text(
+                        context
+                            .tr('Tradução indisponível. Exibindo o original.'),
+                        style: RText.footnote.withColor(RColors.textSecondary)),
+                ],
                 const SizedBox(height: 20),
                 const Divider(color: RColors.separator, height: 1),
                 const SizedBox(height: 24),
-                for (final (i, block) in blocks.indexed)
-                  _Block(text: block, lead: i == firstText),
+                if (_waiting)
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(children: [
+                      const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: RColors.radar)),
+                      const SizedBox(width: 12),
+                      Text(context.tr('Traduzindo…'),
+                          style: RText.body.withColor(RColors.textSecondary)),
+                    ]),
+                  )
+                else
+                  for (final (i, block) in blocks.indexed)
+                    _Block(text: block, lead: i == firstText),
                 const SizedBox(height: 8),
                 if (widget.publisher case final publisher?)
                   _CreditCard(
@@ -160,7 +238,7 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
                         'Extraído da página do veículo para leitura no app.'),
                     actions: [
                       _CreditLink(
-                          label: context.tr('Ver original'),
+                          label: context.tr('Abrir no site'),
                           onTap: () => PlatformServices.instance
                               .openUrl(publisher.url.toString())),
                     ],
@@ -183,7 +261,7 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
                     ],
                   ),
                 const SizedBox(height: 24),
-                ConfirmReadButton(articleId: widget.articleId),
+                if (!_waiting) ConfirmReadButton(articleId: widget.articleId),
               ],
             ),
           ),

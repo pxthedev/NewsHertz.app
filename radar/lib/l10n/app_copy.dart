@@ -289,6 +289,8 @@ const _translations = <String, (String, String)>{
     'Puedes intentar leer el original.'
   ),
   'Ver original': ('View original', 'Ver original'),
+  'Ver traduzida': ('View translation', 'Ver traducción'),
+  'Abrir no site': ('Open on the website', 'Abrir en el sitio'),
   'Traduzir página': ('Translate page', 'Traducir página'),
   'Publicado por {name}': ('Published by {name}', 'Publicado por {name}'),
   'Confirmado por {n} fontes · detectado às {time}': (

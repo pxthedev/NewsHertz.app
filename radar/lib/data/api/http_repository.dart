@@ -367,6 +367,22 @@ class HttpRepository extends RadarRepository {
       ));
 
   @override
+  Future<List<String>> translateText(
+      String id, List<String> paragraphs, String language) async {
+    _checkOnline();
+    final json = await api.post(
+        '/v1/articles/${Uri.encodeComponent(id)}/text-translation',
+        body: {'language': language, 'paragraphs': paragraphs},
+        // Texto longo: a IA traduz em blocos.
+        timeout: const Duration(seconds: 90)) as Json;
+    final translated = json.list('paragraphs').whereType<String>().toList();
+    if (translated.length != paragraphs.length) {
+      throw const RepoException('Tradução indisponível.');
+    }
+    return translated;
+  }
+
+  @override
   Future<BipChatReply> bipChat(List<BipChatMessage> messages,
       {required String language,
       Set<NewsCategory> topics = const {},

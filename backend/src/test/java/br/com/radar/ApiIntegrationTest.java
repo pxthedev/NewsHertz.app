@@ -1228,6 +1228,39 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void foreignArticleKeepsTheOriginalAndOnlyItsTextCanBeTranslated() throws Exception {
+    var foreign = article("gringa", true, "normal", 5);
+    foreign.put("title", "As maiores historias de seguranca");
+    foreign.put(
+        "sources", List.of(Map.of("name", "9to5Mac", "url", "https://9to5mac.com/2026/12/31/x/")));
+    publish(foreign);
+    contentRepository.repairTranslation(
+        "gringa",
+        new br.com.radar.content.ContentModels.Original("The biggest security stories", "Intro."),
+        "As maiores histórias de segurança");
+    mvc.perform(get("/v1/articles/gringa").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("As maiores histórias de segurança"))
+        .andExpect(jsonPath("$.original.title").value("The biggest security stories"))
+        .andExpect(jsonPath("$.original.synopsis").value("Intro."));
+
+    publish(article("nacional", true, "normal", 5));
+    byte[] text = json.writeValueAsBytes(Map.of("language", "pt", "paragraphs", List.of("Text")));
+    for (var expected : Map.of("nacional", 400, "gringa", 503).entrySet()) // sem chave da IA
+    mvc.perform(
+              post("/v1/articles/" + expected.getKey() + "/text-translation")
+                  .header("Authorization", "Bearer " + user)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(text))
+          .andExpect(status().is(expected.getValue()));
+    mvc.perform(
+            post("/v1/articles/gringa/text-translation")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(text))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void googleNewsCleanupRemovesOnlyOffTopicImports() {
     String suffix = UUID.randomUUID().toString().substring(0, 8);
     java.util.function.BiConsumer<String, String> imported =

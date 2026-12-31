@@ -59,6 +59,27 @@ public class ContentRepository {
     cache.markChanged();
   }
 
+  /** Matéria já importada: guarda o original e, se vier, o título em português corrigido. */
+  public void repairTranslation(String id, Original original, String title) {
+    var ref = store.doc("articles", id);
+    store.transaction(
+        tx -> {
+          var doc = await(tx.get(ref));
+          if (!doc.exists()) return null;
+          var payload = json.read(doc.getString("payload"), ObjectNode.class);
+          var node = payload.putObject("original");
+          node.put("title", original.title());
+          if (original.synopsis() != null) node.put("synopsis", original.synopsis());
+          if (title != null) {
+            payload.put("title", title);
+            tx.update(ref, "title", title);
+          }
+          tx.update(ref, "payload", json.write(payload));
+          return null;
+        });
+    cache.markChanged();
+  }
+
   public void markSynopsisGenerated(String id) {
     await(store.doc("articles", id).update("synopsisAt", time(Instant.now())));
   }

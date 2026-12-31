@@ -192,8 +192,15 @@ public class IngestionService {
             fullText.isBlank()
                 ? 1
                 : Math.max(1, Math.min(120, (fullText.split("\\s+").length + 199) / 200));
+        // O que o veículo publicou, para o "Ver original" do app.
+        var original =
+            foreign
+                ? new Original(
+                    title, excerpt.isBlank() ? null : ArticleTranslation.shortSynopsis(excerpt))
+                : null;
         var previous = store.get(imported);
         if (previous.exists()) {
+          if (foreign && sourceId.equals(previous.getString("sourceId"))) repair(id, original);
           if (!fullText.isBlank()
               && sourceId.equals(previous.getString("sourceId"))
               && articles.bodyMissing(id)) {
@@ -228,7 +235,7 @@ public class IngestionService {
         // página também traz a versão leve da foto: o feed do g1 aponta para o original de vários
         // MB.
         var cover = fetcher.page(canonical).cover(ArticleImages.fromEntry(entry, link));
-        var article =
+        var collected =
             new Article(
                 id,
                 title,
@@ -269,6 +276,7 @@ public class IngestionService {
                     ? List.of()
                     : Companies.of(title, generated == null ? List.of() : List.of(generated)),
                 null);
+        var article = foreign ? collected.withOriginal(original) : collected;
         boolean saved =
             store.transaction(
                 tx -> {
@@ -304,6 +312,26 @@ public class IngestionService {
       await(ref.update("leaseUntil", time(Instant.EPOCH)));
     }
     return Map.of("imported", inserted);
+  }
+
+  /** Matéria importada antes de existir o original, ou com o título sem acentos. */
+  private void repair(String id, Original original) {
+    Article saved;
+    try {
+      saved = articles.find(id);
+    } catch (ApiException e) {
+      return; // apagada pela equipe
+    }
+    if (saved.original() != null) return;
+    boolean accents = ArticleTranslation.missingAccents(saved.title());
+    String title =
+        accents
+            ? translation
+                .portugueseTitle(original.title())
+                .filter(fixed -> !ArticleTranslation.missingAccents(fixed))
+                .orElse(null)
+            : null;
+    articles.repairTranslation(id, original, title);
   }
 
   /**

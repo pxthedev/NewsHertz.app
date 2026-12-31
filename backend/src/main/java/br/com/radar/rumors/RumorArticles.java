@@ -1,7 +1,10 @@
 package br.com.radar.rumors;
 
 import br.com.radar.common.ApiException;
+import br.com.radar.content.ArticleTextTranslation;
+import br.com.radar.content.ArticleTranslation;
 import br.com.radar.content.ContentModels.Article;
+import br.com.radar.content.ContentModels.Original;
 import br.com.radar.content.ContentModels.Source;
 import br.com.radar.content.ContentRepository;
 import java.time.Instant;
@@ -20,9 +23,11 @@ public class RumorArticles {
   private static final Pattern SPACES = Pattern.compile("\\s+");
 
   private final ContentRepository articles;
+  private final ArticleTextTranslation translation;
 
-  public RumorArticles(ContentRepository articles) {
+  public RumorArticles(ContentRepository articles, ArticleTextTranslation translation) {
     this.articles = articles;
+    this.translation = translation;
   }
 
   /** True para a matéria criada a partir de um post (não serve para confirmar outro rumor). */
@@ -42,16 +47,17 @@ public class RumorArticles {
       String photoSection) {
     String clean = SPACES.matcher(URL.matcher(text).replaceAll(" ")).replaceAll(" ").strip();
     if (clean.isEmpty()) clean = text.strip();
+    String shown = portuguese(clean);
     String source = "@" + username + " no " + Network.of(id).label;
     articles.save(
         new Article(
             id,
-            headline(clean),
+            headline(shown),
             List.of(
                 "Post de " + source + ", ainda sem confirmação da imprensa.",
                 "Se uma matéria confirmar o assunto depois, o rumor vira furo.",
                 "Trate como possível furo até a confirmação."),
-            body(clean, photoSection),
+            body(shown, photoSection),
             category,
             null,
             image(coverUrl),
@@ -69,7 +75,20 @@ public class RumorArticles {
             null,
             List.of(),
             null,
-            true));
+            true,
+            shown.equalsIgnoreCase(clean)
+                ? null
+                : new Original(headline(clean), ArticleTranslation.shortSynopsis(clean))));
+  }
+
+  /** O post em português; se a IA estiver desligada ou falhar, o post como foi escrito. */
+  private String portuguese(String text) {
+    if (!translation.enabled() || ArticleTranslation.isPortuguese(text)) return text;
+    try {
+      return translation.translate(List.of(text), "pt").getFirst();
+    } catch (ApiException e) {
+      return text;
+    }
   }
 
   /**
@@ -108,7 +127,8 @@ public class RumorArticles {
             a.audioMinutes(),
             a.entities(),
             a.trendingTag(),
-            false));
+            false,
+            a.original()));
   }
 
   public void remove(String id) {

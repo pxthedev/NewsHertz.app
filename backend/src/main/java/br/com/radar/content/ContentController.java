@@ -22,6 +22,7 @@ public class ContentController {
   private final IdentityRepository identities;
   private final BipChat bip;
   private final BipScript scripts;
+  private final ArticleTextTranslation texts;
 
   public ContentController(
       ContentRepository repo,
@@ -30,7 +31,8 @@ public class ContentController {
       ArticleTranslation translations,
       IdentityRepository identities,
       BipChat bip,
-      BipScript scripts) {
+      BipScript scripts,
+      ArticleTextTranslation texts) {
     this.repo = repo;
     this.service = service;
     this.users = users;
@@ -38,6 +40,7 @@ public class ContentController {
     this.identities = identities;
     this.bip = bip;
     this.scripts = scripts;
+    this.texts = texts;
   }
 
   public record BipChatRequest(
@@ -170,6 +173,27 @@ public class ContentController {
   ArticleTranslation.Translated translation(
       @PathVariable String id, @RequestParam String language) {
     return translations.translate(repo.find(id), language);
+  }
+
+  public record TextTranslationRequest(
+      @NotNull @Size(min = 1, max = ArticleTextTranslation.MAX_PARAGRAPHS)
+          List<@NotBlank @Size(max = 20_000) String> paragraphs,
+      @NotNull @Pattern(regexp = "pt|en|es") String language) {}
+
+  /**
+   * Traduz o texto completo que o app leu no site do veículo. Só para matéria estrangeira; o texto
+   * não é gravado.
+   */
+  @PostMapping("/articles/{id}/text-translation")
+  Map<String, List<String>> textTranslation(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable String id,
+      @jakarta.validation.Valid @RequestBody TextTranslationRequest body) {
+    var article = repo.find(id);
+    if (article.sources().stream().noneMatch(s -> ForeignPublishers.contains(s.url())))
+      throw ApiException.invalid("Esta matéria já está em português.");
+    return Map.of(
+        "paragraphs", texts.translate(jwt.getSubject(), body.paragraphs(), body.language()));
   }
 
   @GetMapping("/articles/headline-translations")

@@ -522,6 +522,24 @@ class CommunityProfile {
   }
 }
 
+/// Título e resumo como o veículo estrangeiro publicou, no idioma dele.
+class ArticleOriginal {
+  const ArticleOriginal(this.title, [this.synopsis = '']);
+  final String title;
+  final String synopsis;
+
+  static ArticleOriginal? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final title = json.strOrNull('title') ?? '';
+    return title.isEmpty
+        ? null
+        : ArticleOriginal(title, json.strOrNull('synopsis') ?? '');
+  }
+
+  Json toJson() =>
+      {'title': title, if (synopsis.isNotEmpty) 'synopsis': synopsis};
+}
+
 class ArticleTranslation {
   const ArticleTranslation(this.title, this.synopsis, this.body);
   final String title;
@@ -580,6 +598,7 @@ class Article {
     this.entities = const [],
     this.trendingTag,
     this.possibleScoop = false,
+    this.original,
   });
 
   final String id;
@@ -610,6 +629,21 @@ class Article {
 
   /// Rumor vindo do X que ainda pode virar furo (ícone "Possível furo").
   final bool possibleScoop;
+
+  /// Só em conteúdo traduzido para o português pelo servidor.
+  final ArticleOriginal? original;
+
+  static final _foreignHosts = RegExp(
+      r'(^|\.)(techcrunch\.com|arstechnica\.com|wired\.com|theverge\.com|'
+      r'technologyreview\.com|bbc\.com|bbc\.co\.uk|theguardian\.com|'
+      r'nytimes\.com|cnbc\.com|9to5mac\.com|9to5google\.com|'
+      r'bleepingcomputer\.com|videocardz\.com|404media\.co|engadget\.com)$');
+
+  /// Matéria de veículo de fora: o texto completo vem em inglês.
+  bool get isForeign =>
+      id.startsWith('rss-') &&
+      sources.any((source) =>
+          _foreignHosts.hasMatch(Uri.tryParse(source.url)?.host ?? ''));
 
   bool get isInternationalRss =>
       id.startsWith('rss-') &&
@@ -673,6 +707,7 @@ class Article {
         entities: entities,
         trendingTag: trendingTag,
         possibleScoop: possibleScoop,
+        original: original,
       );
 
   int remainingMinutes(double progress) =>
@@ -701,6 +736,7 @@ class Article {
         entities: j.objects('entities').map(Entity.fromJson).toList(),
         trendingTag: j.strOrNull('trendingTag'),
         possibleScoop: j.boolean('possibleScoop'),
+        original: ArticleOriginal.fromJson(j['original']),
       );
 
   Json toJson() => {
@@ -725,6 +761,7 @@ class Article {
         if (audioMinutes != null) 'audioMinutes': audioMinutes,
         'entities': [for (final e in entities) e.toJson()],
         if (possibleScoop) 'possibleScoop': true,
+        if (original != null) 'original': original!.toJson(),
         if (trendingTag != null) 'trendingTag': trendingTag,
       };
 }
