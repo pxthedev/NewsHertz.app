@@ -1189,6 +1189,8 @@ class ApiIntegrationTest {
 
           @Override
           public Result send(Subscription to, Map<String, ?> message) {
+            // O banco pode ter aparelhos deixados por outras classes de teste.
+            if (!token.contains(to.endpoint())) return Result.SENT;
             sent.add(message);
             return result.get();
           }
