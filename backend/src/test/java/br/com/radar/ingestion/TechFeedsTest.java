@@ -117,9 +117,59 @@ class TechFeedsTest {
   }
 
   @Test
+  void tudoCelularUsesItsSectionsAndLeavesOffersOut() {
+    java.util.function.BiFunction<String, java.util.List<String>, String> category =
+        (title, labels) -> TechFeeds.tudoCelularCategory(title, "", labels);
+    assertThat(category.apply("Moto G37 chega ao Brasil", java.util.List.of("Motorola")))
+        .isEqualTo("gadgets");
+    assertThat(category.apply("PS3: discos param de funcionar", java.util.List.of("Jogos", "Sony")))
+        .isEqualTo("games");
+    assertThat(
+            category.apply(
+                "Nova lei obriga operadoras a enviar alertas", java.util.List.of("Segurança")))
+        .isEqualTo("tech-br");
+    assertThat(category.apply("Veja a previsão do tempo", java.util.List.of("Curiosidade")))
+        .isNull();
+    for (String title :
+        java.util.List.of(
+            "Moto G37 em oferta: celular em até 15x na Amazon",
+            "Memória turbinada: Galaxy A57 aparece no precinho na Amazon",
+            "Copinha 2027: onde assistir aos jogos grátis e ao vivo na TV e internet",
+            "Mega da Virada 2026: confira o horário do sorteio pela internet"))
+      assertThat(category.apply(title, java.util.List.of("Samsung"))).as(title).isNull();
+  }
+
+  @Test
+  void readsTheTudoCelularFeedWithoutItsPagesAndFixesTheTimeZone() throws Exception {
+    String url = "https://www.tudocelular.com/feed/";
+    String xml =
+        """
+        <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+        <title>T</title><link>https://www.tudocelular.com</link><description>D</description>
+        <item><title>Aplicação</title>
+        <link>https://www.tudocelular.com/tech/noticias/n1/a.html</link>
+        <pubDate>Fri, 01 Jan 2027 09:50:00 +0200</pubDate>
+        <content:encoded><![CDATA[<a href="x"><img src="https://t2.tudocdn.net/849838?w=660" width="100%"/></a>]]></content:encoded>
+        </item></channel></rss>""";
+    byte[] bytes = xml.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    var entry = RssFetcher.parse(RssFetcher.brazilianTime(url, bytes)).getFirst();
+    assertThat(entry.getTitle()).isEqualTo("Aplicação");
+    assertThat(entry.getPublishedDate().toInstant())
+        .isEqualTo(java.time.Instant.parse("2027-01-01T12:50:00Z"));
+    assertThat(RssFetcher.brazilianTime("https://g1.globo.com/rss/", bytes)).isSameAs(bytes);
+    assertThat(ArticleImages.fromContent(entry, java.net.URI.create(entry.getLink())))
+        .containsExactly("https://t2.tudocdn.net/849838?w=660");
+    assertThat(br.com.radar.content.BrazilianPublishers.contains(entry.getLink())).isTrue();
+    assertThat(
+            br.com.radar.content.BrazilianPublishers.contains("https://tudocelular.com.evil.io/a"))
+        .isFalse();
+    assertThat(new RssFetcher("").pageText(entry.getLink())).isEmpty();
+  }
+
+  @Test
   void requiresOptInForLicensedPublishers() {
-    assertThat(TechFeeds.catalog(false)).hasSize(21).noneMatch(TechFeeds.Feed::licensedOnly);
-    assertThat(TechFeeds.catalog(true)).hasSize(26);
+    assertThat(TechFeeds.catalog(false)).hasSize(22).noneMatch(TechFeeds.Feed::licensedOnly);
+    assertThat(TechFeeds.catalog(true)).hasSize(27);
     assertThat(TechFeeds.catalog(false).stream().filter(TechFeeds.Feed::openFullText))
         .extracting(TechFeeds.Feed::id)
         .containsExactly("rss-wikimedia-tech");

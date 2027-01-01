@@ -1341,6 +1341,55 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void offTopicG1StoriesLeaveTheFeedInAnyTopic() {
+    String suffix = UUID.randomUUID().toString().substring(0, 8);
+    String off = "rss-g1off-" + suffix, on = "rss-g1on-" + suffix, other = "rss-other-" + suffix;
+    for (String id : List.of(off, on, other)) {
+      var a = article(id, true, "normal", 1);
+      a.put("title", id + " foguete");
+      a.put("category", "espaco");
+      a.put(
+          "sources",
+          List.of(
+              Map.of(
+                  "name",
+                  "g1",
+                  "url",
+                  (id.equals(other) ? "https://agenciabrasil.ebc.com.br/" : "https://g1.globo.com/")
+                      + id)));
+      contentRepository.save(
+          json.convertValue(a, br.com.radar.content.ContentModels.Article.class));
+    }
+    var relevance = org.mockito.Mockito.mock(br.com.radar.ingestion.AiRelevance.class);
+    org.mockito.Mockito.when(relevance.enabled()).thenReturn(true);
+    org.mockito.Mockito.when(relevance.judge(org.mockito.ArgumentMatchers.anyList()))
+        .thenReturn(java.util.Optional.empty());
+    org.mockito.Mockito.when(relevance.judgeTech(org.mockito.ArgumentMatchers.anyList()))
+        .thenAnswer(
+            call -> {
+              List<br.com.radar.ingestion.AiRelevance.Item> items = call.getArgument(0);
+              assertThat(items).noneMatch(i -> i.title().startsWith(other));
+              return java.util.Optional.of(
+                  items.stream()
+                      .map(
+                          i ->
+                              i.title().startsWith(off)
+                                  ? br.com.radar.ingestion.AiRelevance.Verdict.OFF
+                                  : br.com.radar.ingestion.AiRelevance.Verdict.TECH)
+                      .toList());
+            });
+    var backfill = new br.com.radar.ingestion.AiRelevanceBackfill(contentRepository, relevance);
+    assertThat(backfill.review()).isEqualTo(1);
+    var visible =
+        contentRepository.since(Instant.now().minus(Duration.ofDays(2)), 2000).stream()
+            .map(br.com.radar.content.ContentModels.Article::id)
+            .toList();
+    assertThat(visible).contains(on, other).doesNotContain(off);
+    assertThat(contentRepository.find(on).category()).isEqualTo("espaco");
+    assertThat(backfill.review()).isZero();
+  }
+
+  @Test
   void collectsBlueskyWithoutXAndSkipsWhatIsAlreadyKnown() {
     String now = Instant.now().minus(Duration.ofMinutes(10)).toString();
     String key = "3" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);

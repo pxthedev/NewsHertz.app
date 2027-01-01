@@ -163,11 +163,25 @@ public class ContentRepository {
 
   /** Matérias coletadas de um tópico que ainda não passaram pela avaliação de tema. */
   public List<Article> relevanceBacklog(String category, int limit, Duration maxAge) {
+    return relevanceBacklog(
+        store.collection("articles").whereEqualTo("category", category), limit, maxAge);
+  }
+
+  /** O mesmo para um veículo inteiro, menos o tópico IA, que tem regras próprias. */
+  public List<Article> relevanceBacklogFrom(String sourceUrls, int limit, Duration maxAge) {
+    return relevanceBacklog(
+            store.collection("articles").wherePrimaryArticleSourceMatches(sourceUrls),
+            limit,
+            maxAge)
+        .stream()
+        .filter(article -> !"ia".equals(article.category()))
+        .toList();
+  }
+
+  private List<Article> relevanceBacklog(Query query, int limit, Duration maxAge) {
     return store
         .query(
-            store
-                .collection("articles")
-                .whereEqualTo("category", category)
+            query
                 .whereEqualTo("confirmed", true) // rumores têm o próprio filtro
                 .whereEqualTo("relevanceAt", null)
                 .whereGreaterThan("publishedAt", time(Instant.now().minus(maxAge)))

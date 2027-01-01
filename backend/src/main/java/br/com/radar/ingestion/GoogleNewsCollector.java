@@ -224,17 +224,20 @@ public class GoogleNewsCollector {
       var fetched = fetcher.page(canonical);
       var cover = fetched.cover(List.of());
       String page = fetched.text();
-      // Citar IA não basta: a matéria tem que ser sobre tecnologia.
+      // Citar IA, ou uma marca no g1, não basta: a matéria tem que ser sobre tecnologia.
       AiRelevance.Verdict verdict = null;
-      if ("ia".equals(category)) {
+      if (AiRelevance.needed(category, canonical)) {
         verdict =
-            relevance.judge(title, page.substring(0, Math.min(page.length(), 400))).orElse(null);
+            relevance
+                .judge(category, title, page.substring(0, Math.min(page.length(), 400)))
+                .orElse(null);
         if (verdict == AiRelevance.Verdict.OFF) {
           stats.offTopic++;
           markSeen(seen, topic, canonical);
           continue;
         }
-        if (verdict == AiRelevance.Verdict.TECH) category = TechFeeds.withoutAi(title);
+        if (verdict == AiRelevance.Verdict.TECH && "ia".equals(category))
+          category = TechFeeds.withoutAi(title);
       }
       String body =
           fullTextHosts.contains(link.getHost().toLowerCase(Locale.ROOT)) && openBody(page)

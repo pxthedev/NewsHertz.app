@@ -38,10 +38,17 @@ public final class TechFeeds {
       return id.endsWith("-economia");
     }
 
+    /** As páginas pedem verificação contra robôs: texto e foto vêm só do feed oficial. */
+    boolean feedOnly() {
+      return id.equals(TUDOCELULAR);
+    }
+
     String host() {
       return URI.create(url).getHost();
     }
   }
+
+  private static final String TUDOCELULAR = "rss-tudocelular";
 
   private static final List<Feed> CATALOG =
       List.of(
@@ -64,6 +71,7 @@ public final class TechFeeds {
               false),
           new Feed("rss-canaltech", "Canaltech", "https://canaltech.com.br/rss/", null, false),
           new Feed("rss-tecnoblog", "Tecnoblog", "https://tecnoblog.net/feed/", "tech-br", false),
+          new Feed(TUDOCELULAR, "TudoCelular", "https://www.tudocelular.com/feed/", null, false),
           new Feed(
               "rss-techcrunch", "TechCrunch", "https://techcrunch.com/feed/", "startups", false),
           new Feed(
@@ -204,6 +212,35 @@ public final class TechFeeds {
       Pattern.compile(
           "^i [a-z]|^(?:the )?\\d* ?best\\b|\\b(?:deals?|coupons?|promo codes?|discounts?|gift guide|how to"
               + "|hands-on|review)\\b|\\d+% off|\\$\\d+ off|\\bpromo code");
+
+  /** Ofertas, loterias e guias de transmissão que o TudoCelular publica junto com as notícias. */
+  private static final Pattern NOT_NEWS =
+      Pattern.compile(
+          "\\b(?:em oferta|ofertas?|promoc(?:ao|oes)|precinho|descontos?|cup(?:om|ons)|menor preco"
+              + "|em ate \\d+x|onde assistir|mega da virada|mega-sena|loterias?|retrospectiva"
+              + "|noticias mais lidas)\\b");
+
+  private static final Pattern PHONES =
+      Pattern.compile("\\b(?:celular(?:es)?|operadoras?|aplicativos?|apps?|internet)\\b");
+
+  /** Seções do TudoCelular que também trazem assuntos fora de tecnologia. */
+  private static final List<String> MIXED_SECTIONS =
+      List.of("curiosidade", "economia e mercado", "seguranca");
+
+  /**
+   * Categoria de uma matéria do TudoCelular. Muitos títulos só trazem o modelo do aparelho ("Moto
+   * G37"), então a seção e a marca informadas no feed completam as regras de texto.
+   */
+  static String tudoCelularCategory(String title, String excerpt, List<String> labels) {
+    String text = normalize(title);
+    if (NOT_NEWS.matcher(text).find()) return null;
+    String category = category(title, excerpt, null);
+    if (category != null || PROMOTION.matcher(text).find()) return category;
+    var sections = labels.stream().map(TechFeeds::normalize).toList();
+    if (sections.contains("jogos")) return "games";
+    if (sections.stream().anyMatch(label -> !MIXED_SECTIONS.contains(label))) return "gadgets";
+    return PHONES.matcher(text).find() ? "tech-br" : null;
+  }
 
   private TechFeeds() {}
 

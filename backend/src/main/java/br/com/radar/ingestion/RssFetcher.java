@@ -73,7 +73,22 @@ public class RssFetcher {
     if (response.status() != 200)
       throw new IOException("Fonte retornou status " + response.status());
     if (response.bytes() == null) throw new IOException("Feed maior que 2MB");
-    return parse(response.bytes());
+    return parse(brazilianTime(url, response.bytes()));
+  }
+
+  private static final java.util.regex.Pattern TUDOCELULAR =
+      java.util.regex.Pattern.compile("(?i)^https://([a-z0-9-]+\\.)*tudocelular\\.com(/|$)");
+
+  /**
+   * O feed do TudoCelular publica o horário de Brasília com o fuso "+0200", e a matéria apareceria
+   * cinco horas mais velha. Se o site corrigir o fuso, nada é trocado.
+   */
+  static byte[] brazilianTime(String url, byte[] xml) {
+    if (!TUDOCELULAR.matcher(url).find()) return xml;
+    var latin = java.nio.charset.StandardCharsets.ISO_8859_1; // preserva todos os bytes
+    return new String(xml, latin)
+        .replaceAll("(<pubDate>[^<]*) \\+0200(\\s*</pubDate>)", "$1 -0300$2")
+        .getBytes(latin);
   }
 
   private record Downloaded(int status, HttpHeaders headers, byte[] bytes) {}
@@ -194,6 +209,8 @@ public class RssFetcher {
       URI uri = URI.create(url);
       String host = uri.getHost();
       if (host == null) return null;
+      // As páginas do TudoCelular pedem verificação contra robôs; respeitamos e usamos só o feed.
+      if (TUDOCELULAR.matcher(url).find()) return null;
       boolean trusted =
           br.com.radar.content.BrazilianPublishers.contains(url)
               || br.com.radar.content.ForeignPublishers.contains(url)

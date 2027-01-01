@@ -45,6 +45,26 @@ class AiRelevanceTest {
   }
 
   @Test
+  void everyG1StoryIsJudgedWithTheRulesOfItsTopic() throws Exception {
+    String g1 = "https://g1.globo.com/mg/sul-de-minas/noticia/a.ghtml";
+    assertThat(AiRelevance.needed("bigtech", g1)).isTrue();
+    assertThat(AiRelevance.needed("ia", "https://www.cnnbrasil.com.br/tecnologia/a")).isTrue();
+    assertThat(AiRelevance.needed("bigtech", "https://www.cnnbrasil.com.br/tecnologia/a"))
+        .isFalse();
+    assertThat(AiRelevance.needed("bigtech", "https://g1.globo.com.evil.io/a")).isFalse();
+
+    answers("{\"verdicts\":[\"OFF\"]}");
+    assertThat(relevance.judge("bigtech", "Previsão do tempo em Itaú de Minas", ""))
+        .contains(Verdict.OFF);
+    assertThat(relevance.judge("ia", "Neymar publica vídeo de IA", "")).contains(Verdict.OFF);
+    var rules = org.mockito.ArgumentCaptor.forClass(String.class);
+    org.mockito.Mockito.verify(gemini, org.mockito.Mockito.times(2))
+        .generate(rules.capture(), any(), any(), any(), any());
+    assertThat(rules.getAllValues().get(0)).contains("weather forecasts");
+    assertThat(rules.getAllValues().get(1)).contains("Artificial Intelligence");
+  }
+
+  @Test
   void lowercaseIaIsAVerbNotATopic() {
     assertThat(TechFeeds.category("Polícia apura morte de jovem", "Ele ia para casa.", null))
         .isNull();

@@ -89,6 +89,13 @@ public final class ArticleImages {
     return valid(candidates, link);
   }
 
+  /** Fotos do content:encoded, para veículos cuja página não pode ser lida. */
+  static List<String> fromContent(SyndEntry entry, URI link) {
+    var candidates = new ArrayList<String>();
+    for (var content : entry.getContents()) images(content.getValue(), candidates);
+    return valid(candidates, link);
+  }
+
   /** og:image (e equivalentes) do HTML da página da matéria, na ordem de preferência. */
   public static List<String> fromPage(String html, URI page) {
     if (html == null || html.isEmpty()) return List.of();

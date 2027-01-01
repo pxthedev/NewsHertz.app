@@ -169,7 +169,9 @@ public class IngestionService {
                     ? TechFeeds.foreignCategory(title)
                     : feed.titleOnly()
                         ? TechFeeds.strictCategory(title, null)
-                        : TechFeeds.category(title, excerpt, feed.fallback());
+                        : feed.feedOnly()
+                            ? TechFeeds.tudoCelularCategory(title, excerpt, labels(entry))
+                            : TechFeeds.category(title, excerpt, feed.fallback());
         if (category == null) continue;
         String canonical = canonical(link);
         String key = hash(canonical);
@@ -216,10 +218,10 @@ public class IngestionService {
           continue;
         }
 
-        // Citar IA não basta: a matéria tem que ser sobre tecnologia.
+        // Citar IA, ou uma marca no g1, não basta: a matéria tem que ser sobre tecnologia.
         AiRelevance.Verdict verdict = null;
-        if (feed != null && "ia".equals(category)) {
-          verdict = relevance.judge(title, excerpt).orElse(null);
+        if (feed != null && AiRelevance.needed(category, canonical)) {
+          verdict = relevance.judge(category, title, excerpt).orElse(null);
           if (verdict == AiRelevance.Verdict.OFF) {
             // Registro sem matéria: não volta a ser avaliada nem importada.
             await(
@@ -233,7 +235,8 @@ public class IngestionService {
                         time(Instant.now()))));
             continue;
           }
-          if (verdict == AiRelevance.Verdict.TECH) category = TechFeeds.withoutAi(title);
+          if (verdict == AiRelevance.Verdict.TECH && "ia".equals(category))
+            category = TechFeeds.withoutAi(title);
         }
 
         // Sinopse = resumo real da matéria; o trecho do feed fica só como fallback.
@@ -257,7 +260,10 @@ public class IngestionService {
         // Foto do próprio feed e, depois, a og:image da página (já em cache se a sinopse a leu). A
         // página também traz a versão leve da foto: o feed do g1 aponta para o original de vários
         // MB.
-        var cover = fetcher.page(canonical).cover(ArticleImages.fromEntry(entry, link));
+        var photos = ArticleImages.fromEntry(entry, link);
+        if (photos.isEmpty() && feed != null && feed.feedOnly())
+          photos = ArticleImages.fromContent(entry, link);
+        var cover = fetcher.page(canonical).cover(photos);
         var collected =
             new Article(
                 id,
@@ -383,6 +389,13 @@ public class IngestionService {
       entries.add(entry);
     }
     return entries;
+  }
+
+  private static List<String> labels(SyndEntry entry) {
+    return entry.getCategories().stream()
+        .map(category -> category.getName())
+        .filter(Objects::nonNull)
+        .toList();
   }
 
   private static String fullText(SyndEntry entry, String excerpt) {
