@@ -275,7 +275,7 @@ public final class ArticleImages {
     return TINY_STYLE.matcher(attributes.getOrDefault("style", "")).find();
   }
 
-  private static Map<String, String> attributes(String tag) {
+  static Map<String, String> attributes(String tag) {
     var result = new HashMap<String, String>();
     var matcher = ATTRIBUTE.matcher(tag);
     while (matcher.find()) {

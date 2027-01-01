@@ -28,6 +28,8 @@ dependencies:
   supabase_flutter: ^2.18.3
   image_picker: 1.2.2
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.26.2
   html: ^0.15.7
   flutter_local_notifications: ^23.0.4
   workmanager: ^0.10.10

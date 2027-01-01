@@ -540,6 +540,46 @@ class ArticleOriginal {
       {'title': title, if (synopsis.isNotEmpty) 'synopsis': synopsis};
 }
 
+/// Vídeo da matéria: do YouTube, que toca no app, ou do próprio veículo, que
+/// abre no site.
+class ArticleVideo {
+  const ArticleVideo(
+      {required this.url, this.youtubeId, this.title = '', this.channel = ''});
+  final Uri url;
+  final String? youtubeId;
+  final String title;
+  final String channel;
+
+  static final _id = RegExp(r'^[A-Za-z0-9_-]{11}$');
+
+  static ArticleVideo? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final url = Uri.tryParse(json.strOrNull('url') ?? '');
+    if (url == null || url.scheme != 'https' || url.host.isEmpty) return null;
+    final id = json.strOrNull('id') ?? '';
+    final youtube = json.strOrNull('provider') == 'youtube';
+    if (youtube && !_id.hasMatch(id)) return null;
+    return ArticleVideo(
+      url: url,
+      youtubeId: youtube ? id : null,
+      title: json.strOrNull('title') ?? '',
+      channel: json.strOrNull('channel') ?? '',
+    );
+  }
+
+  Json toJson() => {
+        'provider': youtubeId == null ? 'link' : 'youtube',
+        if (youtubeId != null) 'id': youtubeId,
+        'url': url.toString(),
+        if (title.isNotEmpty) 'title': title,
+        if (channel.isNotEmpty) 'channel': channel,
+      };
+}
+
+/// Endereço do player; o domínio "nocookie" não rastreia quem só abre a tela.
+String youtubeEmbedUrl(String id) =>
+    'https://www.youtube-nocookie.com/embed/$id?autoplay=1&playsinline=1&rel=0';
+
 class ArticleTranslation {
   const ArticleTranslation(this.title, this.synopsis, this.body);
   final String title;
@@ -599,6 +639,7 @@ class Article {
     this.trendingTag,
     this.possibleScoop = false,
     this.original,
+    this.video,
   });
 
   final String id;
@@ -632,6 +673,7 @@ class Article {
 
   /// Só em conteúdo traduzido para o português pelo servidor.
   final ArticleOriginal? original;
+  final ArticleVideo? video;
 
   static final _foreignHosts = RegExp(
       r'(^|\.)(techcrunch\.com|arstechnica\.com|wired\.com|theverge\.com|'
@@ -708,6 +750,7 @@ class Article {
         trendingTag: trendingTag,
         possibleScoop: possibleScoop,
         original: original,
+        video: video,
       );
 
   int remainingMinutes(double progress) =>
@@ -737,6 +780,7 @@ class Article {
         trendingTag: j.strOrNull('trendingTag'),
         possibleScoop: j.boolean('possibleScoop'),
         original: ArticleOriginal.fromJson(j['original']),
+        video: ArticleVideo.fromJson(j['video']),
       );
 
   Json toJson() => {
@@ -762,6 +806,7 @@ class Article {
         'entities': [for (final e in entities) e.toJson()],
         if (possibleScoop) 'possibleScoop': true,
         if (original != null) 'original': original!.toJson(),
+        if (video != null) 'video': video!.toJson(),
         if (trendingTag != null) 'trendingTag': trendingTag,
       };
 }

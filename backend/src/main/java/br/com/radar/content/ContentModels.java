@@ -25,6 +25,17 @@ public final class ContentModels {
   public record Original(
       @NotBlank @Size(max = 240) String title, @Size(max = 1000) String synopsis) {}
 
+  /**
+   * Vídeo da matéria. {@code youtube} toca no app pelo player oficial ({@code id}); {@code link} é
+   * de player do próprio veículo e abre em {@code url}.
+   */
+  public record Video(
+      @NotBlank @Pattern(regexp = "youtube|link") String provider,
+      @Pattern(regexp = "[A-Za-z0-9_-]{11}") String id,
+      @NotBlank @Size(max = 2048) @Pattern(regexp = "https://[^\\s]+") String url,
+      @Size(max = 240) String title,
+      @Size(max = 100) String channel) {}
+
   public record Article(
       @NotBlank @Pattern(regexp = "[a-z0-9-]{1,100}") String id,
       @NotBlank @Size(max = 240) String title,
@@ -52,7 +63,8 @@ public final class ContentModels {
       // furo".
       Boolean possibleScoop,
       // Só em conteúdo traduzido: o app oferece "Ver original".
-      @Valid Original original) {
+      @Valid Original original,
+      @Valid Video video) {
     public Article(
         String id,
         String title,
@@ -98,6 +110,58 @@ public final class ContentModels {
           entities,
           trendingTag,
           null,
+          null,
+          null);
+    }
+
+    public Article(
+        String id,
+        String title,
+        List<String> summary,
+        String body,
+        String category,
+        String kicker,
+        String imageUrl,
+        String imageFallbackUrl,
+        Instant detectedAt,
+        Instant publishedAt,
+        List<Source> sources,
+        int sourceCount,
+        boolean firstInBrazil,
+        Integer leadMinutes,
+        String urgency,
+        boolean confirmed,
+        int readingMinutes,
+        String audioUrl,
+        Integer audioMinutes,
+        List<Entity> entities,
+        String trendingTag,
+        Boolean possibleScoop,
+        Original original) {
+      this(
+          id,
+          title,
+          summary,
+          body,
+          category,
+          kicker,
+          imageUrl,
+          imageFallbackUrl,
+          detectedAt,
+          publishedAt,
+          sources,
+          sourceCount,
+          firstInBrazil,
+          leadMinutes,
+          urgency,
+          confirmed,
+          readingMinutes,
+          audioUrl,
+          audioMinutes,
+          entities,
+          trendingTag,
+          possibleScoop,
+          original,
           null);
     }
 
@@ -125,7 +189,8 @@ public final class ContentModels {
           entities,
           trendingTag,
           possibleScoop,
-          original);
+          original,
+          video);
     }
 
     public Article {

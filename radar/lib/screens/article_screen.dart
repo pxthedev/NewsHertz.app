@@ -25,6 +25,7 @@ import '../widgets/confirm_read_button.dart';
 import '../sheets/ai_consent_sheet.dart';
 import '../widgets/floating_bip.dart';
 import '../widgets/article_audio_player.dart';
+import '../widgets/article_video.dart';
 
 /// 06 · Matéria
 class ArticleScreen extends StatefulWidget {
@@ -41,6 +42,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Article? _article;
   bool _fetching = false;
   bool _listening = false;
+  bool _watching = false;
 
   /// Título e resumo no idioma do veículo, em vez da tradução.
   bool _showOriginal = false;
@@ -384,6 +386,20 @@ class _ArticleScreenState extends State<ArticleScreen> {
                             setState(() => _showOriginal = value),
                       ),
                     ],
+                    if (article.video case final video?) ...[
+                      const SizedBox(height: 20),
+                      ArticleVideoCard(
+                        article: article,
+                        video: video,
+                        playing: _watching,
+                        // Vídeo e narração não tocam juntos.
+                        onPlay: () => setState(() {
+                          _watching = true;
+                          _listening = false;
+                        }),
+                        onOpen: _openReadingLink,
+                      ),
+                    ],
                     if (article.firstInBrazil &&
                         article.leadMinutes != null) ...[
                       const SizedBox(height: 20),
@@ -462,8 +478,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
                         )
                       else ...[
                         Text(
-                            context.tr(
-                                'Esta matéria não tem texto para leitura no app (por exemplo, é um vídeo).'),
+                            context.tr(article.video != null
+                                ? 'Esta matéria é em vídeo e não tem texto para leitura no app.'
+                                : 'Esta matéria não tem texto para leitura no app (por exemplo, é um vídeo).'),
                             style: RText.footnote
                                 .withColor(RColors.textSecondary)),
                         RButton('Tentar de novo',
@@ -525,7 +542,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       setState(() => _listening = false);
                     } else if (await ensureAiConsent(context) &&
                         mounted) {
-                      setState(() => _listening = true);
+                      setState(() {
+                        _listening = true;
+                        _watching = false;
+                      });
                     }
                   },
                 ),

@@ -284,6 +284,45 @@ public class ContentRepository {
     cache.markChanged();
   }
 
+  /** Matérias importadas nos últimos dias em que ainda não se procurou vídeo. */
+  public List<Article> videoBacklog(int limit, Duration maxAge) {
+    return store
+        .query(
+            store
+                .collection("articles")
+                .whereEqualTo("videoCheckedAt", null)
+                .whereEqualTo("confirmed", true) // posts de rumor não têm página de veículo
+                .whereEqualTo("hiddenAt", null)
+                .whereGreaterThan("publishedAt", time(Instant.now().minus(maxAge)))
+                .orderBy("publishedAt", Query.Direction.DESCENDING)
+                .limit(limit * 4))
+        .stream()
+        .filter(doc -> doc.getId().startsWith("rss-"))
+        .limit(limit)
+        .map(this::decode)
+        .toList();
+  }
+
+  /** Grava o vídeo achado (ou nenhum) e marca a matéria como vista. */
+  public void fillVideo(String id, Video video) {
+    var ref = store.doc("articles", id);
+    boolean added =
+        store.transaction(
+            tx -> {
+              var doc = await(tx.get(ref));
+              if (!doc.exists()) return false;
+              boolean fresh = video != null && decode(doc).video() == null;
+              if (fresh) {
+                var payload = json.read(doc.getString("payload"), ObjectNode.class);
+                payload.set("video", json.read(json.write(video), ObjectNode.class));
+                tx.update(ref, "payload", json.write(payload));
+              }
+              tx.update(ref, "videoCheckedAt", time(Instant.now()));
+              return fresh;
+            });
+    if (added) cache.markChanged();
+  }
+
   public List<Article> byIds(List<String> ids) {
     if (ids.size() > 100) throw ApiException.invalid("Busque até 100 matérias de cada vez.");
     if (ids.isEmpty()) return List.of();

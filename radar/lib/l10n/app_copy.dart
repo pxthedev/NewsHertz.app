@@ -98,6 +98,13 @@ const _translations = <String, (String, String)>{
   'Remover dos salvos': ('Remove from saved', 'Quitar de guardados'),
   'Voltar': ('Back', 'Atrás'),
   'Sinopse': ('Synopsis', 'Sinopsis'),
+  'Assistir ao vídeo': ('Watch the video', 'Ver el video'),
+  'Assistir no site: {name}': ('Watch on {name}', 'Ver en {name}'),
+  'Tem vídeo': ('Has video', 'Tiene video'),
+  'Esta matéria é em vídeo e não tem texto para leitura no app.': (
+    'This story is a video and has no text to read in the app.',
+    'Esta noticia es en video y no tiene texto para leer en la app.',
+  ),
   'Ler matéria completa': ('Read full article', 'Leer el artículo completo'),
   'Recolher matéria': ('Collapse article', 'Contraer artículo'),
   'Matéria completa': ('Full article', 'Artículo completo'),

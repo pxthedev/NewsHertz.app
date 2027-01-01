@@ -159,10 +159,12 @@ public class RssFetcher {
 
   /**
    * Texto corrido da página de uma matéria, as imagens de capa dela (og:image e equivalentes) e as
-   * versões leves das fotos que ela publica no srcset.
+   * versões leves das fotos que ela publica no srcset. O vídeo, se houver, é o da matéria, ainda
+   * sem confirmar no YouTube.
    */
-  public record Page(String text, List<String> images, Map<String, String> lighter) {
-    static final Page NONE = new Page("", List.of(), Map.of());
+  public record Page(
+      String text, List<String> images, Map<String, String> lighter, ArticleVideos.Found video) {
+    static final Page NONE = new Page("", List.of(), Map.of(), null);
 
     /** Capa com as fotos do feed primeiro e as da página depois, trocadas pela versão leve. */
     public ArticleImages.Cover cover(List<String> feed) {
@@ -239,7 +241,8 @@ public class RssFetcher {
       return new Page(
           readableText(html),
           ArticleImages.fromPage(html, uri),
-          ArticleImages.lighterVersions(html, uri));
+          ArticleImages.lighterVersions(html, uri),
+          ArticleVideos.fromPage(html, uri));
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return null;
@@ -250,7 +253,7 @@ public class RssFetcher {
 
   private static final java.util.regex.Pattern ARTICLE =
       java.util.regex.Pattern.compile("(?is)<article\\b[^>]*>(.*)</article>");
-  private static final java.util.regex.Pattern PARAGRAPH =
+  static final java.util.regex.Pattern PARAGRAPH =
       java.util.regex.Pattern.compile("(?is)<p\\b[^>]*>(.*?)</p>");
   private static final java.util.regex.Pattern BOILERPLATE =
       java.util.regex.Pattern.compile(

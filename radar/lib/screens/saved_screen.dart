@@ -378,7 +378,9 @@ class _SavedRow extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Thumbnail(
-                  category: article.category, imageUrls: article.imageUrls),
+                  category: article.category,
+                  imageUrls: article.imageUrls,
+                  hasVideo: article.video != null),
             ],
           ),
         ),

@@ -1390,6 +1390,57 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void importedStoriesGetTheirVideoOnce() throws Exception {
+    String suffix = UUID.randomUUID().toString().substring(0, 8);
+    String with = "rss-video-" + suffix, without = "rss-novideo-" + suffix;
+    var fetcher = org.mockito.Mockito.mock(br.com.radar.ingestion.RssFetcher.class);
+    org.mockito.Mockito.when(fetcher.page(org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(new br.com.radar.ingestion.RssFetcher.Page("", List.of(), Map.of(), null));
+    var found =
+        new br.com.radar.ingestion.ArticleVideos.Found(
+            new br.com.radar.content.ContentModels.Video(
+                "youtube",
+                "uA8JlZrGUe4",
+                "https://www.youtube.com/watch?v=uA8JlZrGUe4",
+                null,
+                null),
+            null);
+    var confirmed =
+        new br.com.radar.content.ContentModels.Video(
+            "youtube", found.video().id(), found.video().url(), "Lei dos chips", "CNN Brasil");
+    for (String id : List.of(with, without)) {
+      var a = article(id, true, "normal", 1);
+      String url = "https://www.cnnbrasil.com.br/" + id;
+      a.put("sources", List.of(Map.of("name", "CNN Brasil", "url", url)));
+      contentRepository.save(
+          json.convertValue(a, br.com.radar.content.ContentModels.Article.class));
+      if (id.equals(with))
+        org.mockito.Mockito.when(fetcher.page(url))
+            .thenReturn(new br.com.radar.ingestion.RssFetcher.Page("", List.of(), Map.of(), found));
+    }
+    var youtube = org.mockito.Mockito.mock(br.com.radar.ingestion.YouTubeVideos.class);
+    var backfill = new br.com.radar.ingestion.VideoBackfill(contentRepository, fetcher, youtube);
+    // YouTube fora do ar: nada é marcado como visto.
+    org.mockito.Mockito.when(youtube.confirm(found)).thenThrow(new java.io.IOException("fora"));
+    for (int i = 0; i < 20; i++) backfill.search();
+    assertThat(contentRepository.find(with).video()).isNull();
+
+    org.mockito.Mockito.doReturn(java.util.Optional.of(confirmed)).when(youtube).confirm(found);
+    for (int i = 0; i < 20; i++) backfill.search();
+    assertThat(contentRepository.find(with).video()).isEqualTo(confirmed);
+    assertThat(contentRepository.find(without).video()).isNull();
+    assertThat(contentRepository.videoBacklog(1000, Duration.ofDays(7)))
+        .noneMatch(a -> a.id().equals(with) || a.id().equals(without));
+    mvc.perform(
+            get("/v1/articles/" + with)
+                .header("Authorization", "Bearer " + anonymous().get("token").asText()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.video.provider").value("youtube"))
+        .andExpect(jsonPath("$.video.id").value("uA8JlZrGUe4"))
+        .andExpect(jsonPath("$.video.channel").value("CNN Brasil"));
+  }
+
+  @Test
   void collectsBlueskyWithoutXAndSkipsWhatIsAlreadyKnown() {
     String now = Instant.now().minus(Duration.ofMinutes(10)).toString();
     String key = "3" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
@@ -1687,7 +1738,7 @@ class ApiIntegrationTest {
     // O RssFetcher é um mock: sem isso, page() e pageText() devolvem null e quebram a sinopse e a
     // capa durante a coleta.
     org.mockito.Mockito.when(rssFetcher.page(org.mockito.ArgumentMatchers.anyString()))
-        .thenReturn(new br.com.radar.ingestion.RssFetcher.Page("", List.of(), Map.of()));
+        .thenReturn(new br.com.radar.ingestion.RssFetcher.Page("", List.of(), Map.of(), null));
     org.mockito.Mockito.when(rssFetcher.pageText(org.mockito.ArgumentMatchers.anyString()))
         .thenReturn("");
     mvc.perform(

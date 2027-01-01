@@ -84,6 +84,7 @@ class Thumbnail extends StatelessWidget {
     this.height = RSize.thumb,
     this.radius = RRadius.thumb,
     this.showIcon = false,
+    this.hasVideo = false,
   });
 
   final NewsCategory category;
@@ -95,6 +96,9 @@ class Thumbnail extends StatelessWidget {
   final double radius;
   final bool showIcon;
 
+  /// Marca de "tem vídeo" no canto da foto.
+  final bool hasVideo;
+
   @override
   Widget build(BuildContext context) {
     // Fotos de veículo chegam com milhares de pixels; decodificar no tamanho da
@@ -103,7 +107,7 @@ class Thumbnail extends StatelessWidget {
     final decodeWidth =
         (math.max(width, height) * MediaQuery.devicePixelRatioOf(context) * 2)
             .round();
-    return ExcludeSemantics(
+    final photo = ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: SizedBox(
@@ -119,7 +123,33 @@ class Thumbnail extends StatelessWidget {
         ),
       ),
     );
+    if (!hasVideo) return photo;
+    return Stack(children: [
+      photo,
+      Positioned(
+        right: 5,
+        bottom: 5,
+        child: Semantics(
+            label: context.tr('Tem vídeo'), child: const VideoBadge(size: 22)),
+      ),
+    ]);
   }
+}
+
+/// Botão de "play" sobre a foto.
+class VideoBadge extends StatelessWidget {
+  const VideoBadge({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+            color: Color(0xB309090B), shape: BoxShape.circle),
+        child: Icon(Icons.play_arrow_rounded,
+            size: size * 0.68, color: Colors.white),
+      );
 }
 
 /// Foto de capa com plano B: tenta cada endereço de [urls] em ordem e, se
@@ -285,7 +315,9 @@ class NewsRow extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Thumbnail(
-                  category: article.category, imageUrls: article.imageUrls),
+                  category: article.category,
+                  imageUrls: article.imageUrls,
+                  hasVideo: article.video != null),
             ],
           ),
         ),
